@@ -7,6 +7,7 @@ __all__ = [
     "AsyncModbusUdpClient",
     "ModbusBaseClient",
     "ModbusBaseSyncClient",
+    "ModbusFrameGenerator",
     "ModbusSerialClient",
     "ModbusTcpClient",
     "ModbusTlsClient",
@@ -14,7 +15,7 @@ __all__ = [
 ]
 
 from .base import ModbusBaseClient, ModbusBaseSyncClient
-from .serial import AsyncModbusSerialClient, ModbusSerialClient
+from .serial import AsyncModbusSerialClient, ModbusFrameGenerator, ModbusSerialClient
 from .tcp import AsyncModbusTcpClient, ModbusTcpClient
 from .tls import AsyncModbusTlsClient, ModbusTlsClient
 from .udp import AsyncModbusUdpClient, ModbusUdpClient

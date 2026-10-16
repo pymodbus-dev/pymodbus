@@ -5,13 +5,10 @@ import platform
 import sys
 from collections import deque
 from threading import enumerate as thread_enumerate
-from typing import cast
 
 import pytest
 import pytest_asyncio
 
-from pymodbus.datastore import ModbusDeviceContext, ModbusServerContext
-from pymodbus.pdu import ModbusPDU
 from pymodbus.server import ServerAsyncStop
 from pymodbus.transport import NULLMODEM_HOST, CommParams, CommType
 from pymodbus.transport.transport import NullModem
@@ -216,57 +213,6 @@ async def _check_system_health():
     assert not NullModem.is_dirty()
 
 
-@pytest.fixture(name="mock_server_context")
-def define_mock_servercontext() -> ModbusServerContext:
-    """Define context class."""
-
-    class MockServerContext(ModbusServerContext):
-        """Mock context."""
-
-        def __init__(self, valid=False, default=True):
-            """Initialize."""
-            super().__init__(devices=ModbusDeviceContext())
-            self.valid = valid
-            self.default = default
-
-        async def async_getValues(self, device_id, func_code, address, count=0):
-            """Get values."""
-            _ = device_id, func_code, address
-            return [self.default] * count
-
-        async def async_setValues(self, device_id, func_code, address, values):
-            """Set values."""
-
-    return cast(ModbusServerContext, MockServerContext)
-
-
-@pytest.fixture(name="MockLastValuesContext")
-def define_valuesContext():
-    """Define context class."""
-
-    class DummyValuesContext(ModbusServerContext):
-        """Mock context."""
-
-        def __init__(self, valid=False, default=True):
-            """Initialize."""
-            super().__init__(devices=ModbusDeviceContext())
-            self.valid = valid
-            self.default = default
-            self.last_values: list = []
-
-        async def async_getValues(self, device_id, func_code, address, count=0):
-            """Get values."""
-            _ = device_id, func_code, address
-            return [self.default] * count
-
-        async def async_setValues(self, device_id, func_code, address, values):
-            """Set values."""
-            _ = device_id, func_code, address
-            self.last_values = values
-
-    return DummyValuesContext
-
-
 @pytest.fixture(name="mockSocket")
 def define_mockSocket():  # noqa: C901
     """Define mockSocket class."""
@@ -329,28 +275,3 @@ def define_mockSocket():  # noqa: C901
             return None
 
     return DummySocket
-
-
-@pytest.fixture(name="mockPDU")
-def define_dummyPDU():
-    """Define mockSocket class."""
-
-    class DummyPDU(ModbusPDU):  # pragma: no cover
-        """Custom request."""
-
-        function_code = 0x70
-
-        @classmethod
-        def x_calculateRtuFrameSize(cls, data: bytes) -> int:
-            """Calculate the size of a PDU."""
-            return 5
-
-        def x_encode(self) -> bytes:
-            """Encode the message."""
-            return self.function_code.to_bytes(1, "big") + b"123"
-
-        def x_decode(self, data):
-            """Decode."""
-            _ = data
-
-    return DummyPDU

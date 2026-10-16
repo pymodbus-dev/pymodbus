@@ -1,15 +1,15 @@
 """Test offline Modbus serial frame generation and decoding."""
 
+from typing import cast
+
 import pytest
 
 from examples.frame_generator import run_frame_generator
 from pymodbus.client import ModbusFrameGenerator
 from pymodbus.framer import FramerType
+from pymodbus.pdu import PDUexception
+from pymodbus.pdu.data_message import PDUreadHoldingRegisters, PDUreadInputRegisters
 from pymodbus.pdu.device import ModbusControlBlock
-from pymodbus.pdu.register_message import (
-    ReadHoldingRegistersResponse,
-    ReadInputRegistersRequest,
-)
 
 
 @pytest.mark.parametrize(
@@ -35,7 +35,7 @@ def test_offline_framing(kind, expected, response, monkeypatch):
         assert generator.send(expected) == len(expected)
         assert not generator.send(b"")
         assert generator.recv(256) == b""
-        input_request = ReadInputRegistersRequest(dev_id=7, address=0, count=2)
+        input_request = PDUreadInputRegisters(True, 7, address=0, count=2)
         assert generator.build_request(input_request) == expected
         assert input_request.dev_id == 7
     result = ModbusFrameGenerator(framer=kind, slave=22).parse_response(response)
@@ -70,13 +70,13 @@ def test_exception_response():
     response = ModbusFrameGenerator().parse_response(bytes.fromhex("01840b02c7"))
     assert response.dev_id == 1
     assert response.function_code == 0x84
-    assert response.exception_code == 0x0B
+    assert cast(PDUexception, response).exception_code == 0x0B
 
 
 def test_custom_response():
     """Decode a response with the registered class."""
 
-    class CustomResponse(ReadHoldingRegistersResponse):
+    class CustomResponse(PDUreadHoldingRegisters):
         """Custom decoder for function code 3."""
 
     generator = ModbusFrameGenerator()

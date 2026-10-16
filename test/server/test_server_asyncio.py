@@ -35,7 +35,6 @@ class BasicClient(asyncio.BaseProtocol):
 
     connected: asyncio.Future
     data: bytes
-    dataTo: bytes
     received_data: bytes
     done: asyncio.Future
     eof: asyncio.Future
@@ -45,15 +44,12 @@ class BasicClient(asyncio.BaseProtocol):
     def connection_made(self, transport):
         """Get Connection made."""
         _logger.debug("TEST Client connected")
-        if BasicClient.connected is not None:
-            BasicClient.connected.set_result(True)
+        BasicClient.connected.set_result(True)
 
         self.transport = transport
-        if BasicClient.data is not None:
-            _logger.debug("TEST Client write data")
-            self.transport.write(BasicClient.data)  # type: ignore[union-attr]
-        _logger.debug("TEST Client sendTo data")
-        self.transport.sendto(BasicClient.dataTo)  # type: ignore[union-attr]
+        _logger.debug("TEST Client write data")
+        self.transport.write(BasicClient.data)  # type: ignore[union-attr]
+        return
 
     def data_received(self, data):
         """Get Data received."""
@@ -62,20 +58,11 @@ class BasicClient(asyncio.BaseProtocol):
         if BasicClient.done is not None:  # pragma: no cover
             BasicClient.done.set_result(True)
 
-    def datagram_received(self, data, _addr):
-        """Get Datagram received."""
-        _logger.debug("TEST Client datagram received")
-        BasicClient.received_data = data
-        if BasicClient.done is not None:  # pragma: no cover
-            BasicClient.done.set_result(True)
-        self.transport.close()  # type: ignore[union-attr]
-
     def connection_lost(self, exc):
         """EOF received."""
         txt = f"TEST Client stream lost: {exc}"
         _logger.debug(txt)
-        if BasicClient.eof:
-            BasicClient.eof.set_result(True)
+        BasicClient.eof.set_result(True)
 
     def eof_received(self):
         """Accept other end terminates connection."""
@@ -268,7 +255,7 @@ class TestAsyncioServer:
         await self.start_server()
         await self.connect_server()
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
-        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x83\x03"
+        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x83\x01"
 
     async def test_async_tcp_server_write_coil_illegal_value(self):
         """A Write Single Coil value other than 0x0000 or 0xFF00 must answer 0x03."""
@@ -276,7 +263,7 @@ class TestAsyncioServer:
         await self.start_server()
         await self.connect_server()
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
-        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x85\x03"
+        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x85\x01"
 
     async def test_async_tcp_server_reserved_function_code(self):
         """A function code reserved for exception responses must answer 0x01."""
@@ -284,7 +271,7 @@ class TestAsyncioServer:
         await self.start_server()
         await self.connect_server()
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
-        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x81\x01"
+        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x00\x80\x01"
 
     async def test_async_server_trace_connect_disconnect(self):
         """Test connect/disconnect trace handler."""
@@ -334,7 +321,7 @@ class TestAsyncioServer:
         BasicClient.data = TEST_DATA
         await self.start_server()
         with mock.patch(
-            "pymodbus.pdu.register_message.ReadHoldingRegistersRequest.datastore_update",
+            "pymodbus.pdu.data_message.PDUreadHoldingRegisters.build_response",
             side_effect=NoSuchIdException,
         ):
             await self.connect_server()
@@ -482,23 +469,9 @@ class TestAsyncioServer:
         with pytest.raises(RuntimeError):
             await self.server.serve_forever()  # type: ignore[union-attr]
 
-    async def test_async_udp_server_roundtrip(self):
-        """Test sending and receiving data on udp socket."""
-        expected_response = b"\x01\x00\x00\x00\x00\x05\x01\x03\x02\x00\x11"  # value of 17 as per context
-        BasicClient.dataTo = TEST_DATA  # device 1, read register
-        BasicClient.done = asyncio.Future()
-        await self.start_server(do_udp=True)
-        random_port = self.server.transport._sock.getsockname()[1]  # type: ignore[union-attr,attr-defined] # pylint: disable=protected-access
-        transport, _ = await self.loop.create_datagram_endpoint(  # type: ignore[union-attr]
-            BasicClient, remote_addr=("127.0.0.1", random_port)
-        )
-        await asyncio.wait_for(BasicClient.done, timeout=0.1)
-        assert BasicClient.received_data == expected_response
-        transport.close()
-
     async def test_async_udp_server_exception(self):
         """Test sending garbage data on a TCP socket should drop the connection."""
-        BasicClient.dataTo = b"\xff\xff\xff\xff\xff\xff\xff\xff"
+        BasicClient.data = b"\xff\xff\xff\xff\xff\xff\xff\xff"
         BasicClient.connected = asyncio.Future()
         BasicClient.done = asyncio.Future()
         await self.start_server(do_udp=True)

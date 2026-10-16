@@ -106,7 +106,7 @@ class Decoder:
                     print(f"{' ':.15s} . {line}")
             else:
                 print(f"{k_dict:.15s} = {hex(v_dict)}")
-        print("{'documentation':.15s} = {message.__doc__}")
+        # print("{'documentation':.15s} = {message.__doc__}")
 
 
 # -------------------------------------------------------------------------- #

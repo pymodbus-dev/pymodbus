@@ -5,7 +5,9 @@ Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 API changes 3.17.0
 ------------------
 - the sync client converts automatically to async, this is not a API change, but it is a major change.
+- PDU have been refactored, this is not a API change, but it is a major change.
 - ModbusTcpServer / ModbusTlsServer / ModbusUdpServer, new parameter max_connections=10 (0 = no limit).
+- diag_getclear_modbus_response, added parameter getclear = GET_STATISTICS or CLEAR_STATISTICS
 
 API changes 3.16.0
 ------------------

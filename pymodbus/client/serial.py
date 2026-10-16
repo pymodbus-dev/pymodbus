@@ -12,7 +12,7 @@ from functools import partial
 from ..exceptions import ConnectionException
 from ..framer import FRAMER_NAME_TO_CLASS, FramerType
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusPDU
+from ..pdu import DecodePDU, ModbusPdu
 from ..transport import CommParams, CommType
 from .base import ModbusBaseClient, ModbusBaseSyncClient
 from .mixin import ModbusClientMixin
@@ -84,7 +84,7 @@ class AsyncModbusSerialClient(ModbusBaseClient):
         timeout: float = 3,
         retries: int = 3,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None = None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
     ) -> None:
         """Initialize Asyncio Modbus Serial Client."""
@@ -176,7 +176,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
         timeout: float = 3,
         retries: int = 3,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None = None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
     ) -> None:
         """Initialize Modbus Serial Client."""
@@ -351,17 +351,17 @@ class ModbusFrameGenerator(ModbusClientMixin[bytes], contextlib.AbstractContextM
         self.framer = FRAMER_NAME_TO_CLASS[framer](DecodePDU(False))
         self.slave = slave
 
-    def register(self, custom_response_class: type[ModbusPDU]) -> None:
+    def register(self, custom_response_class: type[ModbusPdu]) -> None:
         """Register a custom response with the frame decoder."""
-        self.framer.decoder.register(custom_response_class)
+        DecodePDU.add_pdu(custom_response_class)
 
-    def build_request(self, request: ModbusPDU) -> bytes:
+    def build_request(self, request: ModbusPdu) -> bytes:
         """Frame the request using the configured device address."""
         message = copy(request)
         message.dev_id = self.slave
         return self.framer.buildFrame(message)
 
-    def execute(self, no_response_expected: bool, request: ModbusPDU) -> bytes:
+    def execute(self, no_response_expected: bool, request: ModbusPdu) -> bytes:
         """Return the encoded request for offline use."""
         return self.build_request(request)
 
@@ -395,7 +395,7 @@ class ModbusFrameGenerator(ModbusClientMixin[bytes], contextlib.AbstractContextM
         """Finish the offline session."""
         self.close()
 
-    def parse_response(self, response: bytes) -> ModbusPDU:
+    def parse_response(self, response: bytes) -> ModbusPdu:
         """Decode the first available response, accepting any device address."""
         _, pdu = self.framer.handleFrame(response, 0, 0)
         if pdu is None:

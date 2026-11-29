@@ -149,6 +149,7 @@ class TestAsyncioServer:
         do_udp=False,
         do_ident=False,
         serv_addr=SERV_ADDR,
+        **kwargs,
     ):
         """Handle setup and control of tcp server."""
         args: dict[str, Any] = {
@@ -164,10 +165,11 @@ class TestAsyncioServer:
                 identity=self.identity,
                 address=serv_addr,
                 sslctx=generate_ssl(
-                    False,
+                    True,
                     certfile=get_certificate("crt"),
                     keyfile=get_certificate("key"),
                 ),
+                **kwargs,
             )
         elif do_udp:
             self.server = ModbusUdpServer(
@@ -190,6 +192,7 @@ class TestAsyncioServer:
                 framer=FramerType.SOCKET,
                 identity=self.identity,
                 address=serv_addr,
+                **kwargs,
             )
         assert self.server
         if do_forever:
@@ -335,6 +338,88 @@ class TestAsyncioServer:
         ):
             await self.connect_server()
             await asyncio.wait_for(BasicClient.done, timeout=0.1)
+
+    async def open_clients(self, count, do_tls=False):
+        """Open a number of client connections simultaneously."""
+        sslctx = None
+        if do_tls:
+            sslctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            sslctx.check_hostname = False
+            sslctx.verify_mode = ssl.CERT_NONE
+        port = self.server.transport.sockets[0].getsockname()[1]  # type: ignore[union-attr, attr-defined]
+        clients = await asyncio.gather(
+            *[asyncio.open_connection(SERV_IP, port, ssl=sslctx) for _ in range(count)]
+        )
+        await asyncio.sleep(0.2)
+        return clients
+
+    @pytest.mark.parametrize("do_tls", [False, True])
+    async def test_async_server_max_connections(self, do_tls):
+        """Test connections above max_connections are refused."""
+        response = b"\x01\x00\x00\x00\x00\x05\x01\x03\x02\x00\x11"
+        events = []
+        await self.start_server(
+            do_tls=do_tls, max_connections=2, trace_connect=events.append
+        )
+        assert self.server
+        clients = await self.open_clients(2, do_tls=do_tls)
+        assert len(self.server.active_connections) == 2
+
+        for reader, writer in await self.open_clients(3, do_tls=do_tls):
+            with suppress(OSError):
+                assert not await asyncio.wait_for(reader.read(), timeout=1)
+            writer.close()
+        assert len(self.server.active_connections) == 2
+        assert events == [True, True]
+
+        reader, writer = clients[0]
+        writer.write(TEST_DATA)
+        assert await asyncio.wait_for(reader.read(11), timeout=1) == response
+        writer.close()
+        await asyncio.sleep(0.2)
+        assert len(self.server.active_connections) == 1
+        clients[0] = (await self.open_clients(1, do_tls=do_tls))[0]
+        assert len(self.server.active_connections) == 2
+        for _, writer in clients:
+            writer.close()
+
+    @pytest.mark.parametrize(("limit", "active"), [(5, 5), (0, 20)])
+    async def test_async_server_max_connections_burst(self, limit, active):
+        """Test connections opened at the same time, 0 means no limit."""
+        await self.start_server(max_connections=limit)
+        assert self.server
+        clients = await self.open_clients(20)
+        assert len(self.server.active_connections) == active
+        for _, writer in clients:
+            writer.close()
+        await asyncio.sleep(0.2)
+        assert not self.server.active_connections
+
+    async def test_async_tls_server_failed_handshake(self):
+        """Test failed TLS handshakes do not use up max_connections."""
+        await self.start_server(do_tls=True, max_connections=2)
+        assert self.server
+        for reader, writer in await self.open_clients(5):
+            writer.write(b"this is not a TLS handshake")
+            with suppress(OSError):
+                await asyncio.wait_for(reader.read(), timeout=1)
+            writer.close()
+        await asyncio.sleep(0.2)
+        assert not self.server.active_connections
+        clients = await self.open_clients(2, do_tls=True)
+        assert len(self.server.active_connections) == 2
+        for _, writer in clients:
+            writer.close()
+
+    @pytest.mark.parametrize(
+        ("args", "limit"),
+        [({}, 10), ({"do_tls": True}, 10), ({"do_udp": True}, 0)],
+    )
+    async def test_async_server_default_max_connections(self, args, limit):
+        """Test the default connection limit."""
+        await self.start_server(do_forever=False, **args)
+        assert self.server
+        assert self.server.max_connections == limit
 
     # -----------------------------------------------------------------------#
     # Test ModbusTlsProtocol

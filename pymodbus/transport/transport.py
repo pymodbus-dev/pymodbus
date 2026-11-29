@@ -254,6 +254,11 @@ class ModbusProtocol(asyncio.BaseProtocol):
         :param transport: socket etc. representing the connection.
         """
         Log.debug("Connected to {}", self.comm_params.comm_name)
+        if self.listener and not self.listener.register_connection(self):
+            self.listener = None
+            self.is_closing = True
+            transport.abort()  # type: ignore[attr-defined]
+            return
         self.transport = transport
         self.reset_delay()
         self.callback_connected()
@@ -280,6 +285,9 @@ class ModbusProtocol(asyncio.BaseProtocol):
 
         :param data: non-empty bytes object with incoming data.
         """
+        if self.is_closing:
+            # asyncio (Python 3.10, TLS) delivers data even after abort().
+            return
         self.datagram_received(data, None)
 
     def datagram_received(self, data: bytes, addr: tuple | None) -> None:
@@ -386,7 +394,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
             self.reconnect_task = None
             self.reconnect_delay_current = 0.0
         if self.listener:
-            self.listener.active_connections.pop(self.unique_id)
+            self.listener.active_connections.pop(self.unique_id, None)
 
     def close(self, reconnect: bool = False) -> None:
         """Close connection (external).
@@ -427,10 +435,18 @@ class ModbusProtocol(asyncio.BaseProtocol):
             # Clients reuse the same object.
             return self
 
+        # The connection is registered in connection_made(), because asyncio
+        # never reports a connection that fails before that (e.g. TLS handshake).
         new_protocol = self.callback_new_connection()
-        self.active_connections[new_protocol.unique_id] = new_protocol
         new_protocol.listener = self
         return new_protocol
+
+    def register_connection(self, protocol: ModbusProtocol) -> bool:
+        """Register an established connection, return False to refuse it."""
+        if self.is_closing:
+            return False
+        self.active_connections[protocol.unique_id] = protocol
+        return True
 
     async def do_relisten(self) -> None:
         """Handle reconnect as a task."""

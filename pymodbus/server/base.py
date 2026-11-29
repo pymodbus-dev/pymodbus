@@ -35,6 +35,7 @@ class ModbusBaseServer(ModbusProtocol):
         trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None,
         trace_connect: Callable[[bool], None] | None,
         custom_pdu: list[type[ModbusPDU]] | None,
+        max_connections: int = 0,
     ) -> None:
         """Initialize base server."""
         super().__init__(
@@ -61,6 +62,7 @@ class ModbusBaseServer(ModbusProtocol):
         self.trace_packet = trace_packet
         self.trace_pdu = trace_pdu
         self.trace_connect = trace_connect
+        self.max_connections = max_connections
         if isinstance(identity, ModbusDeviceIdentification):
             self.control.Identity.update(identity)
 
@@ -73,6 +75,16 @@ class ModbusBaseServer(ModbusProtocol):
         return ServerRequestHandler(
             self, self.trace_packet, self.trace_pdu, self.trace_connect
         )
+
+    def register_connection(self, protocol: ModbusProtocol) -> bool:
+        """Register an established connection, return False to refuse it."""
+        if 0 < self.max_connections <= len(self.active_connections):
+            Log.warning(
+                "Connection refused, server already has {} connections",
+                self.max_connections,
+            )
+            return False
+        return super().register_connection(protocol)
 
     async def shutdown(self):
         """Close server."""

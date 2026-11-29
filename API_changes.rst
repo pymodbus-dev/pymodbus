@@ -5,6 +5,7 @@ Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 API changes 3.17.0
 ------------------
 - the sync client converts automatically to async, this is not a API change, but it is a major change.
+- ModbusTcpServer / ModbusTlsServer, new parameter max_connections=10, further connections are closed (0 = no limit).
 
 API changes 3.16.0
 ------------------

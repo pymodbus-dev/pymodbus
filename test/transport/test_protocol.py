@@ -311,6 +311,30 @@ class TestTransportProtocol2:
         client.close()
         server.close()
 
+    async def test_register_connection(self, server, dummy_protocol):
+        """Test register_connection()."""
+        protocol = server.handle_new_connection()
+        assert not server.active_connections
+        protocol.connection_made(dummy_protocol())
+        assert server.active_connections == {protocol.unique_id: protocol}
+
+    async def test_register_connection_refused(self, server, dummy_protocol):
+        """Test a refused connection is aborted and never delivers data."""
+        protocol = server.handle_new_connection()
+        protocol.callback_connected = mock.Mock()
+        protocol.callback_data = mock.Mock(return_value=0)
+        protocol.callback_disconnected = mock.Mock()
+        transport = mock.Mock()
+        server.is_closing = True
+        protocol.connection_made(transport)
+        transport.abort.assert_called_once()
+        protocol.data_received(b"abc")
+        protocol.connection_lost(None)
+        assert not server.active_connections
+        protocol.callback_connected.assert_not_called()
+        protocol.callback_data.assert_not_called()
+        protocol.callback_disconnected.assert_not_called()
+
     async def test_handle_new_connection(self, client, server):
         """Test handle_new_connection()."""
         server.handle_new_connection()

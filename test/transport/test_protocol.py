@@ -8,6 +8,7 @@ import pytest
 from pymodbus.transport import (
     CommType,
 )
+from pymodbus.transport.transport import RefusedConnection
 
 
 COMM_TYPES = [
@@ -311,26 +312,49 @@ class TestTransportProtocol2:
         client.close()
         server.close()
 
-    async def test_register_connection(self, server, dummy_protocol):
-        """Test register_connection()."""
+    async def test_connection_registered(self, server, dummy_protocol):
+        """Test a connection is registered when it is established."""
         protocol = server.handle_new_connection()
         assert not server.active_connections
         protocol.connection_made(dummy_protocol())
         assert server.active_connections == {protocol.unique_id: protocol}
 
-    async def test_register_connection_refused(self, server, dummy_protocol):
-        """Test a refused connection is aborted and never delivers data."""
+    async def test_connection_closed_before_established(self, server):
+        """Test a connection can be closed before it is registered."""
+        server.handle_new_connection().close()
+        assert not server.active_connections
+
+    async def test_handle_new_connection_full(self, server, dummy_protocol):
+        """Test a full listener refuses the connection, and closes it."""
+        server.comm_params.max_connections = 1
+        server.handle_new_connection().connection_made(dummy_protocol())
+        assert server.is_full()
+        refused = server.handle_new_connection()
+        assert isinstance(refused, RefusedConnection)
+        transport = mock.Mock()
+        refused.connection_made(transport)
+        transport.abort.assert_called_once()
+        assert len(server.active_connections) == 1
+
+    @pytest.mark.parametrize("closing", [False, True])
+    async def test_connection_refused_late(self, server, closing, dummy_protocol):
+        """Test a connection that is too late is aborted and never delivers data."""
+        server.comm_params.max_connections = 1
         protocol = server.handle_new_connection()
         protocol.callback_connected = mock.Mock()
         protocol.callback_data = mock.Mock(return_value=0)
         protocol.callback_disconnected = mock.Mock()
+        if closing:
+            server.is_closing = True
+        else:
+            server.handle_new_connection().connection_made(dummy_protocol())
+        active = dict(server.active_connections)
         transport = mock.Mock()
-        server.is_closing = True
         protocol.connection_made(transport)
         transport.abort.assert_called_once()
         protocol.data_received(b"abc")
         protocol.connection_lost(None)
-        assert not server.active_connections
+        assert server.active_connections == active
         protocol.callback_connected.assert_not_called()
         protocol.callback_data.assert_not_called()
         protocol.callback_disconnected.assert_not_called()

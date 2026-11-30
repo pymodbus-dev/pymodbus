@@ -12,7 +12,7 @@ import pytest
 
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import FramerType, ModbusDeviceIdentification
-from pymodbus.exceptions import NoSuchIdException
+from pymodbus.exceptions import NoSuchIdException, ParameterException
 from pymodbus.server import (
     ModbusBaseServer,
     ModbusSerialServer,
@@ -177,6 +177,7 @@ class TestAsyncioServer:
                 framer=FramerType.SOCKET,
                 identity=self.identity,
                 address=serv_addr,
+                **kwargs,
             )
         elif do_serial:
             self.server = ModbusSerialServer(
@@ -413,13 +414,27 @@ class TestAsyncioServer:
 
     @pytest.mark.parametrize(
         ("args", "limit"),
-        [({}, 10), ({"do_tls": True}, 10), ({"do_udp": True}, 0)],
+        [
+            ({}, 10),
+            ({"do_tls": True}, 10),
+            ({"do_udp": True}, 10),
+            ({"max_connections": 0}, 0),
+            ({"do_tls": True, "max_connections": 1000}, 1000),
+            ({"do_udp": True, "max_connections": 3}, 3),
+        ],
     )
-    async def test_async_server_default_max_connections(self, args, limit):
-        """Test the default connection limit."""
+    async def test_async_server_max_connections_param(self, args, limit):
+        """Test the connection limit reaches the transport."""
         await self.start_server(do_forever=False, **args)
         assert self.server
-        assert self.server.max_connections == limit
+        assert self.server.comm_params.max_connections == limit
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}, {"do_udp": True}])
+    @pytest.mark.parametrize("limit", [-1, 1001, 999999])
+    async def test_async_server_illegal_max_connections(self, args, limit):
+        """Test the connection limit is checked."""
+        with pytest.raises(ParameterException):
+            await self.start_server(do_forever=False, max_connections=limit, **args)
 
     # -----------------------------------------------------------------------#
     # Test ModbusTlsProtocol

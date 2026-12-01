@@ -100,9 +100,24 @@ class CommParams:
     stopbits: int = -1
     handle_local_echo: bool = False
 
+    # server
+    max_connections: int = 0
+
     def copy(self: CommParams) -> CommParams:
         """Create a copy."""
         return copy.copy(self)
+
+
+class RefusedConnection(asyncio.Protocol):
+    """Close a connection the listener does not accept.
+
+    asyncio cannot refuse a connection: if handle_new_connection()
+    returns None, the tcp socket stays open and the client hangs.
+    """
+
+    def connection_made(self, transport: asyncio.BaseTransport) -> None:
+        """Call from asyncio, when a connection is made."""
+        transport.abort()  # type: ignore[attr-defined]
 
 
 class ModbusProtocol(asyncio.BaseProtocol):
@@ -254,6 +269,14 @@ class ModbusProtocol(asyncio.BaseProtocol):
         :param transport: socket etc. representing the connection.
         """
         Log.debug("Connected to {}", self.comm_params.comm_name)
+        if self.listener:
+            if self.listener.is_closing or self.listener.is_full():
+                # Accepted at the same time as the connection that filled the listener.
+                self.listener = None
+                self.is_closing = True
+                transport.abort()  # type: ignore[attr-defined]
+                return
+            self.listener.active_connections[self.unique_id] = self
         self.transport = transport
         self.reset_delay()
         self.callback_connected()
@@ -280,6 +303,9 @@ class ModbusProtocol(asyncio.BaseProtocol):
 
         :param data: non-empty bytes object with incoming data.
         """
+        if self.is_closing:
+            # asyncio (Python 3.10, TLS) delivers data even after abort().
+            return
         self.datagram_received(data, None)
 
     def datagram_received(self, data: bytes, addr: tuple | None) -> None:
@@ -386,7 +412,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
             self.reconnect_task = None
             self.reconnect_delay_current = 0.0
         if self.listener:
-            self.listener.active_connections.pop(self.unique_id)
+            self.listener.active_connections.pop(self.unique_id, None)
 
     def close(self, reconnect: bool = False) -> None:
         """Close connection (external).
@@ -421,14 +447,25 @@ class ModbusProtocol(asyncio.BaseProtocol):
         # connect object
         return NullModem.set_connection(port, self)
 
+    def is_full(self) -> bool:
+        """Return true if listener has max_connections connections."""
+        return 0 < self.comm_params.max_connections <= len(self.active_connections)
+
     def handle_new_connection(self) -> ModbusProtocol:
         """Handle incoming connect."""
         if not self.is_server:
             # Clients reuse the same object.
             return self
 
+        if self.is_full():
+            Log.warning(
+                "Connection refused, already {} connections",
+                self.comm_params.max_connections,
+            )
+            return RefusedConnection()  # type: ignore[return-value]
+        # The connection is registered in connection_made(), because asyncio
+        # never reports a connection that fails before that (e.g. TLS handshake).
         new_protocol = self.callback_new_connection()
-        self.active_connections[new_protocol.unique_id] = new_protocol
         new_protocol.listener = self
         return new_protocol
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from ..exceptions import ModbusIOException
 from ..logging import Log
+from ..pdu import ModbusPDU
 from .base import FramerBase
 
 
@@ -99,8 +101,30 @@ class FramerRTU(FramerBase):
             if not FramerRTU.check_CRC(data[used_len:crc_start], crc_val):
                 Log.debug("Frame CRC check failed, possible garbage")
                 return data_len, 0, 0, self.EMPTY
-            return data_len, dev_id, 0, data[used_len + 1 : crc_start]
+            return used_len + size, dev_id, 0, data[used_len + 1 : crc_start]
         return 0, 0, 0, self.EMPTY
+
+    def handleFrame(
+        self, data: bytes, exp_devid: int, exp_tid: int
+    ) -> tuple[int, ModbusPDU | None]:
+        """Process incoming data.
+
+        decode() returns the length of the frame, so a frame for another device
+        can be skipped without losing the frame after it. Once a frame is used,
+        whatever follows it is dropped (possible garbage after the frame), and
+        so is what follows a skipped frame, unless it can be the start of the
+        expected frame.
+        """
+        try:
+            used_len, pdu = super().handleFrame(data, exp_devid, exp_tid)
+        except ModbusIOException as exc:
+            exc.used_len = len(data)
+            raise
+        if pdu:
+            return len(data), pdu
+        if exp_devid and 0 < used_len < len(data) and data[used_len] != exp_devid:
+            return len(data), None
+        return used_len, None
 
     def encode(self, payload: bytes, device_id: int, _tid: int) -> bytes:
         """Encode ADU."""

@@ -17,6 +17,7 @@ from pymodbus.pdu import DecodePDU
 from pymodbus.pdu.bit_message import WriteMultipleCoilsRequest
 from pymodbus.pdu.device import ModbusControlBlock
 from pymodbus.pdu.register_message import (
+    ReadHoldingRegistersResponse,
     ReadWriteMultipleRegistersRequest,
     WriteMultipleRegistersRequest,
 )
@@ -766,6 +767,14 @@ class TestFramerType:
                     (11, b""),
                 ],
             ),
+            (
+                FramerType.RTU,
+                b"\x00\x83\x02\x91\x31\x00\x83\x02\x91\x31",
+                [  # double good crc
+                    (5, b"\x83\x02"),
+                    (5, b"\x83\x02"),
+                ],
+            ),
         ],
     )
     async def test_decode_complicated(self, test_framer, data, exp):
@@ -916,6 +925,28 @@ class TestFramerType:
         assert used_len == len(frame)
         assert pdu
 
+    def test_rtu_skip_frame_for_other_device(self):
+        """Test a frame for another device does not hide the frame after it."""
+        framer = FramerRTU(DecodePDU(False))
+        other = framer.buildFrame(
+            ReadHoldingRegistersResponse(registers=[1000, 1001], dev_id=1)
+        )
+        ours = framer.buildFrame(
+            ReadHoldingRegistersResponse(registers=[2010, 2011], dev_id=2)
+        )
+        used_len, pdu = framer.handleFrame(other + ours, 2, 0)
+        assert used_len == len(other + ours)
+        assert pdu.dev_id == 2
+        assert pdu.registers == [2010, 2011]
+
+        used_len, pdu = framer.handleFrame(other + ours[:5], 2, 0)
+        assert used_len == len(other)
+        assert not pdu
+
+        used_len, pdu = framer.handleFrame(other + b"\x00", 2, 0)
+        assert used_len == len(other) + 1
+        assert not pdu
+
     @pytest.mark.parametrize("msg", [b":ZZ0300010001FB\r\n", b":0Z0300010001FB\r\n"])
     def test_ascii_non_hex_device_id(self, msg):
         """Test a non hex device id is skipped like any other bad hex."""
@@ -995,6 +1026,16 @@ class TestFramerType:
         with pytest.raises(ModbusIOException) as exc:
             framer.handleFrame(data, 0, 0)
         assert exc.value.transaction_id == 1
+        assert exc.value.dev_id == 1
+        assert exc.value.used_len == len(data)
+
+    def test_bad_file_record_request_for_framer_rtu(self):
+        """Test a bad file record request drops the bytes after the frame."""
+        framer = FramerRTU(DecodePDU(True))
+        # device 1, read file record, byte count 3, crc, garbage byte
+        data = b"\x01\x14\x03\x00\x00\x00\x31\x8d\x00"
+        with pytest.raises(ModbusIOException) as exc:
+            framer.handleFrame(data, 0, 0)
         assert exc.value.dev_id == 1
         assert exc.value.used_len == len(data)
 

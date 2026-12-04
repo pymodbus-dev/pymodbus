@@ -99,7 +99,11 @@ class FramerRTU(FramerBase):
             if not FramerRTU.check_CRC(data[used_len:crc_start], crc_val):
                 Log.debug("Frame CRC check failed, possible garbage")
                 return data_len, 0, 0, self.EMPTY
-            return data_len, dev_id, 0, data[used_len + 1 : crc_start]
+            frame_len = used_len + size
+            if data_len - frame_len < self.MIN_SIZE:
+                # too short to be another frame, possible garbage
+                frame_len = data_len
+            return frame_len, dev_id, 0, data[used_len + 1 : crc_start]
         return 0, 0, 0, self.EMPTY
 
     def encode(self, payload: bytes, device_id: int, _tid: int) -> bytes:

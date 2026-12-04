@@ -7,6 +7,28 @@ helps make pymodbus a better product.
 
 :ref:`Authors`: contains a complete list of volunteers have contributed to each major version.
 
+Version 3.16.3
+--------------
+* Keep the RTU frame after a skipped frame for another device. (#3112)
+* Add ModbusFrameGenerator class to generate and parse Modbus frames without actual communication. (#3111)
+* Speedup pytest. (#3108)
+* Limit Write Multiple Coils to 1968 coils and answer ILLEGAL_VALUE (#3106)
+* Let the framer decide the next transaction id. (#3101)
+* Cleanup TLS framer. (#3102)
+* Move build_flags from SimDevice to SimData. (#3100)
+* Pull up the exception constructors into ModbusException. (#3099)
+* Simplify convert_from/to_registers (remove noqa: C901). (#3098)
+* Restart Basic device identification at object 0 for unknown object id (#3097)
+* Answer ILLEGAL_VALUE for Read Device Identification code 0 (#3095)
+* Keep the next ASCII frame after a corrupt one (#3094)
+* Fix ReadFifoQueueResponse RTU frame size (#3093)
+* Fix ReadFileRecordRequest decoded record length (#3092)
+* Answer each UDP request at its sender's address (#3091)
+* Fix IndexError in Log.build_msg on empty string argument (#3087)
+* Raise NoSuchIdException for unknown device id in SimCore. (#3086)
+* Decode frames arriving together before buffer cap (#3084)
+* Split execute so nova no longer needed: C901 (#3082)
+
 Version 3.16.2
 --------------
 * Discard the late response of a cancelled request (#3076)

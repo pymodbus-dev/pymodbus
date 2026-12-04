@@ -19,9 +19,12 @@ Thanks to
 - Alexander Lanin
 - Alexandre CUER
 - alexis-care
+- ali assar
 - Alois Hockenschlohe
 - Andy Walker
+- Anirudh Sahu
 - ann
+- Anubhav Lal
 - Arjan
 - André Srinivasan
 - andrew-harness
@@ -45,6 +48,8 @@ Thanks to
 - Christian Pfisterer
 - daanwtb
 - Daniel Rauber
+- DanShinde
+- Dave Harsh
 - dhoomakethu
 - doelki
 - DominicDataP
@@ -60,6 +65,7 @@ Thanks to
 - Farzad Panahi
 - Federico
 - FedericoMusa
+- Fernanda Alice
 - Fredo70
 - Gao Fang
 - Ghostkeeper
@@ -77,6 +83,7 @@ Thanks to
 - James Cameron
 - James Hilliard
 - jan iversen
+- Jaafer Rahmani
 - Jerome Velociter
 - Joe Burmeister
 - John Miko
@@ -112,6 +119,7 @@ Thanks to
 - Philip Couling
 - Philip Jägenstedt
 - Philip Jones
+- restlessronin
 - Robin Trabert
 - rubenmendes-eaton
 - Qi Li

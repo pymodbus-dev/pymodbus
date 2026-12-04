@@ -17,6 +17,7 @@ from pymodbus.pdu import DecodePDU
 from pymodbus.pdu.bit_message import WriteMultipleCoilsRequest
 from pymodbus.pdu.device import ModbusControlBlock
 from pymodbus.pdu.register_message import (
+    ReadHoldingRegistersResponse,
     ReadWriteMultipleRegistersRequest,
     WriteMultipleRegistersRequest,
 )
@@ -71,6 +72,22 @@ class TestFramer:
         assert len(FramerRTU.crc16_table) == 256
         assert isinstance(FramerRTU.crc16_table[0], int)
         assert isinstance(FramerRTU.crc16_table[255], int)
+
+    @pytest.mark.parametrize(
+        ("framer", "tids"),
+        [
+            (FramerBase, [(0, 0), (1, 0), (65000, 0)]),
+            (FramerSocket, [(0, 1), (1, 2), (64999, 65000), (65000, 1)]),
+            (FramerTLS, [(0, 1), (1, 2), (64999, 65000), (65000, 1)]),
+            (FramerRTU, [(0, 0), (1, 0), (65000, 0)]),
+            (FramerAscii, [(0, 0), (1, 0), (65000, 0)]),
+        ],
+    )
+    def test_next_transaction_id(self, framer, tids):
+        """Test transaction id sequence of each framer."""
+        test_framer = framer(DecodePDU(False))
+        for previous, expected in tids:
+            assert test_framer.next_transaction_id(previous) == expected
 
     def test_roundtrip_CRC(self):
         """Test combined compute/check CRC."""
@@ -694,6 +711,20 @@ class TestFramerType:
                 ],
             ),
             (
+                FramerType.ASCII,
+                b":0003G07C00027F\r\n:0003007C00027F\r\n",
+                [  # non hex frame + good frame
+                    (34, b"\x03\x00\x7c\x00\x02"),
+                ],
+            ),
+            (
+                FramerType.ASCII,
+                b":0003007C:0003007C00027F\r\n",
+                [  # truncated frame restarted by a new start + good frame
+                    (26, b"\x03\x00\x7c\x00\x02"),
+                ],
+            ),
+            (
                 FramerType.SOCKET,
                 b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
                 [  # double good crc
@@ -734,6 +765,14 @@ class TestFramerType:
                 b"\x00\x83\x02\xf0\x91\x31\x00\x83\x02\x91\x31",
                 [  # dummy char in stream, bad crc  + good CRC
                     (11, b""),
+                ],
+            ),
+            (
+                FramerType.RTU,
+                b"\x00\x83\x02\x91\x31\x00\x83\x02\x91\x31",
+                [  # double good crc
+                    (5, b"\x83\x02"),
+                    (5, b"\x83\x02"),
                 ],
             ),
         ],
@@ -886,6 +925,28 @@ class TestFramerType:
         assert used_len == len(frame)
         assert pdu
 
+    def test_rtu_skip_frame_for_other_device(self):
+        """Test a frame for another device does not hide the frame after it."""
+        framer = FramerRTU(DecodePDU(False))
+        other = framer.buildFrame(
+            ReadHoldingRegistersResponse(registers=[1000, 1001], dev_id=1)
+        )
+        ours = framer.buildFrame(
+            ReadHoldingRegistersResponse(registers=[2010, 2011], dev_id=2)
+        )
+        used_len, pdu = framer.handleFrame(other + ours, 2, 0)
+        assert used_len == len(other + ours)
+        assert pdu.dev_id == 2
+        assert pdu.registers == [2010, 2011]
+
+        used_len, pdu = framer.handleFrame(other + ours[:5], 2, 0)
+        assert used_len == len(other)
+        assert not pdu
+
+        used_len, pdu = framer.handleFrame(other + b"\x00", 2, 0)
+        assert used_len == len(other) + 1
+        assert not pdu
+
     @pytest.mark.parametrize("msg", [b":ZZ0300010001FB\r\n", b":0Z0300010001FB\r\n"])
     def test_ascii_non_hex_device_id(self, msg):
         """Test a non hex device id is skipped like any other bad hex."""
@@ -968,6 +1029,16 @@ class TestFramerType:
         assert exc.value.dev_id == 1
         assert exc.value.used_len == len(data)
 
+    def test_bad_file_record_request_for_framer_rtu(self):
+        """Test a bad file record request drops the bytes after the frame."""
+        framer = FramerRTU(DecodePDU(True))
+        # device 1, read file record, byte count 3, crc, garbage byte
+        data = b"\x01\x14\x03\x00\x00\x00\x31\x8d\x00"
+        with pytest.raises(ModbusIOException) as exc:
+            framer.handleFrame(data, 0, 0)
+        assert exc.value.dev_id == 1
+        assert exc.value.used_len == len(data)
+
     def test_invalid_protocol_id_for_framer_socket(self):
         """Test that ModbusSocketFramer rejects an invalid Protocol ID."""
         framer = FramerSocket(DecodePDU(False))
@@ -992,7 +1063,7 @@ class TestFramerType:
         framer = FramerTLS(DecodePDU(False))
         data = b"\x00\x01\x00\x00\x00"
         data_len, dev_id, tid, pdu = framer.decode(data)
-        assert data_len == len(data)
+        assert data_len == 0
         assert dev_id == 0
         assert tid == 0
         assert pdu == framer.EMPTY

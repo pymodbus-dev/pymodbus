@@ -8,11 +8,8 @@ from ..constants import ModbusStatus
 from ..datastore import ModbusServerContext
 from ..exceptions import ModbusIOException
 from .decoders import DecodePDU
-from .device import DeviceInformationFactory, ModbusControlBlock
+from .device import DeviceInformationFactory
 from .pdu import ModbusPDU
-
-
-_MCB = ModbusControlBlock()
 
 
 class ReadExceptionStatusRequest(ModbusPDU):
@@ -37,7 +34,7 @@ class ReadExceptionStatusRequest(ModbusPDU):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        status = _MCB.Counter.summary()
+        status = self.control.Counter.summary()
         return ReadExceptionStatusResponse(
             status=status, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -88,7 +85,7 @@ class GetCommEventCounterRequest(ModbusPDU):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.Event
+        count = self.control.Counter.Event
         return GetCommEventCounterResponse(
             count=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -139,9 +136,9 @@ class GetCommEventLogRequest(ModbusPDU):
         _ = context
         return GetCommEventLogResponse(
             status=True,
-            message_count=_MCB.Counter.BusMessage,
-            event_count=_MCB.Counter.Event,
-            events=list(_MCB.getEvents()),
+            message_count=self.control.Counter.BusMessage,
+            event_count=self.control.Counter.Event,
+            events=list(self.control.getEvents()),
             dev_id=device_id,
             transaction_id=self.transaction_id,
         )
@@ -219,7 +216,7 @@ class ReportDeviceIdRequest(ModbusPDU):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        information = DeviceInformationFactory.get(_MCB)
+        information = DeviceInformationFactory.get(self.control)
         id_data = []
         for v_item in information.values():
             if isinstance(v_item, bytes):

@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from ..datastore import ModbusServerContext
 from ..exceptions import ModbusIOException, NotImplementedException
+from .device import ModbusControlBlock
 
 
 class ModbusPDU:
@@ -15,6 +16,7 @@ class ModbusPDU:
 
     function_code: int = 0
     sub_function_code: int = -1
+    control: ModbusControlBlock = ModbusControlBlock()
 
     def __init__(
         self,

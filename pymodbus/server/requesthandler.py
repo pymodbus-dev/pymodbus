@@ -31,7 +31,7 @@ class ServerRequestHandler(TransactionManager):
         )
         self.server = owner
         self.running = False
-        framer = owner.framer(owner.decoder)
+        framer = owner.framer(owner.decoder, owner.control)
         super().__init__(
             params,
             framer,

@@ -141,6 +141,16 @@ class TestFramer:
         finally:
             control.Delimiter = b"\n"
 
+    def test_frame_control(self):
+        """Test ASCII framer uses the control block it is given."""
+        control = mock.Mock(spec=ModbusControlBlock)
+        control.Delimiter = b"="
+        framer = FramerAscii(DecodePDU(True), control)
+        frame = b":0003007C00027F\r="
+        assert framer.encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame
+        assert framer.decode(frame)[3] == b"\x00\x03\x00\x7c\x00\x02"
+        assert FramerAscii(DecodePDU(True)).end == b"\r\n"
+
 
 class TestFramerType:
     """Test classes."""

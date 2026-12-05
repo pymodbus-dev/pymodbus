@@ -2,13 +2,14 @@ Authors
 =======
 All these versions would not be possible without volunteers!
 
-This is a complete list for each major version.
+This is a complete list for the third major version.
 
 A big "thank you" to everybody who helped out.
 
 Pymodbus version 3 family
 -------------------------
 Thanks to
+
 
 - aaru-astranis
 - Abhinav
@@ -21,36 +22,44 @@ Thanks to
 - alexis-care
 - ali assar
 - Alois Hockenschlohe
+- andrew-harness
+- André Srinivasan
 - Andy Walker
 - Anirudh Sahu
 - ann
 - Anubhav Lal
 - Arjan
-- André Srinivasan
-- andrew-harness
+- Arjan Wooning
 - Austin Brown
 - banana-sun
+- Beau Herger
 - Bingdom
 - Blaise Thompson
 - brambo123
 - Breina
 - brherger
-- carlok
 - CapraTheBest
+- Carlo Perassi
+- carlok
 - cgernert
-- Claude Opus 5.5
-- corollaries
 - Chandler Riehm
 - Chris Hung
 - ChrisJr404
 - Chrispine Tinega
 - Christian Krause
 - Christian Pfisterer
+- Claude Fable 5.2
+- Claude Opus 5.5
+- corollaries
 - daanwtb
+- Dan Tihelka
 - Daniel Rauber
 - DanShinde
 - Dave Harsh
+- dependabot[bot]
 - dhoomakethu
+- dlmofett
+- dlmoffett
 - doelki
 - DominicDataP
 - Dominique Martinet
@@ -63,6 +72,7 @@ Thanks to
 - Esco441-91
 - fafan999
 - Farzad Panahi
+- fchastagnol
 - Federico
 - FedericoMusa
 - Fernanda Alice
@@ -77,13 +87,13 @@ Thanks to
 - Iktek
 - Ilkka Ollakka
 - Ivan
+- Jaafer Rahmani
 - Jakob Ruhe
 - Jakob Schlyter
 - James Braza
 - James Cameron
 - James Hilliard
 - jan iversen
-- Jaafer Rahmani
 - Jerome Velociter
 - Joe Burmeister
 - John Miko
@@ -94,47 +104,62 @@ Thanks to
 - Justin Standring
 - Karim Malik
 - KBS
+- kelvin
 - Kenny Johansson
 - Kevin W Matthews
 - Kürşat Aktaş
 - laund
+- Laurin Schmidt
 - Logan Gunthorpe
 - Lucas
 - Luke Hoggatt
+- MAKOMO
 - Mark Deneen
 - Marko Luther
 - Martyy
-- Máté Szabó
+- Mateusz Frasunkiewicz
 - Matthias Straka
 - Matthias Urlichs
+- maxime
 - Maxime LEURENT
+- Meer Khurram
 - Michel F
 - Mickaël Schoentgen
 - Mortal
 - MrAlaskan
+- Máté Szabó
 - Panda
 - Pavel Kostromitinov
-- peufeu2
 - Petr Kubánek
+- peufeu2
 - Philip Couling
-- Philip Jägenstedt
 - Philip Jones
+- Philip Jägenstedt
+- phsete
+- Qi Li
 - restlessronin
 - Robin Trabert
 - rubenmendes-eaton
-- Qi Li
+- Sam Bull
 - samie a.
 - Sankalp Thakur
 - Sebastian Machuca
+- Sebastian Petersen
 - Sefa Keleş
 - Sergio C.C.
 - Steffen Beyer
 - sumguytho
+- Sun
 - Sunand
+- sunlinjie
 - Szewcson
+- tarfouss3
 - Thijs W
+- Thijs W.
 - Totally a booplicate
 - ul-gh
+- Ulrich Lukas
+- Vincent Gao
 - wanjinhao1
 - WouterTuinstra
 - wriswith
@@ -143,102 +168,3 @@ Thanks to
 - Yuvrajup
 - yyokusa
 - zaid bin saeed
-
-Pymodbus version 2 family
--------------------------
-Thanks to
-
-- alecjohanson
-- Alexey Andreyev
-- Andrea Canidio
-- Carlos Gomez
-- Cougar
-- Christian Sandberg
-- dhoomakethu
-- dices
-- Dmitri Zimine
-- Emil Vanherp
-- er888kh
-- Eric Duminil
-- Erlend Egeberg Aasland
-- hackerboygn
-- Jian-Hong Pan
-- Jose J Rodriguez
-- Justin Searle
-- Karl Palsson
-- Kim Hansen
-- Kristoffer Sjöberg
-- Kyle Altendorf
-- Lars Kruse
-- Malte Kliemann
-- Memet Bilgin
-- Michael Corcoran
-- Mike
-- sanjay
-- Sekenre
-- Siarhei Farbotka
-- Steffen Vogel
-- tcplomp
-- Thor Michael Støre
-- Tim Gates
-- Ville Skyttä
-- Vincent Gao
-- Wild Stray
-- Yegor Yefremov
-
-
-Pymodbus version 1 family
--------------------------
-Thanks to
-
-- Antoine Pitrou
-- Bart de Waal
-- bashwork
-- bje-
-- Claudio Catterina
-- Chintalagiri Shashank
-- dhoomakethu
-- dragoshenron
-- Elvis Stansvik
-- Eren Inan Canpolat
-- Everley
-- Fabio Bonelli
-- fleimgruber
-- francozappa
-- Galen Collins
-- Gordon Broom
-- Hamilton Kibbe
-- Hynek Petrak
-- idahogray
-- Ingo van Lil
-- Jack
-- jbiswas
-- jon mills
-- Josh Kelley
-- Karl Palsson
-- Matheus Frata
-- Patrick Fuller
-- Perry Kundert
-- Philippe Gauthier
-- Rahul Raghunath
-- sanjay
-- schubduese42
-- semyont
-- Semyon Teplitsky
-- Stuart Longland
-- Yegor Yefremov
-
-
-Pymodbus version 0 family
--------------------------
-Thanks to
-
-- Albert Brandl
-- Galen Collins
-
-Import to github was based on code from:
-
-- S.W.A.C. GmbH, Germany.
-- S.W.A.C. Bohemia s.r.o., Czech Republic.
-- Hynek Petrak
-- Galen Collins

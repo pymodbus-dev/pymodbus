@@ -10,11 +10,7 @@ from __future__ import annotations
 from binascii import a2b_hex, b2a_hex
 
 from ..logging import Log
-from ..pdu import ModbusControlBlock
 from .base import FramerBase
-
-
-_MCB = ModbusControlBlock()
 
 
 class FramerAscii(FramerBase):
@@ -41,7 +37,7 @@ class FramerAscii(FramerBase):
     @property
     def end(self) -> bytes:
         """Return the configured end-of-frame delimiter."""
-        return b"\r" + _MCB.Delimiter
+        return b"\r" + self.control.Delimiter
 
     def decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""

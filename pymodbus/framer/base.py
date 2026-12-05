@@ -11,7 +11,7 @@ from enum import Enum
 
 from ..exceptions import ModbusIOException
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusPdu
+from ..pdu import DecodePDU, ModbusControlBlock, ModbusPdu
 
 
 class FramerType(str, Enum):
@@ -33,9 +33,11 @@ class FramerBase:
     def __init__(
         self,
         decoder: DecodePDU,
+        control: ModbusControlBlock | None = None,
     ) -> None:
         """Initialize a ADU (framer) instance."""
         self.decoder = decoder
+        self.control = control if control is not None else ModbusControlBlock()
 
     def decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU.

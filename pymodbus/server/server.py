@@ -34,6 +34,7 @@ class ModbusTcpServer(ModbusBaseServer):
         trace_connect: Callable[[bool], None] | None = None,
         custom_pdu: list[type[ModbusPDU]] | None = None,
         max_connections: int = 10,
+        max_silence: float = 300.0,  # 5 minutes default idle timeout
     ):
         """Initialize the socket server.
 
@@ -52,6 +53,7 @@ class ModbusTcpServer(ModbusBaseServer):
         :param trace_connect: Called when connected/disconnected
         :param custom_pdu: list of ModbusPDU custom classes
         :param max_connections: Maximum number of connections (0 = no limit)
+        :param max_silence: Idle timeout in seconds (0 = no timeout)
         """
         params = getattr(
             self,
@@ -66,6 +68,7 @@ class ModbusTcpServer(ModbusBaseServer):
         )
         params.source_address = address
         params.max_connections = max_connections
+        params.max_silence = max_silence
         super().__init__(
             params,
             context,
@@ -146,6 +149,7 @@ class ModbusTlsServer(ModbusTcpServer):
             trace_connect=trace_connect,
             custom_pdu=custom_pdu,
             max_connections=max_connections,
+            max_silence=max_silence,
         )
 
 
@@ -198,6 +202,7 @@ class ModbusUdpServer(ModbusBaseServer):
             reconnect_delay_max=0.0,
             timeout_connect=0.0,
             max_connections=max_connections,
+            max_silence=max_silence,
         )
         super().__init__(
             params,

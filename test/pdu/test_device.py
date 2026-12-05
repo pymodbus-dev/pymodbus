@@ -212,9 +212,9 @@ class TestDevice:
 
     def test_modbus_control_block_ascii_modes(self):
         """Test a server control block ascii mode."""
-        assert id(self.control) == id(ModbusControlBlock())
         self.control.Mode = "RTU"
         assert self.control.Mode == "RTU"
+        assert ModbusControlBlock().Mode == "ASCII"
         self.control.Mode = "FAKE"
         assert self.control.Mode != "FAKE"
 
@@ -225,6 +225,7 @@ class TestDevice:
             self.control.Counter.BusMessage += 1
             self.control.Counter.DeviceMessage += 1
         assert self.control.Counter.BusMessage == 10
+        assert not ModbusControlBlock().Counter.BusMessage
         self.control.Counter.BusMessage = 0x00
         assert not self.control.Counter.BusMessage
         assert self.control.Counter.DeviceMessage == 10
@@ -330,6 +331,9 @@ class TestDevice:
         statistics.reset()
         assert default == statistics.encode()
         assert default == self.control.Plus.encode()
+        statistics.stat_data["node_type_id"][0] = 1
+        assert default == self.control.Plus.encode()
+        assert default == ModbusPlusStatistics().encode()
 
     def test_modbus_plus_statistics_helpers(self):
         """Test modbus plus statistics helper methods."""

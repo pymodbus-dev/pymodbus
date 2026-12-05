@@ -253,6 +253,7 @@ class ModbusPlusStatistics:
 
     def __init__(self) -> None:
         """Initialize the modbus plus statistics with the default information."""
+        self.stat_data = {key: list(value) for key, value in self.stat_data.items()}
         self.reset()
 
     def __iter__(self):
@@ -477,7 +478,6 @@ class ModbusCountersHandler:
     .. note:: I threw the event counter in here for convenience
     """
 
-    stat_data = dict.fromkeys(range(9), 0x00)
     __names = [
         "BusMessage",
         "BusCommunicationError",
@@ -488,6 +488,10 @@ class ModbusCountersHandler:
         "DEVICE_BUSY",
         "BusCharacterOverrun",
     ]
+
+    def __init__(self) -> None:
+        """Initialize the counters."""
+        self.stat_data = dict.fromkeys(range(9), 0x00)
 
     def __iter__(self):
         """Iterate over the device counters."""
@@ -534,22 +538,24 @@ class ModbusCountersHandler:
 #  Main server control block
 # ---------------------------------------------------------------------------#
 class ModbusControlBlock:
-    """This is a global singleton that controls all system information.
+    """This controls the system information of one connection.
 
     All activity should be logged here and all diagnostic requests
     should come from here.
     """
 
-    _mode = "ASCII"
-    _diagnostic = [False] * 16
-    _listen_only = False
-    _delimiter = b"\n"
-    _counters = ModbusCountersHandler()
-    _identity = ModbusDeviceIdentification()
-    _plus = ModbusPlusStatistics()
-    _events: list[ModbusEvent] = []
-
-    _inst: ModbusControlBlock | None = None
+    def __init__(self, identity: ModbusDeviceIdentification | None = None) -> None:
+        """Initialize the control block, identity is shared when it is given."""
+        self.mode = "ASCII"
+        self.diagnostic = [False] * 16
+        self.listen_only = False
+        self.delimiter = b"\n"
+        self.counters = ModbusCountersHandler()
+        self.identity = (
+            identity if identity is not None else ModbusDeviceIdentification()
+        )
+        self.plus = ModbusPlusStatistics()
+        self.events: list[ModbusEvent] = []
 
     # -------------------------------------------------------------------------#
     #  Magic
@@ -560,54 +566,48 @@ class ModbusControlBlock:
 
     def __iter__(self):
         """Iterate over the device counters."""
-        return self._counters.__iter__()
-
-    def __new__(cls):
-        """Create a new instance."""
-        if cls._inst is None:
-            cls._inst = object.__new__(cls)
-        return cls._inst
+        return self.counters.__iter__()
 
     # -------------------------------------------------------------------------#
     #  Events
     # -------------------------------------------------------------------------#
     def addEvent(self, event: ModbusEvent):
         """Add a new event to the event log."""
-        self._events.insert(0, event)
-        self._events = self._events[0:64]  # chomp to 64 entries
+        self.events.insert(0, event)
+        self.events = self.events[0:64]  # chomp to 64 entries
         self.Counter.Event += 1
 
     def getEvents(self):
         """Return an encoded collection of the event log."""
-        events = [event.encode() for event in self._events]
+        events = [event.encode() for event in self.events]
         return b"".join(events)
 
     def clearEvents(self):
         """Clear the current list of events."""
-        self._events = []
+        self.events = []
 
     # -------------------------------------------------------------------------#
     #  Other Properties
     # -------------------------------------------------------------------------#
-    Identity = property(lambda s: s._identity)
-    Counter = property(lambda s: s._counters)
-    Events = property(lambda s: s._events)
-    Plus = property(lambda s: s._plus)
+    Identity = property(lambda s: s.identity)
+    Counter = property(lambda s: s.counters)
+    Events = property(lambda s: s.events)
+    Plus = property(lambda s: s.plus)
 
     def reset(self):
         """Clear all of the system counters and the diagnostic register."""
-        self._events = []
-        self._counters.reset()
-        self._diagnostic = [False] * 16
+        self.events = []
+        self.counters.reset()
+        self.diagnostic = [False] * 16
 
     # -------------------------------------------------------------------------#
     #  Listen Properties
     # -------------------------------------------------------------------------#
     def _setListenOnly(self, value):
         """Toggle the listen only status."""
-        self._listen_only = bool(value)
+        self.listen_only = bool(value)
 
-    ListenOnly = property(lambda s: s._listen_only, _setListenOnly)
+    ListenOnly = property(lambda s: s.listen_only, _setListenOnly)
 
     # -------------------------------------------------------------------------#
     #  Mode Properties
@@ -615,9 +615,9 @@ class ModbusControlBlock:
     def _setMode(self, mode):
         """Toggle the current serial mode."""
         if mode in {"ASCII", "RTU"}:
-            self._mode = mode
+            self.mode = mode
 
-    Mode = property(lambda s: s._mode, _setMode)
+    Mode = property(lambda s: s.mode, _setMode)
 
     # -------------------------------------------------------------------------#
     #  Delimiter Properties
@@ -625,13 +625,13 @@ class ModbusControlBlock:
     def _setDelimiter(self, char):
         """Change the serial delimiter character."""
         if isinstance(char, str):
-            self._delimiter = char.encode()
+            self.delimiter = char.encode()
         if isinstance(char, bytes):
-            self._delimiter = char
+            self.delimiter = char
         elif isinstance(char, int):
-            self._delimiter = struct.pack(">B", char)
+            self.delimiter = struct.pack(">B", char)
 
-    Delimiter = property(lambda s: s._delimiter, _setDelimiter)
+    Delimiter = property(lambda s: s.delimiter, _setDelimiter)
 
     # -------------------------------------------------------------------------#
     #  Diagnostic Properties
@@ -639,20 +639,20 @@ class ModbusControlBlock:
     def setDiagnostic(self, mapping):
         """Set the value in the diagnostic register."""
         for entry in iter(mapping.items()):
-            self._diagnostic[entry[0]] = bool(entry[1])
+            self.diagnostic[entry[0]] = bool(entry[1])
 
     def getDiagnostic(self, bit):
         """Get the value in the diagnostic register."""
         try:
-            if bit and 0 <= bit < len(self._diagnostic):
-                return self._diagnostic[bit]
+            if bit and 0 <= bit < len(self.diagnostic):
+                return self.diagnostic[bit]
         except Exception:  # pylint: disable=broad-except
             return None
         return None
 
     def getDiagnosticRegister(self):
         """Get the entire diagnostic register."""
-        return self._diagnostic
+        return self.diagnostic
 
 
 def pack_bitstring(bits: Sequence[bool], align_byte=True) -> bytes:

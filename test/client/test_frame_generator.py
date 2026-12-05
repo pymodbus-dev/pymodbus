@@ -9,7 +9,6 @@ from pymodbus.client import ModbusFrameGenerator
 from pymodbus.framer import FramerType
 from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import PDUreadHoldingRegisters, PDUreadInputRegisters
-from pymodbus.pdu.device import ModbusControlBlock
 
 
 @pytest.mark.parametrize(
@@ -23,10 +22,8 @@ from pymodbus.pdu.device import ModbusControlBlock
         (FramerType.ASCII, b":010400000002F9\r\n", b":010304000A000BE3\r\n"),
     ],
 )
-def test_offline_framing(kind, expected, response, monkeypatch):
+def test_offline_framing(kind, expected, response):
     """Build a request and decode a frame received from a different unit."""
-    if kind == FramerType.ASCII:
-        monkeypatch.setattr(ModbusControlBlock(), "Delimiter", b"\n")
     with ModbusFrameGenerator(framer=kind, slave=1) as generator:
         assert generator.read_input_registers(0, count=2) == expected
         assert not generator.connected
@@ -57,10 +54,10 @@ def test_offline_framer_types():
         ModbusFrameGenerator(framer=FramerType.SOCKET)
 
 
-def test_configured_ascii_delimiter(monkeypatch):
-    """Use the same configured delimiter as the serial framer."""
-    monkeypatch.setattr(ModbusControlBlock(), "Delimiter", b"=")
+def test_configured_ascii_delimiter():
+    """Use the delimiter configured in the control block of the framer."""
     generator = ModbusFrameGenerator(framer=FramerType.ASCII, slave=1)
+    generator.framer.control.Delimiter = b"="
     assert generator.read_input_registers(0, count=2) == b":010400000002F9\r="
     assert generator.parse_response(b":010304000A000BE3\r=").registers == [10, 11]
 

@@ -41,7 +41,7 @@ class ModbusPdu:
         self.bits: Sequence[bool]
         self.address: int
         self.count: int
-        self.control: ModbusControlBlock = ModbusControlBlock()
+        self.control: ModbusControlBlock | None = None
         if not 0 <= self.dev_id <= 255:
             self.raiseExp("Invalid device id({dev_id})")
         if not 0 <= self.transaction_id <= MAX_TRANSACTION_ID:

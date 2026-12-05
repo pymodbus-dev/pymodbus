@@ -12,7 +12,7 @@ from ..constants import (
     ExcCodes,
     MoreData,
 )
-from .device import DeviceInformationFactory, pack_bitstring
+from .device import DeviceInformationFactory, ModbusControlBlock, pack_bitstring
 from .pdu import DecodePDU, ModbusPdu, PDUexception, StoreGet, StoreSet
 
 
@@ -63,14 +63,16 @@ class PDUdiagnostic(ModbusPdu):
         (self.sub_function_code,) = struct.unpack(">H", data[2:4])
         self.message = data[4:6]
 
-    def sub_build_response(self) -> None:
-        """get/set info in self.control."""
-        return
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """get/set info in control."""
+        _ = control
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
+        if self.control is None:
+            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         self.is_request = False
-        self.sub_build_response()
+        self.sub_build_response(self.control)
         return self
 
 
@@ -91,9 +93,9 @@ class PDUreturnDiagnosticRegister(PDUdiagnostic):
 
     sub_function_code = 0x0002
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = pack_bitstring(self.control.getDiagnosticRegister())
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = pack_bitstring(control.getDiagnosticRegister())
 
 
 class PDUchangeAsciiInputDelimiter(PDUdiagnostic):
@@ -101,10 +103,10 @@ class PDUchangeAsciiInputDelimiter(PDUdiagnostic):
 
     sub_function_code = 0x0003
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
         char = self.message[0]
-        self.control.Delimiter = char
+        control.Delimiter = char
 
 
 class PDUforceListenOnlyMode(PDUdiagnostic):
@@ -112,9 +114,9 @@ class PDUforceListenOnlyMode(PDUdiagnostic):
 
     sub_function_code = 0x0004
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.control.ListenOnly = True
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        control.ListenOnly = True
 
 
 class PDUclearCounters(PDUdiagnostic):
@@ -122,9 +124,9 @@ class PDUclearCounters(PDUdiagnostic):
 
     sub_function_code = 0x000A
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.control.reset()
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        control.reset()
 
 
 class PDUreturnBusMessageCount(PDUdiagnostic):
@@ -132,9 +134,9 @@ class PDUreturnBusMessageCount(PDUdiagnostic):
 
     sub_function_code = 0x000B
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.BusMessage).to_bytes(2, "big")
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.BusMessage).to_bytes(2, "big")
 
 
 class PDUreturnBusCommunicationErrorCount(PDUdiagnostic):
@@ -142,11 +144,9 @@ class PDUreturnBusCommunicationErrorCount(PDUdiagnostic):
 
     sub_function_code = 0x000C
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.BusCommunicationError).to_bytes(
-            2, "big"
-        )
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.BusCommunicationError).to_bytes(2, "big")
 
 
 class PDUreturnBusExceptionErrorCount(PDUdiagnostic):
@@ -154,9 +154,9 @@ class PDUreturnBusExceptionErrorCount(PDUdiagnostic):
 
     sub_function_code = 0x000D
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.BusExceptionError).to_bytes(2, "big")
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.BusExceptionError).to_bytes(2, "big")
 
 
 class PDUreturnDeviceMessageCount(PDUdiagnostic):
@@ -164,9 +164,9 @@ class PDUreturnDeviceMessageCount(PDUdiagnostic):
 
     sub_function_code = 0x000E
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.DeviceMessage).to_bytes(2, "big")
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.DeviceMessage).to_bytes(2, "big")
 
 
 class PDUreturnDeviceNoResponseCount(PDUdiagnostic):
@@ -174,9 +174,9 @@ class PDUreturnDeviceNoResponseCount(PDUdiagnostic):
 
     sub_function_code = 0x000F
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.DeviceNoResponse).to_bytes(2, "big")
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.DeviceNoResponse).to_bytes(2, "big")
 
 
 class PDUreturnDeviceNAKCount(PDUdiagnostic):
@@ -184,9 +184,9 @@ class PDUreturnDeviceNAKCount(PDUdiagnostic):
 
     sub_function_code = 0x0010
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.DeviceNAK).to_bytes(2, "big")
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.DeviceNAK).to_bytes(2, "big")
 
 
 class PDUreturnDeviceBusyCount(PDUdiagnostic):
@@ -194,9 +194,9 @@ class PDUreturnDeviceBusyCount(PDUdiagnostic):
 
     sub_function_code = 0x0011
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.DEVICE_BUSY).to_bytes(2, "big")
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.DEVICE_BUSY).to_bytes(2, "big")
 
 
 class PDUreturnDeviceBusCharacterOverrunCount(PDUdiagnostic):
@@ -204,9 +204,9 @@ class PDUreturnDeviceBusCharacterOverrunCount(PDUdiagnostic):
 
     sub_function_code = 0x0012
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.BusCharacterOverrun).to_bytes(2, "big")
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.BusCharacterOverrun).to_bytes(2, "big")
 
 
 class PDUreturnIopOverrunCount(PDUdiagnostic):
@@ -214,9 +214,9 @@ class PDUreturnIopOverrunCount(PDUdiagnostic):
 
     sub_function_code = 0x0013
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.message = int(self.control.Counter.BusCharacterOverrun).to_bytes(2, "big")
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        self.message = int(control.Counter.BusCharacterOverrun).to_bytes(2, "big")
 
 
 class PDUclearOverrunCount(PDUdiagnostic):
@@ -224,9 +224,9 @@ class PDUclearOverrunCount(PDUdiagnostic):
 
     sub_function_code = 0x0014
 
-    def sub_build_response(self) -> None:
-        """Get/set info in self.control."""
-        self.control.Counter.BusCharacterOverrun = 0x0000
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        control.Counter.BusCharacterOverrun = 0x0000
 
 
 class PDUgetClearModbusPlus(PDUdiagnostic):
@@ -251,13 +251,13 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
             return 0 if lx < 6 else 6
         return 0 if lx < 8 else 8 + data[7]
 
-    def sub_build_response(self) -> None:
-        """Get/set info in ModbusControlBlock."""
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
         if self.getclear == CLEAR_STATISTICS:
-            self.control.Plus.reset()
+            control.Plus.reset()
         else:
             self.message = b""
-            for piece in self.control.Plus.encode():
+            for piece in control.Plus.encode():
                 self.message += struct.pack(">H", piece)
 
     def to_bytes(self) -> bytes:
@@ -451,6 +451,8 @@ class PDUreadDeviceInformation(ModbusPdu):
         if not 0x01 <= self.read_code <= 0x04:
             return PDUexception(self.dev_id, self.function_code, ExcCodes.ILLEGAL_VALUE)
 
+        if self.control is None:
+            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         self.information = DeviceInformationFactory.get(
             self.control, self.read_code, self.object_id
         )

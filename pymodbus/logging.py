@@ -125,7 +125,7 @@ class Log:
         )
 
     @classmethod
-    def build_msg(cls, txt, *args):
+    def build_msg(cls, txt: str, *args):
         """Build message."""
         string_args = []
         count_args = len(args) - 1

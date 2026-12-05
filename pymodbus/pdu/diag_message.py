@@ -146,7 +146,7 @@ class ChangeAsciiInputDelimiterRequest(DiagnosticBase):
         """Update diagnostic request on the given device."""
         _ = context
         char = (cast(int, self.message) & 0xFF00) >> 8
-        _MCB.Delimiter = char
+        _MCB.set_delimiter(char, device_id)
         return ChangeAsciiInputDelimiterResponse(
             message=self.message, dev_id=device_id, transaction_id=self.transaction_id
         )

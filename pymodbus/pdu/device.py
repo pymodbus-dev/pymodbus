@@ -439,7 +439,7 @@ class ModbusControlBlock:
     _mode = "ASCII"
     _diagnostic = [False] * 16
     _listen_only = False
-    _delimiter = b"\n"
+    _delimiters = {0: b"\n"}  # device_id -> delimiter, 0 is default
     _counters = ModbusCountersHandler()
     _identity = ModbusDeviceIdentification()
     _plus = ModbusPlusStatistics()
@@ -536,19 +536,53 @@ class ModbusControlBlock:
     # -------------------------------------------------------------------------#
     #  Delimiter Properties
     # -------------------------------------------------------------------------#
-    def _setDelimiter(self, char):
-        """Change the serial delimiter character.
+    def _setDelimiter(self, char, device_id: int = 0):
+        """Change the serial delimiter character for a specific device.
 
         :param char: The new serial delimiter character
+        :param device_id: The device ID (0 for default/global)
         """
         if isinstance(char, str):
-            self._delimiter = char.encode()
-        if isinstance(char, bytes):
-            self._delimiter = char
+            delimiter = char.encode()
+        elif isinstance(char, bytes):
+            delimiter = char
         elif isinstance(char, int):
-            self._delimiter = struct.pack(">B", char)
+            delimiter = struct.pack(">B", char)
+        else:
+            return
+        self._delimiters[device_id] = delimiter
 
-    Delimiter = property(lambda s: s._delimiter, _setDelimiter)
+    def get_delimiter(self, device_id: int = 0):
+        return self._delimiters.get(device_id, self._delimiters.get(0, b"\n"))
+
+    def set_delimiter(self, char, device_id: int = 0):
+        """Change the serial delimiter character for a specific device.
+
+        :param char: The new serial delimiter character
+        :param device_id: The device ID (0 for default/global)
+        """
+        if isinstance(char, str):
+            delimiter = char.encode()
+        elif isinstance(char, bytes):
+            delimiter = char
+        elif isinstance(char, int):
+            delimiter = struct.pack(">B", char)
+        else:
+            return
+        self._delimiters[device_id] = delimiter
+
+
+    # Backward compatibility property
+    @property
+    def Delimiter(self):
+        """Get the default delimiter (device_id=0)."""
+        return self.get_delimiter(0)
+
+    @Delimiter.setter
+    def Delimiter(self, char):
+        """Set the default delimiter (device_id=0)."""
+        self._setDelimiter(char, 0)
+
 
     # -------------------------------------------------------------------------#
     #  Diagnostic Properties

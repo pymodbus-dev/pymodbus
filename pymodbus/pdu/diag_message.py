@@ -8,12 +8,8 @@ from typing import cast
 from ..constants import ModbusPlusOperation
 from ..datastore import ModbusServerContext
 from .decoders import DecodePDU
-from .device import ModbusControlBlock
 from .pdu import ModbusPDU
 from .utils import pack_bitstring
-
-
-_MCB = ModbusControlBlock()
 
 
 class DiagnosticBase(ModbusPDU):
@@ -123,7 +119,7 @@ class ReturnDiagnosticRegisterRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        register = pack_bitstring(_MCB.getDiagnosticRegister())
+        register = pack_bitstring(self.control.getDiagnosticRegister())
         return ReturnDiagnosticRegisterResponse(
             message=register, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -146,7 +142,7 @@ class ChangeAsciiInputDelimiterRequest(DiagnosticBase):
         """Update diagnostic request on the given device."""
         _ = context
         char = (cast(int, self.message) & 0xFF00) >> 8
-        _MCB.Delimiter = char
+        self.control.Delimiter = char
         return ChangeAsciiInputDelimiterResponse(
             message=self.message, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -168,7 +164,7 @@ class ForceListenOnlyModeRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        _MCB.ListenOnly = True
+        self.control.ListenOnly = True
         return ForceListenOnlyModeResponse(
             dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -198,7 +194,7 @@ class ClearCountersRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        _MCB.reset()
+        self.control.reset()
         return ClearCountersResponse(
             dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -220,7 +216,7 @@ class ReturnBusMessageCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.BusMessage
+        count = self.control.Counter.BusMessage
         return ReturnBusMessageCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -242,7 +238,7 @@ class ReturnBusCommunicationErrorCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.BusCommunicationError
+        count = self.control.Counter.BusCommunicationError
         return ReturnBusCommunicationErrorCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -264,7 +260,7 @@ class ReturnBusExceptionErrorCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.BusExceptionError
+        count = self.control.Counter.BusExceptionError
         return ReturnBusExceptionErrorCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -286,7 +282,7 @@ class ReturnDeviceMessageCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.DeviceMessage
+        count = self.control.Counter.DeviceMessage
         return ReturnDeviceMessageCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -308,7 +304,7 @@ class ReturnDeviceNoResponseCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.DeviceNoResponse
+        count = self.control.Counter.DeviceNoResponse
         return ReturnDeviceNoResponseCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -330,7 +326,7 @@ class ReturnDeviceNAKCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.DeviceNAK
+        count = self.control.Counter.DeviceNAK
         return ReturnDeviceNAKCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -352,7 +348,7 @@ class ReturnDeviceBusyCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.DEVICE_BUSY
+        count = self.control.Counter.DEVICE_BUSY
         return ReturnDeviceBusyCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -374,7 +370,7 @@ class ReturnDeviceBusCharacterOverrunCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.BusCharacterOverrun
+        count = self.control.Counter.BusCharacterOverrun
         return ReturnDeviceBusCharacterOverrunCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -396,7 +392,7 @@ class ReturnIopOverrunCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        count = _MCB.Counter.BusCharacterOverrun
+        count = self.control.Counter.BusCharacterOverrun
         return ReturnIopOverrunCountResponse(
             message=count, dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -418,7 +414,7 @@ class ClearOverrunCountRequest(DiagnosticBase):
     ) -> ModbusPDU:
         """Update diagnostic request on the given device."""
         _ = context
-        _MCB.Counter.BusCharacterOverrun = 0x0000
+        self.control.Counter.BusCharacterOverrun = 0x0000
         return ClearOverrunCountResponse(
             dev_id=device_id, transaction_id=self.transaction_id
         )
@@ -442,11 +438,11 @@ class GetClearModbusPlusRequest(DiagnosticBase):
         _ = context
         message: int | list | None = None  # the clear operation does not return info
         if self.message == ModbusPlusOperation.CLEAR_STATISTICS:
-            _MCB.Plus.reset()
+            self.control.Plus.reset()
             message = ModbusPlusOperation.CLEAR_STATISTICS
         else:
             message = [self.message]
-            message += _MCB.Plus.x_encode()
+            message += self.control.Plus.x_encode()
         return GetClearModbusPlusResponse(
             message=message, dev_id=device_id, transaction_id=self.transaction_id
         )

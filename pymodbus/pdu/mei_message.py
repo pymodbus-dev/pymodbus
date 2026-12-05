@@ -9,12 +9,9 @@ from typing import Any
 from ..constants import DeviceInformation, ExcCodes, MoreData
 from ..datastore import ModbusServerContext
 from .decoders import DecodePDU
-from .device import DeviceInformationFactory, ModbusControlBlock
+from .device import DeviceInformationFactory
 from .exceptionresponse import ExceptionResponse
 from .pdu import ModbusPDU
-
-
-_MCB = ModbusControlBlock()
 
 
 class _OutOfSpaceException(Exception):
@@ -92,7 +89,9 @@ class ReadDeviceInformationRequest(EncapsulatedInterfaceTransportBase):
         if not 0x01 <= self.read_code <= 0x04:
             return ExceptionResponse(self.function_code, ExcCodes.ILLEGAL_VALUE)
 
-        information = DeviceInformationFactory.get(_MCB, self.read_code, self.object_id)
+        information = DeviceInformationFactory.get(
+            self.control, self.read_code, self.object_id
+        )
         if self.read_code == DeviceInformation.SPECIFIC and (
             0x07 <= self.object_id < 0x80 or not information.get(self.object_id)
         ):

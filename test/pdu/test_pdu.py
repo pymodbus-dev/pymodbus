@@ -11,6 +11,7 @@ from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException
 from pymodbus.pdu import (
     DecodePDU,
+    ModbusControlBlock,
     ModbusPdu,
     PDUexception,
     pack_bitstring,
@@ -490,6 +491,7 @@ class TestPdus:
 
         # Build server, responding to req.
         pdu = pdu_class(True, 1)
+        pdu.control = ModbusControlBlock()
         assert not pdu.from_bytes(msg_req)
         if "bits" in params2:
             v_get = mock.AsyncMock(return_value=[True])

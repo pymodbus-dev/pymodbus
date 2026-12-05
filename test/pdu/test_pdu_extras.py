@@ -185,6 +185,7 @@ class TestPDUExtras:
         control.Identity.update({0x81: ["Test", "Repeated"]})
 
         handle = diag_msg.PDUreadDeviceInformation(True, 0)
+        handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
         assert isinstance(result, diag_msg.PDUreadDeviceInformation)
         assert result.information[0x00] == "Company"
@@ -196,6 +197,7 @@ class TestPDUExtras:
         handle = diag_msg.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.SPECIFIC, object_id=0x00
         )
+        handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
         assert cast(diag_msg.PDUreadDeviceInformation, result).information == {
             0x00: "Company"
@@ -204,6 +206,7 @@ class TestPDUExtras:
         handle = diag_msg.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.EXTENDED, object_id=0x80
         )
+        handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
         assert cast(diag_msg.PDUreadDeviceInformation, result).information[0x81] == [
             "Test",
@@ -298,17 +301,20 @@ class TestPDUExtras:
         assert (
             await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
         ).function_code == 0xAB
+        control = ModbusControlBlock()
         handle = diag_msg.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.SPECIFIC, object_id=0x54
         )
+        handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
         assert isinstance(result, PDUexception)
         assert result.exception_code == ExcCodes.ILLEGAL_ADDRESS
 
-        ModbusControlBlock().Identity[0xFE] = ""
+        control.Identity[0xFE] = ""
         handle = diag_msg.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.SPECIFIC, object_id=0xFE
         )
+        handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
         assert isinstance(result, PDUexception)
         assert result.exception_code == ExcCodes.ILLEGAL_ADDRESS
@@ -354,6 +360,7 @@ class TestPDUExtras:
             expected_identity = "-".join(identity.values()).encode()
 
             request = other_msg.PDUreportDeviceId(True, 0)
+            request.control = ModbusControlBlock()
             response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
             assert (
                 cast(other_msg.PDUreportDeviceId, response).identifier
@@ -375,6 +382,7 @@ class TestPDUExtras:
             dif.get.return_value = identity2
 
             request = other_msg.PDUreportDeviceId(True, 0)
+            request.control = ModbusControlBlock()
             response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
             assert (
                 cast(other_msg.PDUreportDeviceId, response).identifier
@@ -386,6 +394,7 @@ class TestPDUExtras:
         with mock.patch("pymodbus.pdu.other_message.DeviceInformationFactory") as dif:
             dif.get.return_value = {}
             request = other_msg.PDUreportDeviceId(True, 0)
+            request.control = ModbusControlBlock()
             request.from_bytes(b"\x00\x11\x12")
             response = other_msg.PDUreportDeviceId(
                 False,
@@ -405,6 +414,24 @@ class TestPDUExtras:
             assert response.identifier == b"\x12\x00"
             response.status = False
             assert response.to_bytes() == b"\x00\x11\x03\x12\x00\x00"
+
+    @pytest.mark.parametrize(
+        "pdu_class",
+        [
+            diag_msg.PDUreturnQueryData,
+            diag_msg.PDUreadDeviceInformation,
+            other_msg.PDUreadExceptionStatus,
+            other_msg.PDUgetCommEventCounter,
+            other_msg.PDUgetCommEventLog,
+            other_msg.PDUreportDeviceId,
+        ],
+    )
+    async def test_no_control_block(self, pdu_class):
+        """Test a request without control block is answered with device failure."""
+        response = await pdu_class(True, 1).build_response(
+            mock.AsyncMock(), mock.AsyncMock()
+        )
+        assert cast(PDUexception, response).exception_code == ExcCodes.DEVICE_FAILURE
 
     def test_other_4(self):
         """Test decode( to_bytes()) keeps identifier and status unchanged."""

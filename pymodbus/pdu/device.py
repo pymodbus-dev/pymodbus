@@ -253,6 +253,7 @@ class ModbusPlusStatistics:
 
     def __init__(self) -> None:
         """Initialize the modbus plus statistics with the default information."""
+        self.stat_data = {key: list(value) for key, value in self.stat_data.items()}
         self.reset()
 
     def __iter__(self):
@@ -477,7 +478,6 @@ class ModbusCountersHandler:
     .. note:: I threw the event counter in here for convenience
     """
 
-    stat_data = dict.fromkeys(range(9), 0x00)
     __names = [
         "BusMessage",
         "BusCommunicationError",
@@ -488,6 +488,10 @@ class ModbusCountersHandler:
         "DEVICE_BUSY",
         "BusCharacterOverrun",
     ]
+
+    def __init__(self) -> None:
+        """Initialize the counters."""
+        self.stat_data = dict.fromkeys(range(9), 0x00)
 
     def __iter__(self):
         """Iterate over the device counters."""
@@ -534,22 +538,24 @@ class ModbusCountersHandler:
 #  Main server control block
 # ---------------------------------------------------------------------------#
 class ModbusControlBlock:
-    """This is a global singleton that controls all system information.
+    """This controls the system information of one connection.
 
     All activity should be logged here and all diagnostic requests
     should come from here.
     """
 
-    _mode = "ASCII"
-    _diagnostic = [False] * 16
-    _listen_only = False
-    _delimiter = b"\n"
-    _counters = ModbusCountersHandler()
-    _identity = ModbusDeviceIdentification()
-    _plus = ModbusPlusStatistics()
-    _events: list[ModbusEvent] = []
-
-    _inst: ModbusControlBlock | None = None
+    def __init__(self, identity: ModbusDeviceIdentification | None = None) -> None:
+        """Initialize the control block, identity is shared when it is given."""
+        self._mode = "ASCII"
+        self._diagnostic = [False] * 16
+        self._listen_only = False
+        self._delimiter = b"\n"
+        self._counters = ModbusCountersHandler()
+        self._identity = (
+            identity if identity is not None else ModbusDeviceIdentification()
+        )
+        self._plus = ModbusPlusStatistics()
+        self._events: list[ModbusEvent] = []
 
     # -------------------------------------------------------------------------#
     #  Magic
@@ -561,12 +567,6 @@ class ModbusControlBlock:
     def __iter__(self):
         """Iterate over the device counters."""
         return self._counters.__iter__()
-
-    def __new__(cls):
-        """Create a new instance."""
-        if cls._inst is None:
-            cls._inst = object.__new__(cls)
-        return cls._inst
 
     # -------------------------------------------------------------------------#
     #  Events

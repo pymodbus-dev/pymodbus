@@ -9,7 +9,7 @@ from functools import partial
 from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
 from ..logging import Log
-from ..pdu import ModbusPdu, PDUexception
+from ..pdu import ModbusControlBlock, ModbusPdu, PDUexception
 from ..transaction import TransactionManager
 from ..transport import CommParams
 
@@ -31,7 +31,8 @@ class ServerRequestHandler(TransactionManager):
         )
         self.server = owner
         self.running = False
-        framer = owner.framer(owner.decoder, owner.control)
+        self.control = ModbusControlBlock(identity=owner.control.Identity)
+        framer = owner.framer(owner.decoder, self.control)
         super().__init__(
             params,
             framer,
@@ -91,6 +92,7 @@ class ServerRequestHandler(TransactionManager):
 
     async def handle_request(self, pdu: ModbusPdu, addr: tuple | None = None) -> None:
         """Handle request."""
+        pdu.control = self.control
         try:
             get_v = self.server.context.async_getValues
             set_v = self.server.context.async_setValues

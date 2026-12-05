@@ -119,27 +119,19 @@ class TestFramer:
         """Test ASCII framer encode uses the configured delimiter."""
         control = ModbusControlBlock()
         control.Delimiter = b"="
-        try:
-            framer = FramerAscii(DecodePDU(False))
-            assert (
-                framer.encode(b"\x00\x03\x00\x7c\x00\x02", 0) == b":0003007C00027F\r="
-            )
-        finally:
-            control.Delimiter = b"\n"
+        framer = FramerAscii(DecodePDU(False), control)
+        assert framer.encode(b"\x00\x03\x00\x7c\x00\x02", 0) == b":0003007C00027F\r="
 
     def test_frame_8(self):
         """Test ASCII framer decode uses the configured delimiter."""
         control = ModbusControlBlock()
         control.Delimiter = b"="
-        try:
-            framer = FramerAscii(DecodePDU(True))
-            used_len, dev_id, tr_id, payload = framer.decode(b":0003007C00027F\r=")
-            assert used_len == len(b":0003007C00027F\r=")
-            assert dev_id == 0
-            assert tr_id == 0
-            assert payload == b"\x00\x03\x00\x7c\x00\x02"
-        finally:
-            control.Delimiter = b"\n"
+        framer = FramerAscii(DecodePDU(True), control)
+        used_len, dev_id, tr_id, payload = framer.decode(b":0003007C00027F\r=")
+        assert used_len == len(b":0003007C00027F\r=")
+        assert dev_id == 0
+        assert tr_id == 0
+        assert payload == b"\x00\x03\x00\x7c\x00\x02"
 
     def test_frame_control(self):
         """Test ASCII framer uses the control block it is given."""

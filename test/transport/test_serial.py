@@ -346,3 +346,75 @@ class TestTransportSerial:
                     None,
                     None,
                 )
+
+    @pytest.mark.skipif(os.name != "nt", reason="Windows specific test")
+    async def test_close_cancels_pending_io_on_windows(self):
+        """Test that close() cancels pending I/O on Windows using CancelIoEx."""
+        loop = mock.MagicMock()
+        loop.add_reader = mock.MagicMock()
+        loop.remove_reader = mock.MagicMock()
+        loop.add_writer = mock.MagicMock()
+        loop.remove_writer = mock.MagicMock()
+
+        protocol = mock.MagicMock()
+
+        comm = SerialTransport(
+            loop,
+            mock.Mock(),
+            "dummy",
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        comm.sync_serial = mock.MagicMock()
+        comm.sync_serial.fileno.return_value = 123
+        comm.intern_write_buffer = [b"test"]
+
+        with mock.patch('pymodbus.transport.serialtransport.CancelIoEx') as mock_cancel:
+            mock_cancel.return_value = True
+
+            comm.close()
+
+            assert mock_cancel.called, "CancelIoEx should be called on Windows"
+            mock_cancel.assert_called_with(123, None)
+
+    @pytest.mark.skipif(os.name != "nt", reason="Windows specific test")
+    async def test_flush_waits_for_pending_writes_on_windows(self):
+        """Test that flush() waits for pending writes on Windows."""
+        loop = mock.MagicMock()
+        loop.add_reader = mock.MagicMock()
+        loop.remove_reader = mock.MagicMock()
+        loop.add_writer = mock.MagicMock()
+        loop.remove_writer = mock.MagicMock()
+
+        comm = SerialTransport(
+            loop,
+            mock.Mock(),
+            "dummy",
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+
+        comm.sync_serial = mock.MagicMock()
+        comm.intern_write_buffer = [b"test"]
+        comm.poll_task = None
+        comm.async_loop = loop
+
+        with mock.patch('time.time') as mock_time:
+            mock_time.side_effect = [0, 0.5, 1.5]  # Simulate time passing
+
+            comm.flush()
+
+            # Should have waited for pending writes to complete
+            assert mock_time.call_count >= 2
+
+    @pytest.mark.skipif(os.name != "nt", reason="Windows specific test")
+    def test_cancelioex_import(self):
+        """Test that CancelIoEx is properly imported on Windows."""
+        from pymodbus.transport.serialtransport import CancelIoEx
+        assert CancelIoEx is not None, "CancelIoEx should be available on Windows"

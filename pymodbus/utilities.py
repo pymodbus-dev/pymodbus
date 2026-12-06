@@ -6,11 +6,10 @@ data computing checksums, and decode checksums.
 
 from __future__ import annotations
 
+from typing import Any
 
-# pylint: disable=missing-type-doc
 
-
-def dict_property(store, index):
+def dict_property(store: Any, index: Any) -> property:
     """Create class properties from a dictionary.
 
     Basically this allows you to remove a lot of possible
@@ -50,7 +49,7 @@ def dict_property(store, index):
 # --------------------------------------------------------------------------- #
 
 
-def hexlify_packets(packet):
+def hexlify_packets(packet: bytes | None) -> str:
     """Return hex representation of bytestring received.
 
     :param packet:

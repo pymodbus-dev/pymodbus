@@ -301,7 +301,7 @@ class TestDevice:
         assert not self.control.getDiagnostic(-1)
         assert not self.control.getDiagnostic(17)
         assert not self.control.getDiagnostic(None)
-        assert not self.control.getDiagnostic([1, 2, 3])
+        assert not self.control.getDiagnostic([1, 2, 3])  # type: ignore[arg-type]
 
     def test_clearing_control_events(self):
         """Test adding and clearing modbus events."""

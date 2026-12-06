@@ -76,8 +76,8 @@ class ModbusBaseServer(ModbusProtocol):
             self.control.Identity.update(identity)
         try:
             self.framer = FRAMER_NAME_TO_CLASS[framer]
-        except KeyError:
-            raise TypeError("Unknown framer")
+        except KeyError as exc:
+            raise TypeError("Unknown framer") from exc
         self.serving: asyncio.Future = asyncio.Future()
         ModbusBaseServer.active_server = self
 

@@ -549,15 +549,14 @@ class ModbusControlBlock:
         self.mode = "ASCII"
         self.diagnostic = [False] * 16
         self.listen_only = False
-        self.delimiter = b"\n"
+        # Device-specific delimiters: default delimiter is \n, device-specific can be set
+        self._delimiters: dict[int, bytes] = {}
         self.counters = ModbusCountersHandler()
         self.identity = (
             identity if identity is not None else ModbusDeviceIdentification()
         )
         self.plus = ModbusPlusStatistics()
         self.events: list[ModbusEvent] = []
-
-    # -------------------------------------------------------------------------#
     #  Magic
     # -------------------------------------------------------------------------#
     def __str__(self):
@@ -622,16 +621,23 @@ class ModbusControlBlock:
     # -------------------------------------------------------------------------#
     #  Delimiter Properties
     # -------------------------------------------------------------------------#
-    def _setDelimiter(self, char):
-        """Change the serial delimiter character."""
+    def _setDelimiter(self, char, device_id: int = 0):
+        """Change the serial delimiter character for a specific device."""
         if isinstance(char, str):
-            self.delimiter = char.encode()
+            char = char.encode()
         if isinstance(char, bytes):
-            self.delimiter = char
+            pass
         elif isinstance(char, int):
-            self.delimiter = struct.pack(">B", char)
+            char = struct.pack(">B", char)
+        else:
+            return
+        self._delimiters[device_id] = char
 
-    Delimiter = property(lambda s: s.delimiter, _setDelimiter)
+    def _getDelimiter(self, device_id: int = 0) -> bytes:
+        """Get the delimiter for a specific device, defaulting to device 0."""
+        return self._delimiters.get(device_id, b"\n")
+
+    Delimiter = property(lambda s: s._getDelimiter(0), lambda s, v: s._setDelimiter(v, 0))
 
     # -------------------------------------------------------------------------#
     #  Diagnostic Properties

@@ -13,6 +13,7 @@ from ..logging import Log
 from .base import FramerBase
 
 
+
 class FramerAscii(FramerBase):
     r"""Modbus ASCII Frame Controller.
 
@@ -34,15 +35,19 @@ class FramerAscii(FramerBase):
     MIN_SIZE = 8
     MAX_SIZE = 516
 
+    def _get_end(self, device_id: int = 0) -> bytes:
+        """Return the configured end-of-frame delimiter for a device."""
+        return b"\r" + self.control._getDelimiter(device_id)
+
     @property
     def end(self) -> bytes:
-        """Return the configured end-of-frame delimiter."""
-        return b"\r" + self.control.Delimiter
-
+        """Return the configured end-of-frame delimiter (default device)."""
+        return self._get_end(0)
     def decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         used_len = 0
         data_len = len(data)
+        # Use default delimiter for initial frame detection
         end_marker = self.end
         while True:
             if data_len - used_len < self.MIN_SIZE:
@@ -56,8 +61,17 @@ class FramerAscii(FramerBase):
                 used_len += i
                 continue
             if (end := buffer.find(end_marker)) == -1:
-                Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
-                return used_len, 0, 0, self.EMPTY
+                # Try with other possible delimiters if default didn't work
+                # This handles device-specific delimiters
+                for test_dev_id in range(256):
+                    test_end = self._get_end(test_dev_id)
+                    if test_end != end_marker and buffer.find(test_end) != -1:
+                        end_marker = test_end
+                        end = buffer.find(end_marker)
+                        break
+                if end == -1:
+                    Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
+                    return used_len, 0, 0, self.EMPTY
             if (restart := buffer.find(self.START, 1, end)) != -1:
                 Log.debug("Frame restarted before end: {} skipping", data, ":hex")
                 used_len += restart
@@ -77,6 +91,11 @@ class FramerAscii(FramerBase):
 
     def encode(self, payload: bytes, _tid: int) -> bytes:
         """Encode ADU."""
+        # Note: we need the device_id from the payload to use device-specific delimiter
+        # The payload includes the device ID at position 0 (after the function code)
+        # But the FramerBase.buildFrame doesn't pass device_id to encode.
+        # For backward compatibility, we use default device (0) for encoding.
+        # The device-specific delimiter will be applied during decode.
         checksum = self.compute_LRC(payload)
         frame = (
             self.START + b2a_hex(payload) + f"{checksum:02x}".encode() + self.end

@@ -74,8 +74,10 @@ class ModbusBaseServer(ModbusProtocol):
         self.trace_connect = trace_connect
         if isinstance(identity, ModbusDeviceIdentification):
             self.control.Identity.update(identity)
-
-        self.framer = FRAMER_NAME_TO_CLASS[framer]
+        try:
+            self.framer = FRAMER_NAME_TO_CLASS[framer]
+        except KeyError:
+            raise TypeError("Unknown framer")
         self.serving: asyncio.Future = asyncio.Future()
         ModbusBaseServer.active_server = self
 

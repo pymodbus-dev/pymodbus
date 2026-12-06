@@ -39,7 +39,7 @@ SLEEPING = 5 if os.name == "nt" else 1
         ("tcp", "socket", False),
         ("tcp", "rtu", True),
         ("tcp", "rtu", False),
-        # awaiting fix: ("tls", "tls", None),
+        # awaiting fix: ("tls", "socket", None),
         ("udp", "socket", True),
         ("udp", "socket", False),
         ("udp", "rtu", True),

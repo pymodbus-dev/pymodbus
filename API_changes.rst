@@ -10,6 +10,7 @@ API changes 3.17.0
 - diag_getclear_modbus_response, added parameter getclear = GET_STATISTICS or CLEAR_STATISTICS
 - ModbusControlBlock is no longer a singleton, a server has one for each connection (the identity is shared).
   The ASCII delimiter of a client is changed in the control block of its framer (framer.control.Delimiter).
+- removed framer TLS it is identical to SOCKET. ModbusTlsClient/Server uses TLS with any framer.
 
 API changes 3.16.0
 ------------------

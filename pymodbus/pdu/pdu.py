@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import struct
 from collections.abc import Awaitable, Callable, Sequence
-from typing import TypeAlias
+from typing import Any, TypeAlias
 
 from ..constants import MAX_TRANSACTION_ID, ExcCodes
 from ..exceptions import ModbusIOException
@@ -114,7 +114,7 @@ class PDUexception(ModbusPdu):
         dev_id: int,
         function_code: int,
         exception_code: int,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(False, dev_id, **kwargs)

@@ -23,9 +23,9 @@ class PDUdiagnostic(ModbusPdu):
 
     def __init__(
         self,
-        *args,
-        message: bytes | int | list | tuple | None = None,
-        **kwargs,
+        *args: Any,
+        message: bytes | int | list[int] | tuple[int, ...] | None = None,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
@@ -236,9 +236,9 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         getclear: bytes = GET_STATISTICS,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
@@ -320,11 +320,11 @@ class PDUreadDeviceInformation(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         read_code: int | None = None,
         object_id: int = 0,
         information: dict[int, Any] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)

@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable
 from threading import RLock
 from time import monotonic
+from typing import Any
 
 from ..constants import ExcCodes
 from ..exceptions import ConnectionException, ModbusIOException
@@ -43,7 +44,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         trace_packet: Callable[[bool, bytes], bytes] | None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None,
         trace_connect: Callable[[bool], None] | None,
-        sync_client=None,
+        sync_client: Any = None,
     ) -> None:
         """Initialize an instance of the ModbusTransactionManager."""
         self.is_sync = bool(sync_client)
@@ -66,12 +67,12 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         else:
             self._lock = asyncio.Lock()
             self.low_level_send = self.send
-            self.response_future: asyncio.Future = asyncio.Future()
+            self.response_future: asyncio.Future[ModbusPdu] = asyncio.Future()
             self.cancelled_requests: dict[
-                tuple[int, int], tuple[asyncio.Future, float]
+                tuple[int, int], tuple[asyncio.Future[ModbusPdu], float]
             ] = {}
             self.last_pdu: ModbusPdu | None = None
-            self.last_addr: tuple | None = None
+            self.last_addr: tuple[Any, ...] | None = None
 
     def dummy_trace_packet(self, sending: bool, data: bytes) -> bytes:
         """Do dummy trace."""
@@ -87,7 +88,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         """Do dummy trace."""
         _ = connect
 
-    def sync_get_response(self, dev_id, tid) -> ModbusPdu:
+    def sync_get_response(self, dev_id: int, tid: int) -> ModbusPdu:
         """Receive until PDU is correct or timeout."""
         databuffer = b""
         deadline = monotonic() + self.comm_params.timeout_connect
@@ -258,7 +259,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     raise
             raise self._no_response(request)
 
-    def pdu_send(self, pdu: ModbusPdu, addr: tuple | None = None) -> None:
+    def pdu_send(self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None) -> None:
         """Build byte stream and send."""
         if not self.is_server:
             self.request_dev_id = pdu.dev_id
@@ -269,8 +270,9 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             self.sent_buffer = packet
         self.low_level_send(self.trace_packet(True, packet), addr=addr)
 
-    def callback_new_connection(self):
+    def callback_new_connection(self) -> ModbusProtocol:
         """Call when listener receive new connection request."""
+        return self
 
     def callback_connected(self) -> None:
         """Call when connection is successful."""
@@ -282,7 +284,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         """Call when connection is lost."""
         self.trace_connect(False)
 
-    def callback_data(self, data: bytes, addr: tuple | None = None) -> int:
+    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
         self.last_pdu = self.last_addr = None
         try:

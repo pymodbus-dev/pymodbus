@@ -188,7 +188,7 @@ class TestTransaction:
             pdu.dev_id = 17
         else:
             pdu.dev_id = 0
-            transact.response_future.set_result((1, pdu))
+            transact.response_future.set_result(pdu)
         transact.callback_data(packet)
 
     async def test_transaction_discard(self, use_clc):

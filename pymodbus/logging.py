@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from binascii import b2a_hex
 from logging import NullHandler as __null
+from typing import Any
 
 from .utilities import hexlify_packets
 
@@ -20,7 +21,7 @@ logging.getLogger("pymodbus_internal").addHandler(__null())
 
 def pymodbus_apply_logging_config(
     level: str | int = logging.DEBUG, log_file_name: str | None = None
-):
+) -> None:
     """Apply basic logging configuration used by default by Pymodbus maintainers.
 
     :param level: (optional) set log level, if not set it is inherited.
@@ -48,14 +49,14 @@ class Log:
     RECV_DATA = "recv"
     EXTRA_DATA = "extra"
     MAX_FRAMES = 20
-    frame_dump: list[tuple] = []
+    frame_dump: list[tuple[str, bytes | None, bytes | None]] = []
 
     _logger = logging.getLogger(__name__)
     last_log_text = ""
     repeat_log = False
 
     @classmethod
-    def apply_logging_config(cls, level, log_file_name):
+    def apply_logging_config(cls, level: str | int, log_file_name: str | None) -> None:
         """Apply basic logging configuration."""
         if level == logging.NOTSET:
             level = cls._logger.getEffectiveLevel()
@@ -74,12 +75,14 @@ class Log:
         cls.setLevel(level)
 
     @classmethod
-    def setLevel(cls, level):
+    def setLevel(cls, level: str | int) -> None:
         """Apply basic logging level."""
         cls._logger.setLevel(level)
 
     @classmethod
-    def build_frame_log_line(cls, data_type, data, old_data):
+    def build_frame_log_line(
+        cls, data_type: str, data: bytes | None, old_data: bytes | None
+    ) -> str | None:
         """Change frame into log line."""
         if data_type == cls.SEND_DATA:
             log_text = cls.build_msg("send: {}", data, ":hex")
@@ -102,7 +105,7 @@ class Log:
         return log_text
 
     @classmethod
-    def get_last_frames(cls):
+    def get_last_frames(cls) -> str:
         """Prepare and return last frames, for automatic debugging."""
         log_text = ""
         for data_type, data, old_data in cls.frame_dump:
@@ -111,7 +114,9 @@ class Log:
         return log_text
 
     @classmethod
-    def transport_dump(cls, data_type, data, old_data):
+    def transport_dump(
+        cls, data_type: str, data: bytes | None, old_data: bytes | None
+    ) -> None:
         """Debug transport data."""
         if not cls._logger.isEnabledFor(logging.DEBUG):
             cls.frame_dump.append((data_type, data, old_data))
@@ -125,7 +130,7 @@ class Log:
         )
 
     @classmethod
-    def build_msg(cls, txt: str, *args):
+    def build_msg(cls, txt: str, *args: Any) -> str | None:
         """Build message."""
         string_args = []
         count_args = len(args) - 1
@@ -158,28 +163,28 @@ class Log:
         return None
 
     @classmethod
-    def info(cls, txt, *args):
+    def info(cls, txt: str, *args: Any) -> None:
         """Log info messages."""
         if cls._logger.isEnabledFor(logging.INFO):
             if log_text := cls.build_msg(txt, *args):
                 cls._logger.info(log_text, stacklevel=2)
 
     @classmethod
-    def debug(cls, txt, *args):
+    def debug(cls, txt: str, *args: Any) -> None:
         """Log debug messages."""
         if cls._logger.isEnabledFor(logging.DEBUG):
             if log_text := cls.build_msg(txt, *args):
                 cls._logger.debug(log_text, stacklevel=2)
 
     @classmethod
-    def warning(cls, txt, *args):
+    def warning(cls, txt: str, *args: Any) -> None:
         """Log warning messages."""
         if cls._logger.isEnabledFor(logging.WARNING):
             if log_text := cls.build_msg(txt, *args):
                 cls._logger.warning(log_text, stacklevel=2)
 
     @classmethod
-    def error(cls, txt, *args):
+    def error(cls, txt: str, *args: Any) -> None:
         """Log error messages."""
         if cls._logger.isEnabledFor(logging.ERROR):
             if log_text := cls.build_msg(txt, *args):
@@ -188,7 +193,7 @@ class Log:
                 cls._logger.error(log_text, stacklevel=2)
 
     @classmethod
-    def critical(cls, txt, *args):
+    def critical(cls, txt: str, *args: Any) -> None:
         """Log critical messages."""
         if log_text := cls.build_msg(txt, *args):
             if not cls._logger.isEnabledFor(logging.DEBUG):

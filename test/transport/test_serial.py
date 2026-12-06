@@ -86,10 +86,10 @@ class TestTransportSerial:
         comm.sync_serial.read = mock.MagicMock(return_value="abcd")  # type: ignore[method-assign]
         comm.sync_serial.write = mock.MagicMock(return_value=4)  # type: ignore[method-assign]
         comm.sync_serial.fileno = mock.MagicMock(return_value=2)  # type: ignore[method-assign]
-        comm.async_loop.add_writer = mock.MagicMock()
-        comm.async_loop.add_reader = mock.MagicMock()
-        comm.async_loop.remove_writer = mock.MagicMock()
-        comm.async_loop.remove_reader = mock.MagicMock()
+        comm.async_loop.add_writer = mock.MagicMock()  # type: ignore[method-assign]
+        comm.async_loop.add_reader = mock.MagicMock()  # type: ignore[method-assign]
+        comm.async_loop.remove_writer = mock.MagicMock()  # type: ignore[method-assign]
+        comm.async_loop.remove_reader = mock.MagicMock()  # type: ignore[method-assign]
         comm.sync_serial.in_waiting = False  # type: ignore[misc]
 
         methods = [
@@ -258,7 +258,7 @@ class TestTransportSerial:
         )
         comm.sync_serial = mock.MagicMock()
         comm.sync_serial.write.return_value = 3
-        comm.async_loop.add_writer = mock.Mock()
+        comm.async_loop.add_writer = mock.Mock()  # type: ignore[method-assign]
         comm.intern_write_buffer.append(b"abcd")
         comm.intern_write_ready()
 

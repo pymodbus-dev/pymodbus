@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import os
 import sys
+from collections.abc import Callable
 
 
 with contextlib.suppress(ImportError):
@@ -19,7 +20,15 @@ class SerialTransport(asyncio.Transport):
     # async_loop: asyncio.AbstractEventLoop
 
     def __init__(
-        self, loop, protocol, url, baudrate, bytesize, parity, stopbits, timeout
+        self,
+        loop: asyncio.AbstractEventLoop,
+        protocol: asyncio.BaseProtocol,
+        url: str,
+        baudrate: int | None,
+        bytesize: int | None,
+        parity: str | None,
+        stopbits: int | None,
+        timeout: float | None,
     ) -> None:
         """Initialize."""
         super().__init__()
@@ -33,14 +42,14 @@ class SerialTransport(asyncio.Transport):
         self.sync_serial = serial.serial_for_url(
             url,
             exclusive=True,
-            baudrate=baudrate,
-            bytesize=bytesize,
-            parity=parity,
-            stopbits=stopbits,
+            baudrate=9600 if baudrate is None else baudrate,
+            bytesize=8 if bytesize is None else bytesize,
+            parity="N" if parity is None else parity,
+            stopbits=1 if stopbits is None else stopbits,
             timeout=timeout,
         )
-        self.intern_write_buffer: list[bytes] = []
-        self.poll_task: asyncio.Task | None = None
+        self.intern_write_buffer: list[bytes | bytearray | memoryview] = []
+        self.poll_task: asyncio.Task[None] | None = None
         self._poll_wait_time = 0.0005
         self.sync_serial.timeout = 0
         self.sync_serial.write_timeout = 0
@@ -73,7 +82,7 @@ class SerialTransport(asyncio.Transport):
             with contextlib.suppress(Exception):
                 self.intern_protocol.connection_lost(exc)
 
-    def write(self, data) -> None:
+    def write(self, data: bytes | bytearray | memoryview) -> None:
         """Write some data to the transport."""
         self.intern_write_buffer.append(data)
         if not self.force_poll:
@@ -91,7 +100,7 @@ class SerialTransport(asyncio.Transport):
     # Dummy methods needed to please asyncio.Transport.
     # ------------------------------------------------
     @property
-    def loop(self):
+    def loop(self) -> asyncio.AbstractEventLoop:
         """Return asyncio event loop."""
         return self.async_loop
 
@@ -107,17 +116,19 @@ class SerialTransport(asyncio.Transport):
         """Return buffer sizes."""
         return (1, 1024)
 
-    def can_write_eof(self):
+    def can_write_eof(self) -> bool:
         """Return Serial do not support end-of-file."""
         return False
 
-    def write_eof(self):
+    def write_eof(self) -> None:
         """Write end of file marker."""
 
-    def set_write_buffer_limits(self, high=None, low=None):
+    def set_write_buffer_limits(
+        self, high: int | None = None, low: int | None = None
+    ) -> None:
         """Set the high- and low-water limits for write flow control."""
 
-    def get_write_buffer_size(self):
+    def get_write_buffer_size(self) -> int:
         """Return The number of bytes in the write buffer."""
         return len(self.intern_write_buffer)
 
@@ -125,13 +136,13 @@ class SerialTransport(asyncio.Transport):
         """Return true if read is active."""
         return True
 
-    def pause_reading(self):
+    def pause_reading(self) -> None:
         """Pause receiver."""
 
-    def resume_reading(self):
+    def resume_reading(self) -> None:
         """Resume receiver."""
 
-    def is_closing(self):
+    def is_closing(self) -> bool:
         """Return True if the transport is closing or closed."""
         return False
 
@@ -166,7 +177,7 @@ class SerialTransport(asyncio.Transport):
         except serial.SerialException as exc:
             self.close(exc=exc)
 
-    async def polling_task(self):
+    async def polling_task(self) -> None:
         """Poll and try to read/write."""
         while self.sync_serial:
             await asyncio.sleep(self._poll_wait_time)
@@ -177,14 +188,14 @@ class SerialTransport(asyncio.Transport):
 
 
 async def create_serial_connection(
-    loop,
-    protocol_factory,
-    url,
-    baudrate=None,
-    bytesize=None,
-    parity=None,
-    stopbits=None,
-    timeout=None,
+    loop: asyncio.AbstractEventLoop,
+    protocol_factory: Callable[[], asyncio.BaseProtocol],
+    url: str,
+    baudrate: int | None = None,
+    bytesize: int | None = None,
+    parity: str | None = None,
+    stopbits: int | None = None,
+    timeout: float | None = None,
 ) -> tuple[asyncio.Transport, asyncio.BaseProtocol]:
     """Create a connection to a new serial port instance."""
     protocol = protocol_factory()

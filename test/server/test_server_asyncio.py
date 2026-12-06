@@ -371,9 +371,9 @@ class TestAsyncioServer:
         for _, writer in clients:
             writer.close()
 
-    @pytest.mark.parametrize(("limit", "active"), [(5, 5), (0, 20)])
+    @pytest.mark.parametrize(("limit", "active"), [(5, 5), (1, 20)])
     async def test_async_server_max_connections_burst(self, limit, active):
-        """Test connections opened at the same time, 0 means no limit."""
+        """Test connections opened at the same time."""
         await self.start_server(max_connections=limit)
         assert self.server
         clients = await self.open_clients(20)
@@ -405,7 +405,7 @@ class TestAsyncioServer:
             ({}, 10),
             ({"do_tls": True}, 10),
             ({"do_udp": True}, 10),
-            ({"max_connections": 0}, 0),
+            ({"max_connections": 1}, 1),
             ({"do_tls": True, "max_connections": 1000}, 1000),
             ({"do_udp": True, "max_connections": 3}, 3),
         ],

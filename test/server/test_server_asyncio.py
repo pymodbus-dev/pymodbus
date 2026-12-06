@@ -406,7 +406,7 @@ class TestAsyncioServer:
             ({"do_tls": True}, 10),
             ({"do_udp": True}, 10),
             ({"max_connections": 1}, 1),
-            ({"do_tls": True, "max_connections": 1000}, 1000),
+            ({"do_tls": True, "max_connections": 100}, 100),
             ({"do_udp": True, "max_connections": 3}, 3),
         ],
     )

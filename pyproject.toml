@@ -22,15 +22,15 @@ classifiers = [
     "Operating System :: MacOS :: MacOS X",
     "Operating System :: OS Independent",
     "Operating System :: Microsoft",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: System :: Networking",
     "Topic :: Utilities",
 ]
-requires-python = ">=3.10.0"
+requires-python = ">=3.11.0"
 
 [project.urls]
 Homepage = "https://github.com/pymodbus-dev/pymodbus/"
@@ -47,7 +47,7 @@ serial = [
 ]
 simulator = [
     "aiohttp>=3.8.6;python_version<'3.12'",
-    "aiohttp>=3.14.1;python_version>='3.12'"
+    "aiohttp>=3.14.5;python_version>='3.12'"
 ]
 documentation = [
     "recommonmark>=0.7.1",
@@ -56,23 +56,23 @@ documentation = [
     "sphinx-rtd-theme>=3.1.0"
 ]
 development = [
-    "build>=1.5.0",
-    "codespell>=2.4.2",
-    "coverage>=7.14.3",
-    "pylint>=4.0.6",
-    "pytest>=9.1.1",
-    "pytest-asyncio>=1.4.0",
+    "build>=1.6.1",
+    "codespell>=2.4.3",
+    "coverage>=7.18.0",
+    "pylint>=4.1.5",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "pytest-profiling>=1.7.0;python_version<'3.13'",
     "pytest-timeout>=2.3.1",
     "pytest-xdist>=3.6.1",
     "pytest-aiohttp>=1.1.1",
-    "ruff>=0.15.20",
+    "ruff>=0.17.6",
     "pyserial>=3.5",
-    "twine>=6.2.0",
+    "twine>=7.0.0",
     "types-Pygments",
     "types-pyserial",
-    "zuban>=0.9.0"
+    "zuban>=0.11.1"
 ]
 all = [
     "pymodbus[serial, simulator, documentation, development]"
@@ -132,7 +132,7 @@ load-plugins = [
     "pylint.extensions.typing"
 ]
 jobs = "0"
-py-version = "3.10"
+py-version = "3.11"
 
 [tool.pylint.messages_control]
 enable = "all"

@@ -12,6 +12,7 @@ with contextlib.suppress(ImportError):
     import serial
 
 # Windows-specific imports for canceling I/O
+# pragma: no cover
 CancelIoEx = None
 if os.name == "nt":
     try:
@@ -35,7 +36,8 @@ if os.name == "nt":
         CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.OVERLAPPED)]
         CancelIoEx.restype = wintypes.BOOL
     except (ImportError, AttributeError, OSError):
-        CancelIoEx = None
+        CancelIoEx = None  # pragma: no cover
+
 
 
 class SerialTransport(asyncio.Transport):
@@ -88,6 +90,7 @@ class SerialTransport(asyncio.Transport):
             return
         
         # On Windows, cancel all pending I/O operations to prevent port lock
+        # pragma: no cover
         if os.name == "nt" and self.sync_serial and CancelIoEx:
             try:
                 handle = self.sync_serial.fileno()
@@ -120,6 +123,7 @@ class SerialTransport(asyncio.Transport):
     def flush(self) -> None:
         """Clear output buffer and stops any more data being written."""
         # On Windows, wait for pending writes to complete
+        # pragma: no cover
         if os.name == "nt" and self.sync_serial and self.intern_write_buffer:
             # Wait a bit for pending writes to complete
             import time

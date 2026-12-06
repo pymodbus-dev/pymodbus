@@ -39,7 +39,7 @@ def get_commandline(
     parser.add_argument(
         "-f",
         "--framer",
-        choices=["ascii", "rtu", "socket", "tls"],
+        choices=["ascii", "rtu", "socket"],
         help="set framer, default depends on --comm",
         dest="framer",
         type=str,
@@ -102,7 +102,7 @@ def get_commandline(
         "tcp": ["socket", 5020],
         "udp": ["socket", 5020],
         "serial": ["rtu", "/dev/ptyp0"],
-        "tls": ["tls", 5020],
+        "tls": ["socket", 5020],
     }
     pymodbus_apply_logging_config(args.log.upper())
     logging.basicConfig(level=args.log.upper())

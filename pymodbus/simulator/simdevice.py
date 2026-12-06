@@ -114,7 +114,7 @@ class SimDevice:
     #: .. tip:: use functools.partial to add extra parameters if needed.
     action: SimAction | None = None
 
-    def __check_simple(self):
+    def __check_simple(self) -> None:
         """Check simple parameters."""
         if not isinstance(self.id, int) or not 0 <= self.id <= 255:
             raise TypeError("0 <= id < 255")
@@ -125,7 +125,7 @@ class SimDevice:
         ):
             raise TypeError("action= must be a async function")
 
-    def __check_simple2(self):
+    def __check_simple2(self) -> None:
         """Check simple parameters."""
         if isinstance(self.simdata, tuple):
             if self.use_bit_addressing is None:
@@ -145,7 +145,7 @@ class SimDevice:
                 if not isinstance(entry, SimData):
                     raise TypeError(f"simdata=list[{inx}] is not a SimData entry")
 
-    def __check_simple_blocks(self):
+    def __check_simple_blocks(self) -> None:
         """Check simple parameters."""
         if not (isinstance(self.simdata, tuple) and len(self.simdata) == 4):
             raise TypeError(
@@ -165,7 +165,7 @@ class SimDevice:
                         f"simdata[{inx}]=tuple[{TUPLE_NAMES[i]}] -> list[{inx}] not DataType.BITS, not allowed"
                     )
 
-    def __check_block(self, block: list[SimData], use_bits, name: str):
+    def __check_block(self, block: list[SimData], use_bits: bool, name: str) -> None:
         """Check block content."""
         x_block = sorted(block, key=lambda x: x.address)
         last_address = x_block[0].address - 1
@@ -183,7 +183,7 @@ class SimDevice:
         blocks_regs = entry.build_registers(use_bits) * entry.count
         return last_address + len(blocks_regs)
 
-    def __check_parameters(self):
+    def __check_parameters(self) -> None:
         """Check all parameters."""
         self.__check_simple()
         self.__check_simple2()
@@ -196,7 +196,7 @@ class SimDevice:
             )
             self.__check_block(x_simdata, False, "list")
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Define a device."""
         self.__check_parameters()
 
@@ -206,7 +206,7 @@ class SimDevice:
         flag_list: list[int],
         reg_list: list[int],
         use_bits: bool,
-    ):
+    ) -> None:
         """Build registers for single SimData."""
         flag_normal = simdata.build_flags()
         blocks_regs = simdata.build_registers(use_bits)

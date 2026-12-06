@@ -22,7 +22,7 @@ from ..transport import CommParams, ModbusProtocol
 from .requesthandler import ServerRequestHandler
 
 
-MAX_CONNECTIONS = 1000
+MAX_CONNECTIONS = 100
 
 
 class ModbusBaseServer(ModbusProtocol):
@@ -44,7 +44,7 @@ class ModbusBaseServer(ModbusProtocol):
         custom_pdu: list[type[ModbusPdu]] | None,
     ) -> None:
         """Initialize base server."""
-        if not 0 <= params.max_connections <= MAX_CONNECTIONS:
+        if not 0 < params.max_connections <= MAX_CONNECTIONS:
             raise ParameterException(
                 f"max_connections= must be between 0 and {MAX_CONNECTIONS}."
             )

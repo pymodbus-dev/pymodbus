@@ -101,7 +101,7 @@ class CommParams:
     handle_local_echo: bool = False
 
     # server
-    max_connections: int = 0
+    max_connections: int = 100
 
     def copy(self: CommParams) -> CommParams:
         """Create a copy."""

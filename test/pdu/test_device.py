@@ -9,6 +9,7 @@ from pymodbus.pdu.device import (
     DeviceInformationFactory,
     EnteredListenModeEvent,
     ModbusControlBlock,
+    ModbusCountersHandler,
     ModbusDeviceIdentification,
     ModbusPlusStatistics,
     RemoteReceiveEvent,
@@ -210,6 +211,23 @@ class TestDevice:
         assert self.ident[0x10] == "public"
         assert self.ident[0x54] == "testing"
 
+    def test_modbus_device_identification_properties(self):
+        """Test every identification property reads and writes its own object."""
+        names = [
+            "VendorName",
+            "ProductCode",
+            "MajorMinorRevision",
+            "VendorUrl",
+            "ProductName",
+            "ModelName",
+            "UserApplicationName",
+        ]
+        ident = ModbusDeviceIdentification()
+        for index, name in enumerate(names):
+            setattr(ident, name, f"value {index}")
+            assert getattr(ident, name) == f"value {index}"
+            assert ident[index] == f"value {index}"
+
     def test_modbus_control_block_ascii_modes(self):
         """Test a server control block ascii mode."""
         self.control.Mode = "RTU"
@@ -220,7 +238,7 @@ class TestDevice:
 
     def test_modbus_control_block_counters(self):
         """Tests the MCB counters methods."""
-        assert not self.control.Counter.BusMessage
+        assert self.control.Counter.BusMessage == 0
         for _ in range(10):
             self.control.Counter.BusMessage += 1
             self.control.Counter.DeviceMessage += 1
@@ -264,6 +282,25 @@ class TestDevice:
         assert self.control.Counter.summary() == 0xA9
         self.control.Counter.reset()
         assert not self.control.Counter.summary()
+
+    def test_modbus_counters_handler_properties(self):
+        """Test every counter property reads and writes its own counter."""
+        names = [
+            "BusMessage",
+            "BusCommunicationError",
+            "BusExceptionError",
+            "DeviceMessage",
+            "DeviceNoResponse",
+            "DeviceNAK",
+            "DEVICE_BUSY",
+            "BusCharacterOverrun",
+            "Event",
+        ]
+        counters = ModbusCountersHandler()
+        for index, name in enumerate(names):
+            setattr(counters, name, index + 1)
+            assert getattr(counters, name) == index + 1
+            assert counters.stat_data[index] == index + 1
 
     def test_modbus_control_block_listen(self):
         """Test the MCB listen flag methods."""

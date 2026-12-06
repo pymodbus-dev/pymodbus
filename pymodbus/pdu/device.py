@@ -14,7 +14,6 @@ from typing import Any
 
 from ..constants import DeviceInformation
 from ..exceptions import ParameterException
-from ..utilities import dict_property
 
 
 # ---------------------------------------------------------------------------#
@@ -359,15 +358,68 @@ class ModbusDeviceIdentification:
     # -------------------------------------------------------------------------#
     #  Properties
     # -------------------------------------------------------------------------#
-    # fmt: off
-    VendorName = dict_property(lambda s: s.stat_data, 0)
-    ProductCode = dict_property(lambda s: s.stat_data, 1)
-    MajorMinorRevision = dict_property(lambda s: s.stat_data, 2)
-    VendorUrl = dict_property(lambda s: s.stat_data, 3)
-    ProductName = dict_property(lambda s: s.stat_data, 4)
-    ModelName = dict_property(lambda s: s.stat_data, 5)
-    UserApplicationName = dict_property(lambda s: s.stat_data, 6)
-    # fmt: on
+    @property
+    def VendorName(self) -> Any:
+        """Return the vendor name."""
+        return self.stat_data[0]
+
+    @VendorName.setter
+    def VendorName(self, value: Any) -> None:
+        self.stat_data[0] = value
+
+    @property
+    def ProductCode(self) -> Any:
+        """Return the product code."""
+        return self.stat_data[1]
+
+    @ProductCode.setter
+    def ProductCode(self, value: Any) -> None:
+        self.stat_data[1] = value
+
+    @property
+    def MajorMinorRevision(self) -> Any:
+        """Return the major and minor revision."""
+        return self.stat_data[2]
+
+    @MajorMinorRevision.setter
+    def MajorMinorRevision(self, value: Any) -> None:
+        self.stat_data[2] = value
+
+    @property
+    def VendorUrl(self) -> Any:
+        """Return the vendor url."""
+        return self.stat_data[3]
+
+    @VendorUrl.setter
+    def VendorUrl(self, value: Any) -> None:
+        self.stat_data[3] = value
+
+    @property
+    def ProductName(self) -> Any:
+        """Return the product name."""
+        return self.stat_data[4]
+
+    @ProductName.setter
+    def ProductName(self, value: Any) -> None:
+        self.stat_data[4] = value
+
+    @property
+    def ModelName(self) -> Any:
+        """Return the model name."""
+        return self.stat_data[5]
+
+    @ModelName.setter
+    def ModelName(self, value: Any) -> None:
+        self.stat_data[5] = value
+
+    @property
+    def UserApplicationName(self) -> Any:
+        """Return the user application name."""
+        return self.stat_data[6]
+
+    @UserApplicationName.setter
+    def UserApplicationName(self, value: Any) -> None:
+        self.stat_data[6] = value
 
 
 class DeviceInformationFactory:  # pylint: disable=too-few-public-methods
@@ -515,11 +567,8 @@ class ModbusCountersHandler:
 
     def update(self, values: dict[str, int]) -> None:
         """Update the values of this identity."""
-        for k, v_item in iter(values.items()):
-            v_item += self.__getattribute__(  # pylint: disable=unnecessary-dunder-call
-                k
-            )
-            self.__setattr__(k, v_item)  # pylint: disable=unnecessary-dunder-call
+        for k, v_item in values.items():
+            setattr(self, k, v_item + getattr(self, k))
 
     def reset(self) -> None:
         """Clear all of the system counters."""
@@ -537,17 +586,86 @@ class ModbusCountersHandler:
     # -------------------------------------------------------------------------#
     #  Properties
     # -------------------------------------------------------------------------#
-    # fmt: off
-    BusMessage = dict_property(lambda s: s.stat_data, 0)
-    BusCommunicationError = dict_property(lambda s: s.stat_data, 1)
-    BusExceptionError = dict_property(lambda s: s.stat_data, 2)
-    DeviceMessage = dict_property(lambda s: s.stat_data, 3)
-    DeviceNoResponse = dict_property(lambda s: s.stat_data, 4)
-    DeviceNAK = dict_property(lambda s: s.stat_data, 5)
-    DEVICE_BUSY = dict_property(lambda s: s.stat_data, 6)
-    BusCharacterOverrun = dict_property(lambda s: s.stat_data, 7)
-    Event = dict_property(lambda s: s.stat_data, 8)
-    # fmt: on
+    @property
+    def BusMessage(self) -> int:
+        """Return the bus message count."""
+        return self.stat_data[0]
+
+    @BusMessage.setter
+    def BusMessage(self, value: int) -> None:
+        self.stat_data[0] = value
+
+    @property
+    def BusCommunicationError(self) -> int:
+        """Return the bus communication error count."""
+        return self.stat_data[1]
+
+    @BusCommunicationError.setter
+    def BusCommunicationError(self, value: int) -> None:
+        self.stat_data[1] = value
+
+    @property
+    def BusExceptionError(self) -> int:
+        """Return the bus exception error count."""
+        return self.stat_data[2]
+
+    @BusExceptionError.setter
+    def BusExceptionError(self, value: int) -> None:
+        self.stat_data[2] = value
+
+    @property
+    def DeviceMessage(self) -> int:
+        """Return the device message count."""
+        return self.stat_data[3]
+
+    @DeviceMessage.setter
+    def DeviceMessage(self, value: int) -> None:
+        self.stat_data[3] = value
+
+    @property
+    def DeviceNoResponse(self) -> int:
+        """Return the device no response count."""
+        return self.stat_data[4]
+
+    @DeviceNoResponse.setter
+    def DeviceNoResponse(self, value: int) -> None:
+        self.stat_data[4] = value
+
+    @property
+    def DeviceNAK(self) -> int:
+        """Return the device NAK count."""
+        return self.stat_data[5]
+
+    @DeviceNAK.setter
+    def DeviceNAK(self, value: int) -> None:
+        self.stat_data[5] = value
+
+    @property
+    def DEVICE_BUSY(self) -> int:
+        """Return the device busy count."""
+        return self.stat_data[6]
+
+    @DEVICE_BUSY.setter
+    def DEVICE_BUSY(self, value: int) -> None:
+        self.stat_data[6] = value
+
+    @property
+    def BusCharacterOverrun(self) -> int:
+        """Return the bus character overrun count."""
+        return self.stat_data[7]
+
+    @BusCharacterOverrun.setter
+    def BusCharacterOverrun(self, value: int) -> None:
+        self.stat_data[7] = value
+
+    @property
+    def Event(self) -> int:
+        """Return the event count."""
+        return self.stat_data[8]
+
+    @Event.setter
+    def Event(self, value: int) -> None:
+        self.stat_data[8] = value
 
 
 # ---------------------------------------------------------------------------#
@@ -582,7 +700,7 @@ class ModbusControlBlock:
 
     def __iter__(self) -> Iterator[tuple[str, int]]:
         """Iterate over the device counters."""
-        return self.counters.__iter__()
+        return iter(self.counters)
 
     # -------------------------------------------------------------------------#
     #  Events

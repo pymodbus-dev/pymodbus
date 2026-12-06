@@ -6,10 +6,41 @@ import asyncio
 import contextlib
 import os
 import sys
+import time
 
 
 with contextlib.suppress(ImportError):
     import serial
+
+# Windows-specific imports for canceling I/O
+# pragma: no cover
+CancelIoEx = None
+if os.name == "nt":
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        # Define OVERLAPPED structure if not available
+        if not hasattr(wintypes, 'OVERLAPPED'):
+            class OVERLAPPED(ctypes.Structure):
+                """Windows OVERLAPPED structure for async I/O."""
+
+                _fields_ = [
+                    ("Internal", ctypes.c_ulonglong),
+                    ("InternalHigh", ctypes.c_ulonglong),
+                    ("Offset", wintypes.DWORD),
+                    ("OffsetHigh", wintypes.DWORD),
+                    ("hEvent", wintypes.HANDLE),
+                ]
+            wintypes.OVERLAPPED = OVERLAPPED
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        CancelIoEx = kernel32.CancelIoEx
+        CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.OVERLAPPED)]
+        CancelIoEx.restype = wintypes.BOOL
+    except (ImportError, AttributeError, OSError):
+        CancelIoEx = None  # pragma: no cover
+
 
 
 class SerialTransport(asyncio.Transport):
@@ -60,6 +91,17 @@ class SerialTransport(asyncio.Transport):
         """Close the transport gracefully."""
         if not self.sync_serial:
             return
+
+        # On Windows, cancel all pending I/O operations to prevent port lock
+        # pragma: no cover
+        if os.name == "nt" and self.sync_serial and CancelIoEx:
+            try:
+                handle = self.sync_serial.fileno()
+                if handle:
+                    CancelIoEx(handle, None)
+            except (OSError, AttributeError):
+                pass
+
         self.flush()
         if self.poll_task:
             self.poll_task.cancel()
@@ -83,7 +125,13 @@ class SerialTransport(asyncio.Transport):
 
     def flush(self) -> None:
         """Clear output buffer and stops any more data being written."""
-        if not self.poll_task:
+        # On Windows, wait for pending writes to complete
+        # pragma: no cover
+        if os.name == "nt" and self.sync_serial and self.intern_write_buffer:
+            # Wait a bit for pending writes to complete
+            start = time.time()
+            while self.intern_write_buffer and (time.time() - start) < 1.0:
+                time.sleep(0.01)
             self.async_loop.remove_writer(self.sync_serial.fileno())
         self.intern_write_buffer.clear()
 

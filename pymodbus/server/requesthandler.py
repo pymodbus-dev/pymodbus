@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import traceback
+from collections.abc import Callable
 from functools import partial
+from typing import Any
 
 from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
@@ -17,7 +19,13 @@ from ..transport import CommParams
 class ServerRequestHandler(TransactionManager):
     """Handle client connection."""
 
-    def __init__(self, owner, trace_packet, trace_pdu, trace_connect):
+    def __init__(
+        self,
+        owner: Any,
+        trace_packet: Callable[[bool, bytes], bytes] | None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None,
+        trace_connect: Callable[[bool], None] | None,
+    ) -> None:
         """Initialize."""
         params = CommParams(
             comm_name="server",
@@ -58,7 +66,7 @@ class ServerRequestHandler(TransactionManager):
             )
         self.running = False
 
-    def callback_data(self, data: bytes, addr: tuple | None = None) -> int:
+    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
         used_len = 0
         tot_len = len(data)
@@ -86,11 +94,13 @@ class ServerRequestHandler(TransactionManager):
                 break
         return used_len
 
-    def handle_later(self, pdu: ModbusPdu, addr: tuple | None) -> None:
+    def handle_later(self, pdu: ModbusPdu, addr: tuple[Any, ...] | None) -> None:
         """Change sync (async not allowed in call_soon) to async."""
         asyncio.run_coroutine_threadsafe(self.handle_request(pdu, addr), self.loop)
 
-    async def handle_request(self, pdu: ModbusPdu, addr: tuple | None = None) -> None:
+    async def handle_request(
+        self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None
+    ) -> None:
         """Handle request."""
         pdu.control = self.control
         try:
@@ -124,7 +134,7 @@ class ServerRequestHandler(TransactionManager):
         response.dev_id = pdu.dev_id
         self.server_send(response, addr)
 
-    def server_send(self, pdu, addr):
+    def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:
         """Send message."""
         if not pdu:
             Log.debug("Skipping sending response!!")

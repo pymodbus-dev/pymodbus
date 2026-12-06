@@ -69,9 +69,13 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         """
         ModbusClientMixin.__init__(self)  # type: ignore[arg-type]
         self.comm_params = comm_params
+        try:
+            xframer = FRAMER_NAME_TO_CLASS[framer]
+        except KeyError:
+            raise TypeError("Unknown framer")
         self.ctx = TransactionManager(
             comm_params,
-            (FRAMER_NAME_TO_CLASS[framer])(DecodePDU(False)),
+            xframer(DecodePDU(False)),
             retries,
             False,
             trace_packet,

@@ -832,7 +832,7 @@ class TestClientBase:
     )
     async def test_wrong_framer(self, client_class):
         """Check use of wrong framer."""
-        with pytest.raises(KeyError):
+        with pytest.raises(TypeError):
             client_class("host", framer="dummy")
 
     async def test_instance_serial(self):

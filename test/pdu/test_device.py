@@ -296,6 +296,13 @@ class TestDevice:
         for i in range(16):
             self.control.setDiagnostic({i: False})
 
+    def test_modbus_control_block_diagnostic_bit_zero(self):
+        """Test bit 0 of the diagnostic register can be read."""
+        assert not self.control.getDiagnostic(0)
+        self.control.setDiagnostic({0: True})
+        assert self.control.getDiagnostic(0)
+        assert self.control.getDiagnosticRegister()[0]
+
     def test_modbus_control_block_invalid_diagnostic(self):
         """Tests querying invalid MCB counters methods."""
         assert not self.control.getDiagnostic(-1)

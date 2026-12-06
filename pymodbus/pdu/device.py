@@ -660,7 +660,7 @@ class ModbusControlBlock:
     def getDiagnostic(self, bit: int) -> bool | None:
         """Get the value in the diagnostic register."""
         try:
-            if bit and 0 <= bit < len(self.diagnostic):
+            if 0 <= bit < len(self.diagnostic):
                 return self.diagnostic[bit]
         except Exception:  # pylint: disable=broad-except
             return None

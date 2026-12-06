@@ -605,10 +605,25 @@ class ModbusControlBlock:
     # -------------------------------------------------------------------------#
     #  Other Properties
     # -------------------------------------------------------------------------#
-    Identity = property(lambda s: s.identity)
-    Counter = property(lambda s: s.counters)
-    Events = property(lambda s: s.events)
-    Plus = property(lambda s: s.plus)
+    @property
+    def Identity(self) -> ModbusDeviceIdentification:
+        """Return the device identification."""
+        return self.identity
+
+    @property
+    def Counter(self) -> ModbusCountersHandler:
+        """Return the diagnostic counters."""
+        return self.counters
+
+    @property
+    def Events(self) -> list[ModbusEvent]:
+        """Return the event log."""
+        return self.events
+
+    @property
+    def Plus(self) -> ModbusPlusStatistics:
+        """Return the modbus plus statistics."""
+        return self.plus
 
     def reset(self) -> None:
         """Clear all of the system counters and the diagnostic register."""
@@ -619,26 +634,40 @@ class ModbusControlBlock:
     # -------------------------------------------------------------------------#
     #  Listen Properties
     # -------------------------------------------------------------------------#
-    def _setListenOnly(self, value: bool) -> None:
+    @property
+    def ListenOnly(self) -> bool:
+        """Return the listen only status."""
+        return self.listen_only
+
+    @ListenOnly.setter
+    def ListenOnly(self, value: bool) -> None:
         """Toggle the listen only status."""
         self.listen_only = bool(value)
-
-    ListenOnly = property(lambda s: s.listen_only, _setListenOnly)
 
     # -------------------------------------------------------------------------#
     #  Mode Properties
     # -------------------------------------------------------------------------#
-    def _setMode(self, mode: str) -> None:
+    @property
+    def Mode(self) -> str:
+        """Return the current serial mode."""
+        return self.mode
+
+    @Mode.setter
+    def Mode(self, mode: str) -> None:
         """Toggle the current serial mode."""
         if mode in {"ASCII", "RTU"}:
             self.mode = mode
 
-    Mode = property(lambda s: s.mode, _setMode)
-
     # -------------------------------------------------------------------------#
     #  Delimiter Properties
     # -------------------------------------------------------------------------#
-    def _setDelimiter(self, char: str | bytes | int) -> None:
+    @property
+    def Delimiter(self) -> bytes:
+        """Return the serial delimiter character."""
+        return self.delimiter
+
+    @Delimiter.setter
+    def Delimiter(self, char: str | bytes | int) -> None:
         """Change the serial delimiter character."""
         if isinstance(char, str):
             self.delimiter = char.encode()
@@ -646,8 +675,6 @@ class ModbusControlBlock:
             self.delimiter = char
         elif isinstance(char, int):
             self.delimiter = struct.pack(">B", char)
-
-    Delimiter = property(lambda s: s.delimiter, _setDelimiter)
 
     # -------------------------------------------------------------------------#
     #  Diagnostic Properties

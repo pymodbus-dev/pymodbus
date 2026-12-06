@@ -278,9 +278,9 @@ class TestDevice:
             self.control.Delimiter = b"\r"
             assert self.control.Delimiter == b"\r"
             self.control.Delimiter = "="
-            assert self.control.Delimiter == b"="  # type: ignore[comparison-overlap]
+            assert self.control.Delimiter == b"="
             self.control.Delimiter = 61
-            assert self.control.Delimiter == b"="  # type: ignore[comparison-overlap]
+            assert self.control.Delimiter == b"="
         finally:
             self.control.Delimiter = b"\n"
 

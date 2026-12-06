@@ -37,8 +37,7 @@ class FramerAscii(FramerBase):
     @property
     def end(self) -> bytes:
         """Return the configured end-of-frame delimiter."""
-        delimiter: bytes = self.control.Delimiter
-        return b"\r" + delimiter
+        return b"\r" + self.control.Delimiter
 
     def decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""

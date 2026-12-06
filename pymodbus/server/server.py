@@ -90,7 +90,7 @@ class ModbusTlsServer(ModbusTcpServer):
         self,
         context: ModbusServerContext | SimDevice | list[SimDevice],
         *,
-        framer=FramerType.TLS,
+        framer=FramerType.SOCKET,
         identity: ModbusDeviceIdentification | None = None,
         address: tuple[str, int] = ("", 502),
         sslctx=None,

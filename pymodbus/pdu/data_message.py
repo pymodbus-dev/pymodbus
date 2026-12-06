@@ -3,7 +3,7 @@
 import struct
 from collections.abc import Sequence
 from copy import copy
-from typing import cast
+from typing import Any, cast
 
 from ..constants import ExcCodes, ModbusStatus
 from .device import pack_bitstring, unpack_bitstring
@@ -23,11 +23,11 @@ class PDUreadCoils(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         address: int | None = None,
         count: int | None = None,
         bits: Sequence[bool] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         if bits and not count:
@@ -216,11 +216,11 @@ class PDUreadHoldingRegisters(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         address: int | None = None,
         count: int | None = None,
         registers: Sequence[int] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         if registers and not count:
@@ -415,9 +415,9 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         write_address: int | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         self.write_address: int = write_address if write_address is not None else -1
@@ -518,10 +518,10 @@ class PDUmaskWriteRegister(PDUreadHoldingRegisters):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         and_mask: int = 0xFFFF,
         or_mask: int = 0x0000,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)

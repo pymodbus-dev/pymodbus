@@ -5,6 +5,7 @@ from __future__ import annotations
 import struct
 from copy import deepcopy
 from dataclasses import dataclass
+from typing import Any
 
 from ..constants import ExcCodes, ModbusStatus
 from ..exceptions import ModbusException
@@ -19,9 +20,9 @@ class PDUreadExceptionStatus(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         status: int = 0,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
@@ -67,10 +68,10 @@ class PDUgetCommEventCounter(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         status: int = 0,
         count: int = 0,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
@@ -117,12 +118,12 @@ class PDUgetCommEventLog(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         status: bool = True,
         message_count: int = 0,
         event_count: int = 0,
         events: list[int] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
@@ -193,10 +194,10 @@ class PDUreportDeviceId(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         identifier: bytes = b"\x00",
         status: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
@@ -284,9 +285,9 @@ class PDUreadFileRecord(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         records: list[FileRecord] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
@@ -364,9 +365,9 @@ class PDUwriteFileRecord(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         records: list[FileRecord] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
@@ -427,10 +428,10 @@ class PDUreadFifoQueue(ModbusPdu):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         values: list[int] | None = None,
         address: int | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)

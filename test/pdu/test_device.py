@@ -271,6 +271,18 @@ class TestDevice:
         for _, count in self.control.Counter:
             assert not count
 
+    def test_modbus_counters_handler_names(self):
+        """Test the counter names from the iterator are accepted by update."""
+        self.control.Counter.reset()
+        self.control.Counter.BusExceptionError = 2
+        self.control.Counter.DeviceNAK = 3
+        counters = dict(self.control.Counter)
+        assert counters["BusExceptionError"] == 2
+        assert counters["DeviceNAK"] == 3
+        self.control.Counter.update(counters)
+        assert self.control.Counter.BusExceptionError == 4
+        assert self.control.Counter.DeviceNAK == 6
+
     def test_modbus_control_block_counter_summary(self):
         """Tests retrieving the current counter summary."""
         assert not self.control.Counter.summary()

@@ -549,10 +549,10 @@ class ModbusCountersHandler:
     __names = [
         "BusMessage",
         "BusCommunicationError",
-        "DeviceExceptionError",
+        "BusExceptionError",
         "DeviceMessage",
         "DeviceNoResponse",
-        "DeviceeNAK",
+        "DeviceNAK",
         "DEVICE_BUSY",
         "BusCharacterOverrun",
     ]

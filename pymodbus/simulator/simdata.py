@@ -136,7 +136,7 @@ class SimData:
     #: Mark register(s) as readonly.
     readonly: bool = False
 
-    def __check_simple(self):
+    def __check_simple(self) -> None:
         """Check simple parameters."""
         if not isinstance(self.address, int) or not 0 <= self.address <= 65535:
             raise TypeError("0 <= address < 65535")
@@ -155,7 +155,7 @@ class SimData:
         except (UnicodeEncodeError, LookupError) as exc:
             raise TypeError("string_encoding= not valid") from exc
 
-    def __check_parameters(self):
+    def __check_parameters(self) -> None:
         """Check all parameters."""
         self.__check_simple()
         x_values = self.values if isinstance(self.values, list) else [self.values]
@@ -174,7 +174,7 @@ class SimData:
             if x_datatype is str and not x_value:
                 raise TypeError("values= cannot contain empty string")
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Define a group of registers."""
         self.__check_parameters()
 

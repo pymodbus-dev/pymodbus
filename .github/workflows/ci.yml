@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ['3.11', '3.12', '3.13', '3.14']
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
         include:
           - python: '3.11'
             run_lint: true
@@ -90,12 +90,12 @@ jobs:
           uv run ruff check .
 
       - name: pytest
-        if: ${{ (matrix.os != 'ubuntu-latest') || (matrix.python != '3.14') }}
+        if: ${{ (matrix.os != 'ubuntu-latest') || (matrix.python != '3.15') }}
         run: |
           uv run pytest
 
       - name: pytest coverage
-        if: ${{ (matrix.os == 'ubuntu-latest') && (matrix.python == '3.14') }}
+        if: ${{ (matrix.os == 'ubuntu-latest') && (matrix.python == '3.15') }}
         run: |
           uv run pytest --cov
 

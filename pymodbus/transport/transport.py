@@ -102,6 +102,7 @@ class CommParams:
 
     # server
     max_connections: int = 0
+    max_silence: float = 0.0  # Idle timeout in seconds (0 = no timeout)
 
     def copy(self: CommParams) -> CommParams:
         """Create a copy."""
@@ -147,10 +148,10 @@ class ModbusProtocol(asyncio.BaseProtocol):
         self.reconnect_delay_current = 0.0
         self.sent_buffer: bytes = b""
         self.last_frame: int = 0
+        self.last_activity: float = 0.0  # Track last activity for idle timeout
+        self._silence_task: asyncio.Task | None = None
         self.loop: asyncio.AbstractEventLoop
         self.max_buffer_size = 516
-        if is_sync:
-            return
         self.loop = asyncio.get_running_loop()
         if self.is_server:
             if self.comm_params.source_address is not None:
@@ -263,6 +264,28 @@ class ModbusProtocol(asyncio.BaseProtocol):
     # --------------------------------------- #
     # ModbusProtocol asyncio standard methods #
     # --------------------------------------- #
+    def is_full(self) -> bool:
+        """Return true if listener has max_connections connections."""
+        return 0 < self.comm_params.max_connections <= len(self.active_connections)
+
+    def handle_new_connection(self) -> ModbusProtocol:
+        """Handle incoming connect."""
+        if not self.is_server:
+            # Clients reuse the same object.
+            return self
+
+        if self.is_full():
+            Log.warning(
+                "Connection refused, already {} connections",
+                self.comm_params.max_connections,
+            )
+            return RefusedConnection()  # type: ignore[return-value]
+        # The connection is registered in connection_made(), because asyncio
+        # never reports a connection that fails before that (e.g. TLS handshake).
+        new_protocol = self.callback_new_connection()
+        new_protocol.listener = self
+        return new_protocol
+
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         """Call from asyncio, when a connection is made.
 
@@ -278,9 +301,10 @@ class ModbusProtocol(asyncio.BaseProtocol):
                 return
             self.listener.active_connections[self.unique_id] = self
         self.transport = transport
+        self.last_activity = self.loop.time()
+        self._start_silence_monitor()
         self.reset_delay()
         self.callback_connected()
-
     def connection_lost(self, exc: Exception | None) -> None:
         """Call from asyncio, when the connection is lost or closed.
 
@@ -363,10 +387,33 @@ class ModbusProtocol(asyncio.BaseProtocol):
     @abstractmethod
     def callback_disconnected(self, exc: Exception | None) -> None:
         """Call when connection is lost."""
-
     @abstractmethod
     def callback_data(self, data: bytes, addr: tuple | None = None) -> int:
         """Handle received data."""
+
+    def _start_silence_monitor(self) -> None:
+        """Start the idle connection monitor task."""
+        if self.comm_params.max_silence > 0 and not self.is_listener:
+            self._silence_task = self.loop.create_task(self._silence_monitor())
+
+    async def _silence_monitor(self) -> None:
+        """Monitor for idle connections and close them if silent too long."""
+        try:
+            while self.transport and not self.is_closing:
+                await asyncio.sleep(1.0)
+                if self.is_closing or not self.transport:
+                    break
+                idle_time = self.loop.time() - self.last_activity
+                if idle_time >= self.comm_params.max_silence:
+                    Log.warning(
+                        "Closing idle connection {} after {:.1f}s silence",
+                        self.comm_params.comm_name,
+                        idle_time,
+                    )
+                    self.close()
+                    break
+        except asyncio.CancelledError:
+            pass
 
     # ----------------------------------- #
     # Helper methods for external classes #
@@ -380,6 +427,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
         if not self.transport:
             Log.error("Cancel send, because not connected!")
             return
+        self.last_activity = self.loop.time()
         Log.transport_dump(Log.SEND_DATA, data, None)
         if self.comm_params.handle_local_echo:
             self.sent_buffer += data
@@ -390,12 +438,13 @@ class ModbusProtocol(asyncio.BaseProtocol):
                 self.transport.sendto(data)  # type: ignore[attr-defined]
         else:
             self.transport.write(data)  # type: ignore[attr-defined]
-
     def __close(self, reconnect: bool = False) -> None:
         """Close connection (internal).
 
         :param reconnect: (default false), try to reconnect
         """
+        if self._silence_task and not self._silence_task.done():
+            self._silence_task.cancel()
         if self.transport:
             self.transport.close()
             self.transport = None  # type: ignore[assignment]

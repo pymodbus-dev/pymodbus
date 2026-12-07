@@ -6,7 +6,7 @@ import asyncio
 import traceback
 from collections.abc import Callable
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
@@ -16,25 +16,30 @@ from ..transaction import TransactionManager
 from ..transport import CommParams
 
 
+if TYPE_CHECKING:
+    from .base import ModbusBaseServer
+
+
 class ServerRequestHandler(TransactionManager):
     """Handle client connection."""
 
     def __init__(
         self,
-        owner: Any,
+        owner: ModbusBaseServer,
         trace_packet: Callable[[bool, bytes], bytes] | None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None,
         trace_connect: Callable[[bool], None] | None,
     ) -> None:
         """Initialize."""
+        host, port = owner.comm_params.source_address or ("", 0)
         params = CommParams(
             comm_name="server",
             comm_type=owner.comm_params.comm_type,
             reconnect_delay=0.0,
             reconnect_delay_max=0.0,
             timeout_connect=0.0,
-            host=owner.comm_params.source_address[0],
-            port=owner.comm_params.source_address[1],
+            host=host,
+            port=port,
             handle_local_echo=owner.comm_params.handle_local_echo,
         )
         self.server = owner

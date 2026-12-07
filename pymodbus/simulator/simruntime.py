@@ -5,7 +5,8 @@
 
 from __future__ import annotations
 
-from typing import cast
+from collections.abc import Sequence
+from typing import Any, cast
 
 from ..constants import ExcCodes
 from .simdevice import SimDevice
@@ -127,11 +128,12 @@ class SimRuntime:
         func_code: int,
         address: int,
         count: int,
-        values: list[int] | list[bool] | None,
+        values: Sequence[int] | Sequence[bool] | None,
     ) -> list[int] | list[bool] | ExcCodes:
         """Calculate offset."""
-        if values:
-            values = cast(list[int], values if isinstance(values, list) else [values])
+        if values and not isinstance(values, list):
+            given: Any = values
+            values = list(given) if isinstance(given, Sequence) else [given]
         if (fc_block := self._fx_mapper.get(func_code, "z")) == "z":
             raise AttributeError("Datastore, not supported function code")
         block_id = "x" if "x" in self.block else fc_block
@@ -150,7 +152,7 @@ class SimRuntime:
         return await self.get_block(func_code, address, count, None)
 
     async def async_setValues(
-        self, func_code: int, address: int, values: list[int] | list[bool]
+        self, func_code: int, address: int, values: Sequence[int] | Sequence[bool]
     ) -> ExcCodes | None:
         """Set the datastore with the supplied values."""
         block = await self.get_block(func_code, address, len(values), values)

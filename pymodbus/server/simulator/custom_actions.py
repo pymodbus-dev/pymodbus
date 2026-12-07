@@ -1,7 +1,9 @@
 """Datastore simulator, custom actions."""
 
+from typing import Any
 
-def device_reset(_registers, _inx, _cell):
+
+def device_reset(_registers: list[Any], _inx: int, _cell: Any) -> None:
     """Use example custom action."""
 
 

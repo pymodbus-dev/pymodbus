@@ -318,7 +318,7 @@ class TestSimulator:
             "pymodbus.server.simulator.http_server.ModbusSimulatorServer.run_forever",
             return_value=True,
         ):
-            await run_main(cmdline={})
+            await run_main(cmdline=[])
 
     async def test_simulator_main_file_not_found(self):
         """Test main with missing configuration file."""

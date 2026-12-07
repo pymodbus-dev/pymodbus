@@ -6,6 +6,7 @@ API changes 3.17.0
 ------------------
 - the sync client converts automatically to async, this is not a API change, but it is a major change.
 - PDU have been refactored, this is not a API change, but it is a major change.
+- the pymodbus package is checked with strict typing, this is not a API change, but it is a major change.
 - ModbusTcpServer / ModbusTlsServer / ModbusUdpServer, new parameter max_connections=10 (0 = no limit).
 - diag_getclear_modbus_response, added parameter getclear = GET_STATISTICS or CLEAR_STATISTICS
 - ModbusControlBlock is no longer a singleton, a server has one for each connection (the identity is shared).

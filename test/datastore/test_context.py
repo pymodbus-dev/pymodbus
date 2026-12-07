@@ -8,7 +8,7 @@ from pymodbus.datastore import (
     ModbusSequentialDataBlock,
     ModbusServerContext,
 )
-from pymodbus.datastore.context import NoSuchIdException
+from pymodbus.exceptions import NoSuchIdException
 
 
 class TestContextDataStore:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from contextlib import suppress
+from typing import Any
 
 from ..datastore import ModbusServerContext
 from ..exceptions import ParameterException
@@ -78,22 +79,22 @@ class ModbusBaseServer(ModbusProtocol):
             self.framer = FRAMER_NAME_TO_CLASS[framer]
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
-        self.serving: asyncio.Future = asyncio.Future()
+        self.serving: asyncio.Future[bool] = asyncio.Future()
         ModbusBaseServer.active_server = self
 
-    def callback_new_connection(self):
+    def callback_new_connection(self) -> ServerRequestHandler:
         """Handle incoming connect."""
         return ServerRequestHandler(
             self, self.trace_packet, self.trace_pdu, self.trace_connect
         )
 
-    async def shutdown(self):
+    async def shutdown(self) -> None:
         """Close server."""
         if not self.serving.done():
             self.serving.set_result(True)
         self.close()
 
-    async def serve_forever(self, *, background: bool = False):
+    async def serve_forever(self, *, background: bool = False) -> None:
         """Start endless loop."""
         if self.transport:
             raise RuntimeError(
@@ -115,7 +116,7 @@ class ModbusBaseServer(ModbusProtocol):
         """Call when connection is lost."""
         raise RuntimeError("callback_disconnected should never be called")
 
-    def callback_data(self, data: bytes, addr: tuple | None = None) -> int:
+    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
         raise RuntimeError("callback_data should never be called")
 

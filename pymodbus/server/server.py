@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ssl
 from collections.abc import Callable
 
 from ..datastore import ModbusServerContext
@@ -23,7 +24,7 @@ class ModbusTcpServer(ModbusBaseServer):
         self,
         context: ModbusServerContext | SimDevice | list[SimDevice],
         *,
-        framer=FramerType.SOCKET,
+        framer: FramerType = FramerType.SOCKET,
         identity: ModbusDeviceIdentification | None = None,
         address: tuple[str, int] = ("", 502),
         ignore_missing_devices: bool = False,
@@ -90,12 +91,12 @@ class ModbusTlsServer(ModbusTcpServer):
         self,
         context: ModbusServerContext | SimDevice | list[SimDevice],
         *,
-        framer=FramerType.SOCKET,
+        framer: FramerType = FramerType.SOCKET,
         identity: ModbusDeviceIdentification | None = None,
         address: tuple[str, int] = ("", 502),
-        sslctx=None,
-        ignore_missing_devices=False,
-        broadcast_enable=False,
+        sslctx: ssl.SSLContext | None = None,
+        ignore_missing_devices: bool = False,
+        broadcast_enable: bool = False,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
@@ -159,7 +160,7 @@ class ModbusUdpServer(ModbusBaseServer):
         self,
         context: ModbusServerContext | SimDevice | list[SimDevice],
         *,
-        framer=FramerType.SOCKET,
+        framer: FramerType = FramerType.SOCKET,
         identity: ModbusDeviceIdentification | None = None,
         address: tuple[str, int] = ("", 502),
         ignore_missing_devices: bool = False,

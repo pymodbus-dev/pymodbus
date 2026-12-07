@@ -58,6 +58,7 @@ from collections.abc import Callable, Coroutine
 from contextlib import suppress
 from enum import Enum
 from functools import partial
+from types import TracebackType
 from typing import Any
 
 from ..logging import Log
@@ -139,7 +140,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
         self.transport: asyncio.BaseTransport = None  # type: ignore[assignment]
         self.recv_buffer: bytes = b""
         self.call_create: Callable[[], Coroutine[Any, Any, Any]] = None  # type: ignore[assignment]
-        self.reconnect_task: asyncio.Task | None = None
+        self.reconnect_task: asyncio.Task[None] | None = None
         self.listener: ModbusProtocol | None = None
         self.is_listener: bool = False
         self.active_connections: dict[str, ModbusProtocol] = {}
@@ -308,7 +309,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
             return
         self.datagram_received(data, None)
 
-    def datagram_received(self, data: bytes, addr: tuple | None) -> None:
+    def datagram_received(self, data: bytes, addr: tuple[Any, ...] | None) -> None:
         """Receive datagram (UDP connections)."""
         if self.comm_params.handle_local_echo and self.sent_buffer:
             if data.startswith(self.sent_buffer):
@@ -345,7 +346,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
         """Accept other end terminates connection."""
         Log.debug("-> transport: received eof")
 
-    def error_received(self, exc):
+    def error_received(self, exc: Exception) -> None:
         """Get error detected in UDP."""
         Log.debug("-> error_received {}", exc)
 
@@ -365,13 +366,13 @@ class ModbusProtocol(asyncio.BaseProtocol):
         """Call when connection is lost."""
 
     @abstractmethod
-    def callback_data(self, data: bytes, addr: tuple | None = None) -> int:
+    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
 
     # ----------------------------------- #
     # Helper methods for external classes #
     # ----------------------------------- #
-    def send(self, data: bytes, addr: tuple | None = None) -> None:
+    def send(self, data: bytes, addr: tuple[Any, ...] | None = None) -> None:
         """Send modbus message.
 
         :param data: non-empty bytes object with data to send.
@@ -436,7 +437,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
     # Internal methods #
     # ---------------- #
     async def create_nullmodem(
-        self, port
+        self, port: int
     ) -> tuple[asyncio.Transport, asyncio.BaseProtocol]:
         """Bypass create_ and use null modem."""
         if self.is_server:
@@ -507,7 +508,12 @@ class ModbusProtocol(asyncio.BaseProtocol):
         """Implement the client with async enter block."""
         return self
 
-    async def __aexit__(self, _class, _value, _traceback) -> None:
+    async def __aexit__(
+        self,
+        _class: type[BaseException] | None,
+        _value: BaseException | None,
+        _traceback: TracebackType | None,
+    ) -> None:
         """Implement the client with async exit block."""
         self.close()
 
@@ -572,7 +578,7 @@ class NullModem(asyncio.DatagramTransport, asyncio.Transport):
         self.manipulator = function
 
     @classmethod
-    def is_dirty(cls):
+    def is_dirty(cls) -> bool:
         """Check if everything is closed."""
         dirty = False
         if cls.connections:
@@ -668,8 +674,8 @@ class NullModem(asyncio.DatagramTransport, asyncio.Transport):
         """Return true if read is active."""
         return True
 
-    def pause_reading(self):
+    def pause_reading(self) -> None:
         """Pause receiver."""
 
-    def resume_reading(self):
+    def resume_reading(self) -> None:
         """Resume receiver."""

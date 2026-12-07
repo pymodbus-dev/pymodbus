@@ -35,6 +35,24 @@ class TestPDUExtras:
         assert isinstance(result, PDUexception)
         assert result.exception_code == ExcCodes.ILLEGAL_VALUE
 
+    @pytest.mark.parametrize(("count", "byte"), [(3, 0xFF), (10, 0xFF), (8, 0xFF)])
+    async def test_write_coils_padding(self, count, byte):
+        """Write multiple coils only forces the requested quantity of outputs."""
+        nbytes = (count + 7) // 8
+        frame = (
+            b"\x00\x0f\x00\x00"
+            + count.to_bytes(2, "big")
+            + bytes([nbytes])
+            + bytes([byte]) * nbytes
+        )
+        request = data_msg.PDUwriteMultipleCoils(True, 0)
+        assert request.from_bytes(frame) is None
+        assert len(request.bits) == count
+        set_mock = mock.AsyncMock(return_value=0)
+        get_mock = mock.AsyncMock(return_value=[True] * count)
+        await request.build_response(get_mock, set_mock)
+        assert set_mock.call_args.args[3] == [True] * count
+
     @pytest.mark.parametrize("value", [b"\x00\x01", b"\x00\xff", b"\xff\xff"])
     async def test_bit_2(self, value):
         """A value other than 0x0000 or 0xFF00 must answer 0x03 and leave the coil."""

@@ -207,6 +207,16 @@ disallow_untyped_decorators = true
 warn_unreachable = true
 check_untyped_defs = true
 
+[[tool.mypy.overrides]]
+module = ["pymodbus.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_any_generics = true
+warn_return_any = true
+implicit_reexport = false
+extra_checks = true
+
 [tool.distutils]
 bdist_wheel = {}
 

@@ -7,7 +7,7 @@ import pytest
 from pymodbus import ModbusDeviceIdentification
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simdevice import SimRegs
-from pymodbus.simulator.simruntime import SimUtils
+from pymodbus.simulator.simutils import SimUtils
 
 
 class TestSimDevice:

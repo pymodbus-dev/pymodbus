@@ -187,7 +187,7 @@ class PDUwriteMultipleCoils(PDUreadCoils):
         """Decode payload."""
         if self.is_request:
             self.address, self.count, byte_count = struct.unpack(">HHB", data[2:7])
-            self.bits = unpack_bitstring(data[7:])
+            self.bits = unpack_bitstring(data[7:])[: self.count]
             if (self.count + 7) // 8 != byte_count:
                 return f"byte_count({byte_count}) not identical to count({self.count})"
         else:

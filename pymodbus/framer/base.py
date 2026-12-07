@@ -20,7 +20,6 @@ class FramerType(str, Enum):
     ASCII = "ascii"
     RTU = "rtu"
     SOCKET = "socket"
-    TLS = "tls"
 
 
 class FramerBase:

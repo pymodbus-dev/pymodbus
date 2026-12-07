@@ -68,7 +68,7 @@ Common features
 * Very lightweight project
 * Requires Python >= 3.11
 * Thorough test suite, that test all corners of the library (100% test coverage)
-* Automatically tested on Windows, Linux and MacOS combined with python 3.11 - 3.14
+* Automatically tested on Windows, Linux and MacOS combined with python 3.11 - 3.15
 * Strongly typed API (py.typed present)
 
 The modbus protocol specification: Modbus_Application_Protocol_V1_1b3.pdf can be found on

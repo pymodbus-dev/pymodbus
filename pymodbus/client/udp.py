@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import socket
 from collections.abc import Callable
+from typing import Any
 
 from ..exceptions import ConnectionException
 from ..framer import FramerType
@@ -218,7 +219,7 @@ class ModbusUdpClient(ModbusBaseSyncClient):
         )
         return client
 
-    def connect(self):
+    def connect(self) -> bool:
         """Connect to the modbus udp server.
 
         :meta private:
@@ -237,7 +238,7 @@ class ModbusUdpClient(ModbusBaseSyncClient):
             self.close()
         return self.socket is not None
 
-    def close(self):
+    def close(self) -> None:
         """Close the underlying socket connection.
 
         :meta private:
@@ -249,7 +250,7 @@ class ModbusUdpClient(ModbusBaseSyncClient):
             self.socket.close()
         self.socket = None
 
-    def send(self, request: bytes, addr: tuple | None = None) -> int:
+    def send(self, request: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Send data on the underlying socket.
 
         :meta private:
@@ -275,14 +276,14 @@ class ModbusUdpClient(ModbusBaseSyncClient):
         data = self.socket.recvfrom(size)[0]
         return data
 
-    def is_socket_open(self):
+    def is_socket_open(self) -> bool:
         """Check if socket is open.
 
         :meta private:
         """
         return True
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return string representation."""
         return (
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "

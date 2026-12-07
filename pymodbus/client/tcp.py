@@ -8,6 +8,7 @@ import socket
 import time
 from collections.abc import Callable
 from ssl import SSLWantReadError
+from typing import Any
 
 from ..exceptions import ConnectionException
 from ..framer import FramerType
@@ -202,7 +203,7 @@ class ModbusTcpClient(ModbusBaseSyncClient):
             return bool(self._async_client and self._async_client.connected)
         return self.socket is not None
 
-    def connect(self):
+    def connect(self) -> bool:
         """Connect to the modbus tcp server."""
         if self._run_async:
             return self._connect_async()
@@ -228,7 +229,7 @@ class ModbusTcpClient(ModbusBaseSyncClient):
             self.close()
         return self.socket is not None
 
-    def close(self):
+    def close(self) -> None:
         """Close the underlying socket connection."""
         if self._run_async:
             self._close_async()
@@ -237,7 +238,7 @@ class ModbusTcpClient(ModbusBaseSyncClient):
             self.socket.close()
         self.socket = None
 
-    def send(self, request, addr: tuple | None = None):
+    def send(self, request: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Send data on the underlying socket."""
         _ = addr
         if not self.socket:
@@ -344,7 +345,7 @@ class ModbusTcpClient(ModbusBaseSyncClient):
         """Check if socket is open."""
         return self.connected
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return string representation."""
         return (
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "

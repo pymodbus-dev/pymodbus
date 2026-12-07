@@ -62,7 +62,7 @@ class AsyncModbusTlsClient(AsyncModbusTcpClient):
         host: str,
         *,
         sslctx: ssl.SSLContext = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
-        framer: FramerType = FramerType.TLS,
+        framer: FramerType = FramerType.SOCKET,
         port: int = 802,
         name: str = "comm",
         source_address: tuple[str, int] | None = None,
@@ -75,8 +75,6 @@ class AsyncModbusTlsClient(AsyncModbusTcpClient):
         trace_connect: Callable[[bool], None] | None = None,
     ):
         """Initialize Asyncio Modbus TLS Client."""
-        if framer not in [FramerType.TLS]:
-            raise TypeError("Only FramerType TLS allowed.")
         self.comm_params = CommParams(
             comm_type=CommType.TLS,
             host=host,
@@ -146,7 +144,7 @@ class ModbusTlsClient(ModbusTcpClient):
         host: str,
         *,
         sslctx: ssl.SSLContext = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
-        framer: FramerType = FramerType.TLS,
+        framer: FramerType = FramerType.SOCKET,
         port: int = 802,
         name: str = "comm",
         source_address: tuple[str, int] | None = None,
@@ -159,8 +157,6 @@ class ModbusTlsClient(ModbusTcpClient):
         trace_connect: Callable[[bool], None] | None = None,
     ):
         """Initialize Modbus TLS Client."""
-        if framer not in [FramerType.TLS]:
-            raise TypeError("Only FramerType TLS allowed.")
         self.comm_params = CommParams(
             comm_type=CommType.TLS,
             host=host,
@@ -186,7 +182,7 @@ class ModbusTlsClient(ModbusTcpClient):
         """Connect internal."""
         return self.socket is not None
 
-    def connect(self):
+    def connect(self) -> bool:
         """Connect to the modbus tls server."""
         if self.socket:
             return True
@@ -207,7 +203,7 @@ class ModbusTlsClient(ModbusTcpClient):
             self.close()
         return self.socket is not None
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return string representation."""
         return (
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "

@@ -533,13 +533,13 @@ class TestClientBase:
                     "pos_arg": "192.168.1.2",
                     "opt_args": {
                         "port": 802,
-                        "framer": FramerType.TLS,
+                        "framer": FramerType.SOCKET,
                         "source_address": None,
                         "sslctx": None,
                     },
                     "defaults": {
                         "port": 802,
-                        "framer": FramerType.TLS,
+                        "framer": FramerType.SOCKET,
                         "source_address": None,
                         "sslctx": None,
                     },

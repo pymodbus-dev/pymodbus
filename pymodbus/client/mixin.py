@@ -44,7 +44,7 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         with await <method> (asynchronous) depending on the client used.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize."""
 
     def execute(self, no_response_expected: bool, request: ModbusPdu) -> T:

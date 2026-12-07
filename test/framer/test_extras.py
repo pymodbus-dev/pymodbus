@@ -9,7 +9,6 @@ from pymodbus.framer import (
     FramerAscii,
     FramerRTU,
     FramerSocket,
-    FramerTLS,
 )
 from pymodbus.pdu import DecodePDU
 
@@ -25,7 +24,6 @@ class TestExtras:
         self.client = None
         self.decoder = DecodePDU(True)
         self._tcp = FramerSocket(self.decoder)
-        self._tls = FramerTLS(self.decoder)
         self._rtu = FramerRTU(self.decoder)
         self._ascii = FramerAscii(self.decoder)
 
@@ -85,12 +83,6 @@ class TestExtras:
         with pytest.raises(ModbusIOException) as exc_info:
             self._tcp.handleFrame(msg, 0, 0)
         assert exc_info.value.fcode == 0x80
-
-    def test_tls_incoming_packet(self):
-        """Framer tls incoming packet."""
-        msg = b"\x00\x01\x00\x00\x00\x06\xff\x02\x01\x02\x00\x08"
-        _, pdu = self._tls.handleFrame(msg, 0, 0)
-        assert pdu
 
     def test_rtu_process_incoming_packets(self):
         """Test rtu process incoming packets."""

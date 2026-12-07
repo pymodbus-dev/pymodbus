@@ -14,11 +14,7 @@ from pymodbus.client import (
     ModbusUdpClient,
 )
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer import (
-    FramerAscii,
-    FramerRTU,
-    FramerTLS,
-)
+from pymodbus.framer import FramerAscii, FramerRTU, FramerSocket
 
 
 # ---------------------------------------------------------------------------#
@@ -248,7 +244,7 @@ class TestSyncClientTls:
         # default SSLContext
         client = ModbusTlsClient("127.0.0.1")
         assert client
-        assert isinstance(client.framer, FramerTLS)
+        assert isinstance(client.framer, FramerSocket)
         assert client.comm_params.sslctx
 
     @mock.patch("pymodbus.client.tcp.select")

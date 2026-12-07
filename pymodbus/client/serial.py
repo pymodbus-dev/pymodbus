@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable
 from copy import copy
 from functools import partial
+from typing import Any
 
 from ..exceptions import ConnectionException
 from ..framer import FRAMER_NAME_TO_CLASS, FramerType
@@ -248,21 +249,22 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             self.close()
         return self.socket is not None
 
-    def close(self):
+    def close(self) -> None:
         """Close the underlying socket connection."""
         if self.socket:
             self.socket.close()
         self.socket = None
 
-    def _in_waiting(self):
+    def _in_waiting(self) -> int:
         """Return waiting bytes."""
-        return (
+        waiting: int = (
             getattr(self.socket, "in_waiting")
             if hasattr(self.socket, "in_waiting")
             else getattr(self.socket, "inWaiting")()
         )
+        return waiting
 
-    def send(self, request: bytes, addr: tuple | None = None) -> int:
+    def send(self, request: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Send data on the underlying socket."""
         _ = addr
         if not self.socket:
@@ -328,7 +330,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             return self.socket.is_open
         return False
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return string representation."""
         return (
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "
@@ -336,7 +338,9 @@ class ModbusSerialClient(ModbusBaseSyncClient):
         )
 
 
-class ModbusFrameGenerator(ModbusClientMixin[bytes], contextlib.AbstractContextManager):
+class ModbusFrameGenerator(
+    ModbusClientMixin[bytes], contextlib.AbstractContextManager["ModbusFrameGenerator"]
+):
     """Build serial requests and decode responses offline.
 
     ``slave`` selects the device address used when generating requests. Responses
@@ -365,7 +369,7 @@ class ModbusFrameGenerator(ModbusClientMixin[bytes], contextlib.AbstractContextM
         """Return the encoded request for offline use."""
         return self.build_request(request)
 
-    def send(self, request: bytes, addr: tuple | None = None) -> int:
+    def send(self, request: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Report the request length without transmitting."""
         _ = addr
         return len(request) if request else 0
@@ -391,7 +395,7 @@ class ModbusFrameGenerator(ModbusClientMixin[bytes], contextlib.AbstractContextM
     def close(self) -> None:
         """Finish offline use without accessing a transport."""
 
-    def __exit__(self, *exc_info) -> None:
+    def __exit__(self, *exc_info: object) -> None:
         """Finish the offline session."""
         self.close()
 

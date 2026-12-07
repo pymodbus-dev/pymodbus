@@ -10,7 +10,6 @@ from pymodbus.framer import (
     FramerBase,
     FramerRTU,
     FramerSocket,
-    FramerTLS,
     FramerType,
 )
 from pymodbus.pdu import DecodePDU, ModbusControlBlock
@@ -90,7 +89,6 @@ class TestFramer:
         [
             (FramerBase, [(0, 0), (1, 0), (65000, 0)]),
             (FramerSocket, [(0, 1), (1, 2), (64999, 65000), (65000, 1)]),
-            (FramerTLS, [(0, 1), (1, 2), (64999, 65000), (65000, 1)]),
             (FramerRTU, [(0, 0), (1, 0), (65000, 0)]),
             (FramerAscii, [(0, 0), (1, 0), (65000, 0)]),
         ],
@@ -237,29 +235,6 @@ class TestFramerType:
                     b"\x0c\x05\x00\x00\x00\x03\xff\x83\x02",
                 ],
             ),
-            (
-                FramerTLS,
-                [
-                    b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
-                    b"\x00\x00\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
-                    b"\x00\x00\x00\x00\x00\x03\x00\x83\x02",
-                    b"\x00\x00\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02",
-                    b"\x00\x00\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e",
-                    b"\x00\x00\x00\x00\x00\x03\x11\x83\x02",
-                    b"\x00\x00\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02",
-                    b"\x00\x00\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e",
-                    b"\x00\x00\x00\x00\x00\x03\xff\x83\x02",
-                    b"\x0c\x05\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
-                    b"\x0c\x05\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
-                    b"\x0c\x05\x00\x00\x00\x03\x00\x83\x02",
-                    b"\x0c\x05\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02",
-                    b"\x0c\x05\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e",
-                    b"\x0c\x05\x00\x00\x00\x03\x11\x83\x02",
-                    b"\x0c\x05\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02",
-                    b"\x0c\x05\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e",
-                    b"\x0c\x05\x00\x00\x00\x03\xff\x83\x02",
-                ],
-            ),
         ],
     )
     @pytest.mark.parametrize(
@@ -298,8 +273,6 @@ class TestFramerType:
         self, frame, frame_expected, data, dev_id, tr_id, inx1, inx2, inx3
     ):
         """Test encode method."""
-        if frame == FramerTLS and dev_id + tr_id:
-            return
         frame_obj = frame(DecodePDU(False))
         expected = frame_expected[inx1 + inx2 + inx3]
         encoded_data = frame_obj.encode(dev_id.to_bytes(1, "big") + data, tr_id)
@@ -596,30 +569,6 @@ class TestFramerType:
                 3077,
                 b"\xff\x83\x02",
             ),  # Exception
-            (
-                FramerType.TLS,
-                True,
-                b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
-                0,
-                0,
-                b"\x00\x03\x00\x7c\x00\x02",
-            ),  # Request
-            (
-                FramerType.TLS,
-                False,
-                b"\x00\x00\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
-                0,
-                0,
-                b"\x00\x03\x04\x00\x8d\x00\x8e",
-            ),  # Response
-            (
-                FramerType.TLS,
-                False,
-                b"\x00\x00\x00\x00\x00\x03\x00\x83\x02",
-                0,
-                0,
-                b"\x00\x83\x02",
-            ),  # Exception
         ],
     )
     @pytest.mark.parametrize(
@@ -634,8 +583,6 @@ class TestFramerType:
         self, entry, test_framer, data, dev_id, tr_id, expected, split
     ):
         """Test encode method."""
-        if entry == FramerType.TLS and split != "no":
-            return
         if entry == FramerType.RTU:
             return
         if split == "no":
@@ -845,30 +792,6 @@ class TestFramerType:
                 34,
                 b"\x00\x08\x00\x00\x00\x03\x04\x84\x01",
             ),
-            (
-                FramerType.TLS,
-                b"\x1f\x01\x05\x04\x00\x17",
-                31,
-                b"\x00\x05\x00\x00\x00\x06\x07\x01\x05\x04\x00\x17",
-            ),
-            (
-                FramerType.TLS,
-                b"\x20\x03\x07\x06\x00\x73",
-                32,
-                b"\x00\x09\x00\x00\x00\x06\x02\x03\x07\x06\x00\x73",
-            ),
-            (
-                FramerType.TLS,
-                b"\x21\x08\x00\x01",
-                33,
-                b"\x00\x06\x00\x00\x00\x04\x03\x08\x00\x01",
-            ),
-            (
-                FramerType.TLS,
-                b"\x22\x84\x01",
-                34,
-                b"\x00\x08\x00\x00\x00\x03\x04\x84\x01",
-            ),
         ],
     )
     def test_roundtrip(self, test_framer, data, dev_id, res_msg):
@@ -909,7 +832,6 @@ class TestFramerType:
         ("entry", "msg"),
         [
             (FramerType.SOCKET, b"\x00\x01\x00\x00\x00\x06\xff\x02\x01\x02\x00\x08"),
-            (FramerType.TLS, b"\x00\x01\x00\x00\x00\x06\xff\x02\x01\x02\x00\x08"),
             (FramerType.RTU, b"\x00\x01\x00\x00\x00\x01\xfc\x1b"),
             (FramerType.ASCII, b":F7031389000A60\r\n"),
         ],
@@ -987,19 +909,13 @@ class TestFramerType:
                 0xFF,
                 1,
             ),
-            (
-                FramerType.TLS,
-                b"\x00\x01\x00\x00\x00\x06\xff\x02\x01\x02\x00\x08",
-                0xFF,
-                1,
-            ),
             (FramerType.RTU, b"\x00\x01\x00\x00\x00\x01\xfc\x1b", 0, 0),
             (FramerType.ASCII, b":F7031389000A60\r\n", 0xF7, 0),
         ],
     )
     def test_handleFrame_roundtrip(self, entry, test_framer, msg, dev_id, tid, half):
         """Test a tcp frame transaction."""
-        if half and entry != FramerType.TLS:
+        if half:
             data_len = int(len(msg) / 2)
             used_len, pdu = test_framer.handleFrame(msg[:data_len], 0, 0)
             assert not pdu
@@ -1029,16 +945,6 @@ class TestFramerType:
         msg_len, dev_id, tid, pdu = framer.decode(data)
 
         assert msg_len == 9
-        assert dev_id == 0
-        assert tid == 0
-        assert pdu == framer.EMPTY
-
-    def test_short_packet_for_framer_tls(self):
-        """Test that FramerTLS handles short packets without raising."""
-        framer = FramerTLS(DecodePDU(False))
-        data = b"\x00\x01\x00\x00\x00"
-        data_len, dev_id, tid, pdu = framer.decode(data)
-        assert data_len == 0
         assert dev_id == 0
         assert tid == 0
         assert pdu == framer.EMPTY

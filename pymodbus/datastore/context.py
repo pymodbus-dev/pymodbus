@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from copy import deepcopy
+from typing import Any
 
 from ..constants import ExcCodes
 from ..exceptions import NoSuchIdException
 from ..logging import Log
-from ..simulator.simdata import DataType
 from ..simulator.simdevice import SimDevice
+from ..simulator.simutils import DataType
 from .sequential import ModbusSequentialDataBlock
 from .simulator import ModbusSimulatorContext
 from .sparse import ModbusSparseDataBlock
@@ -28,7 +29,7 @@ class ModbusDeviceContext:  # pylint: disable=too-few-public-methods
     _fx_mapper.update([(i, "h") for i in (3, 6, 16, 22, 23)])
     _fx_mapper.update([(i, "c") for i in (1, 5, 15)])
 
-    def __build_data(self, simdata):
+    def __build_data(self, simdata: list[Any]) -> None:
         """Build and/or correct values."""
         for entry in simdata:
             entry.datatype = DataType.BITS
@@ -39,12 +40,12 @@ class ModbusDeviceContext:  # pylint: disable=too-few-public-methods
 
     def __init__(
         self,
-        *_args,
+        *_args: Any,
         di: ModbusSequentialDataBlock | ModbusSparseDataBlock | None = None,
         co: ModbusSequentialDataBlock | ModbusSparseDataBlock | None = None,
         ir: ModbusSequentialDataBlock | ModbusSparseDataBlock | None = None,
         hr: ModbusSequentialDataBlock | ModbusSparseDataBlock | None = None,
-    ):
+    ) -> None:
         """Define device."""
         if not di:
             di = ModbusSequentialDataBlock(1, values=False)
@@ -87,7 +88,7 @@ class ModbusServerContext:
         | ModbusDeviceContext
         | ModbusSimulatorContext
         | None = None,
-        single=True,
+        single: bool = True,
     ) -> None:
         """Initialize a new instance of a modbus server context.
 
@@ -172,6 +173,6 @@ class ModbusServerContext:
             return await dev.async_OLD_setValues(func_code, address, values)
         return ExcCodes.DEVICE_BUSY
 
-    def device_ids(self):
+    def device_ids(self) -> list[int]:
         """Get the configured device ids."""
         return list(self._devices.keys())

@@ -9,8 +9,9 @@ API changes 3.17.0
 - ModbusTcpServer / ModbusTlsServer / ModbusUdpServer, new parameter max_connections=10 (0 = no limit).
 - diag_getclear_modbus_response, added parameter getclear = GET_STATISTICS or CLEAR_STATISTICS
 - ModbusControlBlock is no longer a singleton, a server has one for each connection (the identity is shared).
-  The ASCII delimiter of a client is changed in the control block of its framer (framer.control.Delimiter).
+- The ASCII delimiter of a client is changed in the control block of its framer (framer.control.Delimiter).
 - removed dict_property from pymodbus.utilities, the device identification and counters use @property instead.
+- removed framer TLS it is identical to SOCKET. ModbusTlsClient/Server uses TLS with any framer.
 
 API changes 3.16.0
 ------------------

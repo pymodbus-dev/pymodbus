@@ -25,7 +25,7 @@ from examples.client_async import (
     [
         ("tcp", "socket"),
         ("tcp", "rtu"),
-        ("tls", "tls"),
+        ("tls", "socket"),
         ("udp", "socket"),
         ("udp", "rtu"),
         ("serial", "rtu"),

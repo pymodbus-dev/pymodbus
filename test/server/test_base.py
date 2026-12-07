@@ -1,5 +1,6 @@
 """Test server asyncio."""
 
+from typing import cast
 from unittest import mock
 
 import pytest
@@ -62,6 +63,28 @@ class TestBaseServer:
             None,
             [PDUreadHoldingRegisters],
         )
+
+    async def test_base_framer(self):
+        """Test __init___ with SimCore."""
+        with pytest.raises(TypeError):
+            ModbusBaseServer(
+                CommParams(
+                    comm_type=CommType.TCP,
+                    comm_name="server_listener",
+                    reconnect_delay=0.0,
+                    reconnect_delay_max=0.0,
+                    timeout_connect=0.0,
+                ),
+                SimDevice(0, SimData(0)),
+                False,
+                False,
+                None,
+                cast(FramerType, "dummy"),
+                None,
+                None,
+                None,
+                [PDUreadHoldingRegisters],
+            )
 
     async def test_base_getValues(self):
         """Test __init___ with SimCore."""

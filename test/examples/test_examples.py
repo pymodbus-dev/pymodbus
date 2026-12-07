@@ -116,7 +116,7 @@ class TestExamples:
     [
         ("tcp", "socket"),
         ("tcp", "rtu"),
-        ("tls", "tls"),
+        ("tls", "socket"),
         ("udp", "socket"),
         ("udp", "rtu"),
         ("serial", "rtu"),
@@ -193,7 +193,7 @@ class TestAsyncExamples:
         ("tcp", "socket", False),
         ("tcp", "rtu", True),
         ("tcp", "rtu", False),
-        # awaiting fix: ("tls", "tls", None),
+        # awaiting fix: ("tls", "socket", None),
         ("udp", "socket", True),
         ("udp", "socket", False),
         ("udp", "rtu", True),

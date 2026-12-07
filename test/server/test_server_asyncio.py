@@ -148,7 +148,7 @@ class TestAsyncioServer:
         if do_tls:
             self.server = ModbusTlsServer(
                 self.context,
-                framer=FramerType.TLS,
+                framer=FramerType.SOCKET,
                 identity=self.identity,
                 address=serv_addr,
                 sslctx=generate_ssl(

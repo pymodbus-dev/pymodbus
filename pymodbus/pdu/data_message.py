@@ -568,12 +568,10 @@ class PDUmaskWriteRegister(PDUreadHoldingRegisters):
         values = await v_get(self.dev_id, self.function_code, self.address, self.count)
         if isinstance(values, ExcCodes):
             return self.respondExp(values)
-        values = (cast(Sequence[int], values)[0] & self.and_mask) | (
+        masked = (cast(Sequence[int], values)[0] & self.and_mask) | (
             self.or_mask & ~self.and_mask
         )
-        if rc := await v_set(
-            self.dev_id, self.function_code, self.address, self.registers
-        ):
+        if rc := await v_set(self.dev_id, self.function_code, self.address, [masked]):
             return self.respondExp(rc)
         self.is_request = False
         return self

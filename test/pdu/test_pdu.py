@@ -97,6 +97,16 @@ class TestPdu_alone:
         for x in ("PDUexception", "dev_id", "function_code", "transaction_id"):
             assert x in x_str
 
+    async def test_mask_write_register_store(self):
+        """Test mask write register stores the masked value (spec 6.16 example)."""
+        pdu = reg_msg.PDUmaskWriteRegister(
+            True, 1, address=1, and_mask=0xF2, or_mask=0x25
+        )
+        v_get = mock.AsyncMock(return_value=[0x12])
+        v_set = mock.AsyncMock(return_value=0)
+        assert pdu == await pdu.build_response(v_get, v_set)
+        v_set.assert_awaited_once_with(1, 0x16, 1, [0x17])
+
     @pytest.mark.parametrize("is_request", [True, False])
     def test_decoder(self, is_request):
         """Test decoder."""

@@ -33,6 +33,9 @@ jobs:
           - python: '3.14'
             run_doc: true
             run_lint: true
+          - python: '3.15'
+            run_doc: true
+            run_lint: true
           - os: macos-latest
             run_doc: false
             run_lint: false

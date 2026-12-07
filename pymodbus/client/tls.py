@@ -186,7 +186,7 @@ class ModbusTlsClient(ModbusTcpClient):
         """Connect internal."""
         return self.socket is not None
 
-    def connect(self):
+    def connect(self) -> bool:
         """Connect to the modbus tls server."""
         if self.socket:
             return True
@@ -207,7 +207,7 @@ class ModbusTlsClient(ModbusTcpClient):
             self.close()
         return self.socket is not None
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return string representation."""
         return (
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "

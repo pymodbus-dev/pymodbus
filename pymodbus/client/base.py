@@ -6,7 +6,8 @@ import asyncio
 import threading
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import Any, TypeVar
+from types import TracebackType
+from typing import Any, Self, TypeVar
 
 from ..exceptions import ConnectionException
 from ..framer import FRAMER_NAME_TO_CLASS, FramerBase, FramerType
@@ -110,14 +111,16 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         """Close connection."""
         self.ctx.close()
 
-    def execute(self, no_response_expected: bool, request: ModbusPdu):
+    def execute(
+        self, no_response_expected: bool, request: ModbusPdu
+    ) -> Coroutine[Any, Any, ModbusPdu]:
         """Execute request and get response (call **sync/async**).
 
         :meta private:
         """
         if not self.ctx.transport:
             raise ConnectionException(f"Not connected[{self!s}]")
-        return self.ctx.execute(no_response_expected, request)  # type: ignore[unused-coroutine]
+        return self.ctx.execute(no_response_expected, request)
 
     def set_max_no_responses(self, max_count: int) -> None:
         """Override default max no request responses.
@@ -133,7 +136,7 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         """
         self.ctx.max_until_disconnect = max_count
 
-    async def __aenter__(self):
+    async def __aenter__(self) -> Self:
         """Implement the client with enter block.
 
         :returns: The current instance of the client
@@ -142,11 +145,16 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         await self.connect()
         return self
 
-    async def __aexit__(self, klass, value, traceback):
+    async def __aexit__(
+        self,
+        klass: type[BaseException] | None,
+        value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         """Implement the client with aexit block."""
         self.close()
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Build a string representation of the connection.
 
         :returns: The string representation
@@ -298,7 +306,7 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         self._async_client = None
 
     @abstractmethod
-    def send(self, request: bytes, addr: tuple | None = None) -> int:
+    def send(self, request: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Send request.
 
         :meta private:
@@ -314,13 +322,13 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
     def connect(self) -> bool:  # type: ignore[empty-body]
         """Connect to other end, overwritten."""
 
-    def close(self):
+    def close(self) -> None:
         """Close connection, overwritten."""
 
     # ----------------------------------------------------------------------- #
     # The magic methods
     # ----------------------------------------------------------------------- #
-    def __enter__(self):
+    def __enter__(self) -> Self:
         """Implement the client with enter block.
 
         :returns: The current instance of the client
@@ -329,11 +337,16 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         self.connect()
         return self
 
-    def __exit__(self, klass, value, traceback):
+    def __exit__(
+        self,
+        klass: type[BaseException] | None,
+        value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         """Implement the client with exit block."""
         self.close()
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Build a string representation of the connection.
 
         :returns: The string representation

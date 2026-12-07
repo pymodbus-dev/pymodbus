@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from ..constants import ExcCodes
 from ..exceptions import NoSuchIdException
 from .simdevice import SimDevice
@@ -62,7 +64,7 @@ class SimCore:
         device_id: int,
         func_code: int,
         address: int,
-        values: list[int] | list[bool],
+        values: Sequence[int] | Sequence[bool],
     ) -> ExcCodes | None:
         """Set the datastore with the supplied values."""
         return await self.__get_device(device_id).async_setValues(

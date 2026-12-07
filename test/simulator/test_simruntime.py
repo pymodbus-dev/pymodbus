@@ -164,3 +164,22 @@ class TestSimRuntime:
         assert result2 == [1]
         result3 = await rt.async_setValues(0x03, 15, [1])
         assert isinstance(result3, ExcCodes)
+
+    @pytest.mark.parametrize("values", [(1, 2, 3), range(1, 4), [1, 2, 3]])
+    async def test_simruntime_setValues_sequence(self, values):
+        """Test a sequence that is not a list is stored value by value."""
+        sd = SimDevice(
+            0, simdata=SimData(10, values=[0] * 6, datatype=DataType.REGISTERS)
+        )
+        rt = SimRuntime(sd)
+        assert not await rt.async_setValues(0x10, 11, values)
+        assert await rt.async_getValues(0x03, 10, 6) == [0, 1, 2, 3, 0, 0]
+
+    async def test_simruntime_setValues_bit_sequence(self):
+        """Test a tuple of bits is stored bit by bit."""
+        rt = SimRuntime(SimDevice(1, simdata=self.sd_block))
+        before = await rt.async_getValues(1, 0, 16)
+        assert isinstance(before, list)
+        assert not await rt.async_setValues(15, 4, (True, False, True))
+        expect = [*before[:4], True, False, True, *before[7:]]
+        assert await rt.async_getValues(1, 0, 16) == expect

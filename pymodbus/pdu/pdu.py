@@ -193,7 +193,13 @@ class DecodePDU:
             pdu = pdu_class(self.is_server, 0)
         if len(data) != pdu.calculatePduSize(data):
             raise ModbusIOException("Unknown response ", function_code=int(data[1]))
-        if txt := pdu.from_bytes(data):
+        try:
+            txt = pdu.from_bytes(data)
+        except (ValueError, IndexError, struct.error) as exc:
+            raise ModbusIOException(
+                f"Unable to decode frame {exc}", function_code=int(data[1])
+            ) from exc
+        if txt:
             Log.debug(f"cannot decode PDU {pdu!s} reason: {txt}")
             pdu = PDUexception(0, data[1], ExcCodes.ILLEGAL_VALUE)
         else:

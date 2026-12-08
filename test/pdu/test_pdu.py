@@ -7,6 +7,7 @@ from unittest import mock
 import pytest
 
 import pymodbus.pdu.data_message as reg_msg
+import pymodbus.pdu.other_message as other_msg
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException
 from pymodbus.pdu import (
@@ -157,6 +158,37 @@ class TestPdu_alone:
         assert DecodePDU(is_request).calculatePduSize(b"\x01\x01\x01") == 0
         assert DecodePDU(is_request).calculatePduSize(b"\x01\x01\x01") == 0
         assert DecodePDU(is_request).calculatePduSize(b"\x01\x81") == 0
+
+    @pytest.mark.parametrize(
+        ("pdu", "is_request", "frame"),
+        [
+            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x01\xff"),
+            (reg_msg.PDUreadInputRegisters, False, b"\x01\x04\x01\xff"),
+            (
+                reg_msg.PDUwriteMultipleRegisters,
+                True,
+                b"\x01\x10\x00\x00\x00\x02\x03\x00\x01\x00",
+            ),
+            (reg_msg.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x03\x00\x01\x00"),
+            (other_msg.PDUgetCommEventLog, False, b"\x01\x0c\x05\x00\x00\x00\x00\x00"),
+            (
+                other_msg.PDUreadFileRecord,
+                True,
+                b"\x01\x14\x08\x06\x00\x01\x00\x02\x00\x03\x00",
+            ),
+            (other_msg.PDUreadFileRecord, False, b"\x01\x14\x03\x03\x06\x00"),
+            (other_msg.PDUreadFileRecord, False, b"\x01\x14\x03\x05\x06\x00"),
+            (other_msg.PDUwriteFileRecord, True, b"\x01\x15\x05\x06\x00\x01\x00\x02"),
+            (
+                other_msg.PDUwriteFileRecord,
+                True,
+                b"\x01\x15\x07\x06\x00\x01\x00\x02\x00\x01",
+            ),
+        ],
+    )
+    def test_from_bytes_bad_byte_count(self, pdu, is_request, frame):
+        """Test from_bytes returns an error text, and never raises, on a bad byte count."""
+        assert pdu(is_request, 1).from_bytes(frame)
 
     @pytest.mark.parametrize(("frame"), [b"", b"\x01", b"NO FRAME"])
     def test_decoder_bad_frame(self, frame):

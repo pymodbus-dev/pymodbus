@@ -93,7 +93,7 @@ class TestPdu_alone:
             mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
         )
         assert isinstance(x, PDUexception)
-        assert x.exception_code == ExcCodes.ILLEGAL_FUNCTION
+        assert x.exception_code == 0x04
         x_str = str(pdu)
         for x in ("PDUexception", "dev_id", "function_code", "transaction_id"):
             assert x in x_str

@@ -145,7 +145,6 @@ class PDUexception(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get from datastore."""
-        self.exception_code = ExcCodes.ILLEGAL_FUNCTION
         return self
 
 
@@ -196,6 +195,8 @@ class DecodePDU:
         if txt := pdu.from_bytes(data):
             Log.debug(f"cannot decode PDU {pdu!s} reason: {txt}")
             pdu = PDUexception(0, data[1], ExcCodes.ILLEGAL_VALUE)
+        elif pdu_class == PDUexception and self.is_server:
+            pdu.exception_code = ExcCodes.ILLEGAL_FUNCTION
         else:
             Log.debug("decoded PDU " + str(pdu))
         return pdu

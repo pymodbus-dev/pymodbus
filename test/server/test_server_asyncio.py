@@ -255,7 +255,7 @@ class TestAsyncioServer:
         await self.start_server()
         await self.connect_server()
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
-        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x83\x01"
+        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x83\x03"
 
     async def test_async_tcp_server_write_coil_illegal_value(self):
         """A Write Single Coil value other than 0x0000 or 0xFF00 must answer 0x03."""
@@ -263,7 +263,7 @@ class TestAsyncioServer:
         await self.start_server()
         await self.connect_server()
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
-        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x85\x01"
+        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x85\x03"
 
     async def test_async_tcp_server_reserved_function_code(self):
         """A function code reserved for exception responses must answer 0x01."""

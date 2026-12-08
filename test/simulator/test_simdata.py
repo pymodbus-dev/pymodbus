@@ -222,3 +222,26 @@ class TestSimData:
         sd = SimData(0, values=[True, True], datatype=DataType.BITS)
         with pytest.raises(TypeError):
             sd.build_registers(False)
+
+    @pytest.mark.parametrize("count", range(1, 4))
+    @pytest.mark.parametrize(
+        ("value", "datatype", "regs"),
+        [
+            ("ABCD", DataType.STRING, [0x4142, 0x4344]),
+            (["AB", "CD"], DataType.STRING, [0x4142, 0x4344]),
+            ([True] * 16, DataType.BITS, [0xFFFF]),
+            (7, DataType.INT16, [7]),
+            (7, DataType.INT32, [0, 7]),
+            ([3, 2], DataType.REGISTERS, [3, 2]),
+        ],
+    )
+    def test_simdata_build_count(self, count, value, datatype, regs):
+        """Test build_registers() returns all registers, count= included."""
+        sd = SimData(0, count=count, values=value, datatype=datatype)
+        assert sd.build_registers(False) == regs * count
+
+    @pytest.mark.parametrize("count", range(1, 4))
+    def test_simdata_build_count_bit_block(self, count):
+        """Test build_registers() with block bits and count=."""
+        sd = SimData(0, count=count, values=[True, False], datatype=DataType.BITS)
+        assert sd.build_registers(True) == [True, False] * count

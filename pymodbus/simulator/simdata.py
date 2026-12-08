@@ -229,4 +229,4 @@ class SimData:
         for v in x_values:
             byte_list = struct.pack(f">{x_struct}", v)
             blocks_regs.extend(SimUtils.bytesToRegisters(byte_list))
-        return blocks_regs
+        return blocks_regs * self.count

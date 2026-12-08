@@ -508,3 +508,42 @@ class TestSimDevice:
             flags * count * data_count + [DataType.INVALID],
         )
         assert lists == result
+
+    def test_simdevice_adjacent_bits_block(self):
+        """Test adjacent bit entries do not overlap."""
+        regs = [SimData(0, values=[0] * 4, datatype=DataType.REGISTERS)]
+        bits = [
+            SimData(0, count=4, values=True, datatype=DataType.BITS),
+            SimData(4, count=4, values=True, datatype=DataType.BITS),
+        ]
+        sd = SimDevice(id=1, simdata=(bits, bits, regs, regs))
+        assert cast(dict[str, SimRegs], sd.build_device())["c"][1][0] == 0xFF
+
+    @pytest.mark.parametrize(
+        "block",
+        [
+            [
+                SimData(0, count=4, values=1, datatype=DataType.REGISTERS),
+                SimData(100, count=10, values=2, datatype=DataType.REGISTERS),
+                SimData(105, count=10, values=3, datatype=DataType.REGISTERS),
+            ],
+            [
+                SimData(0, count=2, values="ABCD", datatype=DataType.STRING),
+                SimData(3, values=1, datatype=DataType.REGISTERS),
+            ],
+        ],
+    )
+    def test_simdevice_overlap(self, block):
+        """Test real overlaps are detected."""
+        with pytest.raises(TypeError, match="overlapping"):
+            SimDevice(id=1, simdata=block)
+
+    def test_simdevice_adjacent_string(self):
+        """Test string followed by register does not overlap."""
+        SimDevice(
+            id=1,
+            simdata=[
+                SimData(0, count=2, values="ABCD", datatype=DataType.STRING),
+                SimData(4, values=1, datatype=DataType.REGISTERS),
+            ],
+        )

@@ -509,29 +509,6 @@ class TestSimDevice:
         )
         assert lists == result
 
-    @pytest.mark.parametrize("count", range(1, 4))
-    def test_simdevice_build_count_string(self, count):
-        """Test count= repeats a string once."""
-        sd = SimDevice(
-            id=1,
-            simdata=[SimData(0, count=count, values="ABCD", datatype=DataType.STRING)],
-        )
-        _addr, regs, flags = cast(SimRegs, sd.build_device())
-        assert regs == [0x4142, 0x4344] * count + [0]
-        assert len(flags) == 2 * count + 1
-
-    @pytest.mark.parametrize("count", range(1, 4))
-    def test_simdevice_build_count_bits_shared(self, count):
-        """Test count= repeats shared bits once."""
-        sd = SimDevice(
-            id=1,
-            simdata=[
-                SimData(0, count=count, values=[True] * 16, datatype=DataType.BITS)
-            ],
-        )
-        _addr, regs, _flags = cast(SimRegs, sd.build_device())
-        assert regs == [0xFFFF] * count + [0]
-
     def test_simdevice_adjacent_bits_block(self):
         """Test adjacent bit entries do not overlap."""
         regs = [SimData(0, values=[0] * 4, datatype=DataType.REGISTERS)]

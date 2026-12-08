@@ -98,6 +98,32 @@ class TestPdu_alone:
         for x in ("PDUexception", "dev_id", "function_code", "transaction_id"):
             assert x in x_str
 
+    @pytest.mark.parametrize(
+        "msg",
+        [
+            b"\x01\x03\x00\x00\x00\x7e",  # read holding registers, quantity 126
+            b"\x01\x01\x00\x00\x00\x00",  # read coils, quantity 0
+            b"\x01\x05\x00\x00\x12\x34",  # write coil, invalid value
+        ],
+    )
+    async def test_decode_invalid_value_response(self, msg):
+        """Test invalid quantity/value is answered with ILLEGAL_VALUE."""
+        pdu = DecodePDU(True).decode(msg)
+        assert isinstance(pdu, PDUexception)
+        x = await pdu.build_response(
+            mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
+        )
+        assert x.exception_code == ExcCodes.ILLEGAL_VALUE
+        assert x.function_code == msg[1] | 0x80
+
+    async def test_decode_exception_request(self):
+        """Test exception frame received by a server is answered with ILLEGAL_FUNCTION."""
+        pdu = DecodePDU(True).decode(b"\x01\x84\x04")
+        x = await pdu.build_response(
+            mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
+        )
+        assert x.exception_code == ExcCodes.ILLEGAL_FUNCTION
+
     async def test_mask_write_register_store(self):
         """Test mask write register stores the masked value (spec 6.16 example)."""
         pdu = reg_msg.PDUmaskWriteRegister(

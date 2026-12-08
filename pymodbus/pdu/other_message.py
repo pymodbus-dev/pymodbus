@@ -160,8 +160,10 @@ class PDUgetCommEventLog(ModbusPdu):
     def from_bytes(self, data: bytes) -> str | None:
         """Decode payload."""
         if self.is_request:
-            return
-        length = int(data[2]) - 6
+            return None
+        if (byte_count := int(data[2])) < 6:
+            return f"Invalid byte count: {byte_count}"
+        length = byte_count - 6
         status = struct.unpack(">H", data[3:5])[0]
         self.status = status == ModbusStatus.READY
         self.event_count = struct.unpack(">H", data[5:7])[0]
@@ -170,6 +172,7 @@ class PDUgetCommEventLog(ModbusPdu):
         self.events = []
         for i in range(9, length + 9):
             self.events.append(int(data[i]))
+        return None
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
@@ -325,7 +328,7 @@ class PDUreadFileRecord(ModbusPdu):
         """Decode payload."""
         if self.is_request:
             self.records = []
-            if (byte_count := int(data[2])) + 3 != len(data):
+            if (byte_count := int(data[2])) + 3 != len(data) or byte_count % 7:
                 return f"Invalid byte count: {byte_count}"
             for count in range(3, byte_count + 3, 7):
                 decoded = struct.unpack(">BHHH", data[count : count + 7])
@@ -341,7 +344,9 @@ class PDUreadFileRecord(ModbusPdu):
             if (byte_count := int(data[2])) + 3 != len(data):
                 return f"Invalid byte count: {byte_count}"
             while count < byte_count + 3:
-                calc_length, _ = struct.unpack(">BB", data[count : count + 2])
+                calc_length = int(data[count])
+                if not calc_length % 2 or count + 1 + calc_length > len(data):
+                    return f"Invalid record length: {calc_length}"
                 record = FileRecord(
                     record_data=data[count + 2 : count + 2 + calc_length - 1],
                 )
@@ -403,9 +408,13 @@ class PDUwriteFileRecord(ModbusPdu):
             return f"Invalid byte count: {byte_count}"
         count = 0
         while count < byte_count:
+            if count + 7 > byte_count:
+                return f"Invalid byte count: {byte_count}"
             decoded = struct.unpack(">BHHH", data[count + 3 : count + 10])
             calc_length = decoded[3] * 2
             count += calc_length + 7
+            if count > byte_count:
+                return f"Invalid record length: {decoded[3]}"
             record = FileRecord(
                 file_number=decoded[1],
                 record_number=decoded[2],

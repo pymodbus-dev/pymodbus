@@ -75,7 +75,7 @@ jobs:
       - name: pylint
         if: matrix.run_lint == true
         run: |
-          uv run pylint --recursive=y examples pymodbus test
+          uv run pylint -j 1 --recursive=y examples pymodbus test
 
       - name: Type check with zuban
         if: matrix.run_lint == true

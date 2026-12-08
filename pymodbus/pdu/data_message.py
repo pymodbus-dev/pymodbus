@@ -232,7 +232,7 @@ class PDUreadHoldingRegisters(ModbusPdu):
 
     def verify(self) -> str | None:
         """Verify params."""
-        if not 0 <= self.count <= self.MAX_COUNT:
+        if not 1 <= self.count <= self.MAX_COUNT:
             return f"Invalid count({self.count})"
         if self.is_request and not 0 <= self.address <= 65535:
             return f"Invalid address({self.address})"
@@ -391,7 +391,6 @@ class PDUwriteMultipleRegisters(PDUreadHoldingRegisters):
                 struct.unpack(">H", data[idx : idx + 2])[0]
                 for idx in range(7, x_len, 2)
             ]
-            self.count = len(self.registers)
             if self.count * 2 != byte_count:
                 return f"byte_count({byte_count}) not identical to count({self.count})"
         else:

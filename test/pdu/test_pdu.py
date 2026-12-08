@@ -158,6 +158,21 @@ class TestPdu_alone:
         assert DecodePDU(is_request).calculatePduSize(b"\x01\x01\x01") == 0
         assert DecodePDU(is_request).calculatePduSize(b"\x01\x81") == 0
 
+    @pytest.mark.parametrize(
+        ("is_request", "frame"),
+        [
+            (False, b"\x01\x03\x01\xff"),  # read holding registers
+            (False, b"\x01\x04\x01\xff"),  # read input registers
+            (True, b"\x01\x10\x00\x00\x00\x02\x03\x00\x01\x00"),  # write registers
+            (False, b"\x01\x17\x03\x00\x01\x00"),  # read/write registers
+            (True, b"\x01\x14\x08\x06\x00\x01\x00\x02\x00\x03\x00"),  # read file record
+        ],
+    )
+    def test_decoder_undecodable_payload(self, is_request, frame):
+        """Test payload that cannot be unpacked gives ModbusIOException."""
+        with pytest.raises(ModbusIOException):
+            DecodePDU(is_request).decode(frame)
+
     @pytest.mark.parametrize(("frame"), [b"", b"\x01", b"NO FRAME"])
     def test_decoder_bad_frame(self, frame):
         """Test lookup bad frames."""

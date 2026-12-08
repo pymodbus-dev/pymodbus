@@ -273,6 +273,8 @@ class PDUreadHoldingRegisters(ModbusPdu):
         else:
             if (byte_count := int(data[2])) + 3 != (x := len(data)):
                 return f"byte_count {byte_count} > length of packet {x}"
+            if byte_count % 2:
+                return f"byte_count {byte_count} is not a multiple of 2"
             self.registers = []
             for i in range(3, byte_count + 3, 2):
                 self.registers.append(struct.unpack(">H", data[i : i + 2])[0])
@@ -383,6 +385,8 @@ class PDUwriteMultipleRegisters(PDUreadHoldingRegisters):
             self.address, self.count, byte_count = struct.unpack(">HHB", data[2:7])
             if (x_len := len(data)) < byte_count + 7:
                 return f"byte_count({byte_count}) larger than packet)"
+            if byte_count % 2:
+                return f"byte_count {byte_count} is not a multiple of 2"
             self.registers = [
                 struct.unpack(">H", data[idx : idx + 2])[0]
                 for idx in range(7, x_len, 2)
@@ -487,6 +491,8 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
         else:
             if (byte_count := int(data[2])) + 3 != (x_len := len(data)):
                 return f"byte_count {byte_count} > length of packet {x_len}"
+            if byte_count % 2:
+                return f"byte_count {byte_count} is not a multiple of 2"
             self.registers = []
             for i in range(3, x_len, 2):
                 self.registers.append(struct.unpack(">H", data[i : i + 2])[0])

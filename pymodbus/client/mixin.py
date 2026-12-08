@@ -315,7 +315,9 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         """
         return self.execute(
             no_response_expected,
-            pdu_diag.PDUchangeAsciiInputDelimiter(True, device_id, message=delimiter),
+            pdu_diag.PDUchangeAsciiInputDelimiter(
+                True, device_id, message=delimiter << 8
+            ),
         )
 
     def diag_force_listen_only(

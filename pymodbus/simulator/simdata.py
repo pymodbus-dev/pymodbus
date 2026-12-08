@@ -217,11 +217,11 @@ class SimData:
         """Convert values= to registers."""
         self.__check_parameters()
         if self.datatype == DataType.STRING:
-            return self.build_registers_string() * self.count
+            return self.build_registers_string()
         if block_bits:
             return self.build_registers_bits_block() * self.count
         if self.datatype == DataType.BITS:
-            return self.build_registers_bits_shared() * self.count
+            return self.build_registers_bits_shared()
 
         x_values = self.values if isinstance(self.values, list) else [self.values]
         _x_datatype, x_struct, _x_len = SimUtils.DATATYPE_STRUCT[self.datatype]

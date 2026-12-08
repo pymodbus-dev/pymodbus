@@ -180,8 +180,9 @@ class SimDevice:
         """Check block entries."""
         if entry.address <= last_address:
             raise TypeError(f"SimData address {entry.address} is overlapping!")
-        blocks_regs = entry.build_registers(use_bits) * entry.count
-        return last_address + len(blocks_regs)
+        # block bits already repeats count= in build_registers().
+        count = 1 if use_bits else entry.count
+        return entry.address + len(entry.build_registers(use_bits)) * count - 1
 
     def __check_parameters(self) -> None:
         """Check all parameters."""

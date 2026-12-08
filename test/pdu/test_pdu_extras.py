@@ -150,6 +150,27 @@ class TestPDUExtras:
             b"\x01\x17\x00\x11\x00\x02\x00\x19\x00\x03\x04\x00\x6f\x00\x70"
         )
 
+    def test_reg_3_read_range(self):
+        """Test read count up to 125 and a one register response."""
+        for count in (1, 2, 122, 125):
+            frame = b"\x01\x17" + bytes([count * 2]) + b"\x00\x01" * count
+            pdu = data_msg.PDUreadWriteMultipleRegisters(False, 0)
+            assert pdu.calculatePduSize(frame) == len(frame)
+            assert not pdu.from_bytes(frame)
+            assert pdu.count == count
+        pdu = data_msg.PDUreadWriteMultipleRegisters(False, 0)
+        assert not pdu.calculatePduSize(b"\x01\x17")
+        assert not pdu.calculatePduSize(b"\x01\x17\x02\x00")
+        pdu = data_msg.PDUreadWriteMultipleRegisters(True, 0)
+        assert not pdu.calculatePduSize(b"\x01\x17\x00\x11\x00")
+        pdu = data_msg.PDUreadWriteMultipleRegisters(
+            False, 0, address=1, registers=[1] * 125
+        )
+        assert not pdu.verify()
+        pdu.registers = [1] * 126
+        pdu.count = 126
+        assert pdu.verify()
+
     def test_reg_4(self):
         """Detect write with multiple registers."""
         for masks in ((-1, 0), (0, -1), (0x1FFFF, 0), (0, 0x1FFFF)):

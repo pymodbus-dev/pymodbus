@@ -1,5 +1,6 @@
 """Test client sync."""
 
+import asyncio
 import socket
 import ssl
 from typing import cast
@@ -16,7 +17,7 @@ from pymodbus import FramerType
 from pymodbus.client.base import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
 from pymodbus.exceptions import ConnectionException, ModbusException
-from pymodbus.pdu import DecodePDU, ModbusPdu
+from pymodbus.pdu import DecodePDU, ModbusControlBlock, ModbusPdu
 from pymodbus.transport import CommParams, CommType
 
 
@@ -150,6 +151,25 @@ class TestMixin:
         encoded = [DecodePDU(False).encode(request) for request in requests]
         assert len(encoded) == 6
         assert encoded[1::2] == encoded[0::2]
+
+    def test_client_mixin_ascii_delimiter(self):
+        """Delimiter char goes in the high byte of the data field (spec 6.8, sub function 03)."""
+        requests: list[ModbusPdu] = []
+
+        def fake_execute(_self, _no_response_expected, request):
+            """Collect PDU requests."""
+            requests.append(request)
+
+        with mock.patch.object(ModbusClientMixin, "execute", fake_execute):
+            ModbusClientMixin().diag_change_ascii_input_delimeter()
+            ModbusClientMixin().diag_change_ascii_input_delimeter(delimiter=0x41)
+        assert requests[0].to_bytes() == b"\x01\x08\x00\x03\x0a\x00"
+        assert requests[1].to_bytes() == b"\x01\x08\x00\x03\x41\x00"
+        control = ModbusControlBlock()
+        pdu = DecodePDU(True).decode(requests[1].to_bytes())
+        pdu.control = control
+        asyncio.run(pdu.build_response(None, None))
+        assert control.Delimiter == b"A"
 
     @pytest.mark.parametrize(("word_order"), ["big", "little", None])
     @pytest.mark.parametrize(

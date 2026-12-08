@@ -33,6 +33,9 @@ jobs:
           - python: '3.14'
             run_doc: true
             run_lint: true
+          - python: '3.15'
+            run_doc: true
+            run_lint: true
           - os: macos-latest
             run_doc: false
             run_lint: false
@@ -72,7 +75,7 @@ jobs:
       - name: pylint
         if: matrix.run_lint == true
         run: |
-          uv run pylint --recursive=y examples pymodbus test
+          uv run pylint -j 1 --recursive=y examples pymodbus test
 
       - name: Type check with zuban
         if: matrix.run_lint == true

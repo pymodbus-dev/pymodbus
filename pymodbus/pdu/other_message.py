@@ -145,7 +145,7 @@ class PDUgetCommEventLog(ModbusPdu):
         lx = len(data)
         if self.is_request:
             return 0 if lx < 2 else 2
-        return 0 if lx < 6 or lx < (leff := int(data[2]) + 3) else leff
+        return 0 if lx < 9 or lx < (leff := int(data[2]) + 3) else leff
 
     def to_bytes(self) -> bytes:
         """Encode the message."""
@@ -218,7 +218,7 @@ class PDUreportDeviceId(ModbusPdu):
         lx = len(data)
         if self.is_request:
             return 0 if lx < 2 else 2
-        return 0 if lx < 3 or lx < (leff := int(data[2]) + 3) else leff
+        return 0 if lx < 4 or lx < (leff := int(data[2]) + 3) else leff
 
     def to_bytes(self) -> bytes:
         """Encode the message."""
@@ -458,6 +458,8 @@ class PDUreadFifoQueue(ModbusPdu):
             return 0
         if self.is_request:
             return byte_count
+        if lx < 6:
+            return 0
         byte_count += (int(data[2]) << 8) + int(data[3])
         return 0 if lx < byte_count else byte_count
 

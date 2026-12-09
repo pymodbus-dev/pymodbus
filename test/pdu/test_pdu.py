@@ -19,7 +19,7 @@ from pymodbus.pdu import (
     unpack_bitstring,
 )
 from pymodbus.pdu.data_message import PDUreadCoils
-from pymodbus.pdu.diag_message import PDUreadDeviceInformation
+from pymodbus.pdu.diag_message import PDUgetClearModbusPlus, PDUreadDeviceInformation
 
 
 class TestPdu_alone:
@@ -217,6 +217,62 @@ class TestPdu_alone:
     def test_from_bytes_bad_byte_count(self, pdu, is_request, frame):
         """Test from_bytes returns an error text, and never raises, on a bad byte count."""
         assert pdu(is_request, 1).from_bytes(frame)
+
+    @pytest.mark.parametrize(
+        ("pdu", "is_request", "frame"),
+        [
+            (reg_msg.PDUreadCoils, False, b"\x01\x01\x01\x01"),
+            (reg_msg.PDUreadDiscreteInputs, False, b"\x01\x02\x01\x01"),
+            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x02\x00\x01"),
+            (reg_msg.PDUreadInputRegisters, False, b"\x01\x04\x02\x00\x01"),
+            (
+                reg_msg.PDUwriteMultipleCoils,
+                True,
+                b"\x01\x0f\x00\x00\x00\x01\x01\x01",
+            ),
+            (
+                reg_msg.PDUwriteMultipleRegisters,
+                True,
+                b"\x01\x10\x00\x00\x00\x01\x02\x00\x01",
+            ),
+            (
+                other_msg.PDUgetCommEventLog,
+                False,
+                b"\x01\x0c\x06\x00\x00\x00\x00\x00\x00",
+            ),
+            (other_msg.PDUreportDeviceId, False, b"\x01\x11\x01\xff"),
+            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x02\x00\x00"),
+        ],
+    )
+    def test_calculate_pdu_size_minimum(self, pdu, is_request, frame):
+        """Test the shortest valid frame is complete, and anything shorter is not."""
+        assert pdu(is_request, 1).calculatePduSize(frame) == len(frame)
+        for length in range(len(frame)):
+            assert not pdu(is_request, 1).calculatePduSize(frame[:length])
+
+    @pytest.mark.parametrize(
+        ("pdu", "is_request", "frame"),
+        [
+            (reg_msg.PDUreadCoils, False, b"\x01\x01\x00"),
+            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x00"),
+            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x01\xff"),
+            (reg_msg.PDUwriteMultipleCoils, True, b"\x01\x0f\x00\x00\x00\x01\x00"),
+            (reg_msg.PDUwriteMultipleRegisters, True, b"\x01\x10\x00\x00\x00\x01\x00"),
+            (
+                reg_msg.PDUwriteMultipleRegisters,
+                True,
+                b"\x01\x10\x00\x00\x00\x01\x01\xff",
+            ),
+            (other_msg.PDUgetCommEventLog, False, b"\x01\x0c\x03\x00\x00\x00"),
+            (other_msg.PDUreportDeviceId, False, b"\x01\x11\x00"),
+            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x00"),
+            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x01\x00"),
+            (PDUgetClearModbusPlus, False, b"\x01\x08\x00\x15\x00\x03\x00\x04"),
+        ],
+    )
+    def test_calculate_pdu_size_below_minimum(self, pdu, is_request, frame):
+        """Test a frame shorter than the minimum PDU is not reported as complete."""
+        assert not pdu(is_request, 1).calculatePduSize(frame)
 
     @pytest.mark.parametrize(("frame"), [b"", b"\x01", b"NO FRAME"])
     def test_decoder_bad_frame(self, frame):

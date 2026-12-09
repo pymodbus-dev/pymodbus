@@ -116,6 +116,26 @@ class TestPDUExtras:
         assert pdu.from_bytes(b"\x01\x10\x00\x75\x00\x03\x08\x00\x6f\x00\x79\x00\x83")
         assert pdu.from_bytes(b"\x01\x10\x00\x75\x00\x03\x04\x00\x6f\x00\x79\x00\x83")
 
+    @pytest.mark.parametrize(
+        ("pdu_class", "frame"),
+        [
+            (data_msg.PDUreadHoldingRegisters, b"\x01\x03\x00\x00\x00\x00"),
+            (data_msg.PDUreadInputRegisters, b"\x01\x04\x00\x00\x00\x00"),
+            (data_msg.PDUwriteMultipleRegisters, b"\x01\x10\x00\x00\x00\x00\x00"),
+            (
+                data_msg.PDUwriteMultipleRegisters,
+                b"\x01\x10\x00\x00\x00\x05\x04\x00\x01\x00\x02",
+            ),
+            (
+                data_msg.PDUwriteMultipleRegisters,
+                b"\x01\x10\x00\x00\x00\x01\x04\x00\x01\x00\x02",
+            ),
+        ],
+    )
+    def test_reg_5(self, pdu_class, frame):
+        """Detect request with quantity 0 or different from byte count."""
+        assert pdu_class(True, 0).from_bytes(frame)
+
     def test_reg_2(self):
         """Detect write with multiple registers."""
         for pdu in (

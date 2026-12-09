@@ -195,7 +195,7 @@ class DecodePDU:
         if txt := pdu.from_bytes(data):
             Log.debug(f"cannot decode PDU {pdu!s} reason: {txt}")
             pdu = PDUexception(0, data[1], ExcCodes.ILLEGAL_VALUE)
-        elif pdu_class == PDUexception and self.is_server:
+        elif isinstance(pdu, PDUexception) and self.is_server:
             pdu.exception_code = ExcCodes.ILLEGAL_FUNCTION
         else:
             Log.debug("decoded PDU " + str(pdu))

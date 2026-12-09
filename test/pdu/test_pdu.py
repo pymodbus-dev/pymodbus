@@ -118,13 +118,13 @@ class TestPdu_alone:
         assert x.function_code == msg[1] | 0x80
 
     async def test_decode_exception_request(self):
-        """Test exception frame received by a server is answered with ILLEGAL_FUNCTION."""
+        """Test exception frame received by a server is returned unmodified."""
         pdu = DecodePDU(True).decode(b"\x01\x84\x04")
         x = await pdu.build_response(
             mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
         )
         assert isinstance(x, PDUexception)
-        assert x.exception_code == ExcCodes.ILLEGAL_FUNCTION
+        assert x.exception_code == ExcCodes.DEVICE_FAILURE
 
     async def test_mask_write_register_store(self):
         """Test mask write register stores the masked value (spec 6.16 example)."""

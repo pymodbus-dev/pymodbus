@@ -447,7 +447,7 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
 
     def calculatePduSize(self, data: bytes) -> int:
         """Calculate the size of a PDU."""
-        if (lx := len(data)) < 3:
+        if (lx := len(data)) < 5:
             return 0
         if self.is_request:
             return 0 if lx < 11 or lx < (leff := int(data[10]) + 11) else leff

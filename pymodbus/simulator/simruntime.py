@@ -86,7 +86,7 @@ class SimRuntime:
         offset = (
             int(address / 16) if self.use_bit_addressing else address
         ) - start_address
-        bit_offset = address % 16
+        bit_offset = address % 16 if self.use_bit_addressing else 0
         reg_count = (bit_offset + count + 15) // 16
         if offset < 0 or offset + reg_count > register_count:
             return ExcCodes.ILLEGAL_ADDRESS

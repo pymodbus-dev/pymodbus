@@ -162,7 +162,10 @@ class TestPDUExtras:
         assert not pdu.calculatePduSize(b"\x01\x17")
         assert not pdu.calculatePduSize(b"\x01\x17\x02\x00")
         pdu = data_msg.PDUreadWriteMultipleRegisters(True, 0)
-        assert not pdu.calculatePduSize(b"\x01\x17\x00\x11\x00")
+        request = b"\x01\x17\x00\x11\x00\x02\x00\x19\x00\x02\x04\x00\x6f\x00\x70"
+        for size in range(len(request)):
+            assert not pdu.calculatePduSize(request[:size])
+        assert pdu.calculatePduSize(request) == len(request)
         pdu = data_msg.PDUreadWriteMultipleRegisters(
             False, 0, address=1, registers=[1] * 125
         )

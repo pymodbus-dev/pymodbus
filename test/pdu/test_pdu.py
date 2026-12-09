@@ -80,20 +80,20 @@ class TestPdu_alone:
         pdu = PDUexception(2, 0x01, 0x02)
         assert pdu.dev_id == 2
         assert pdu.function_code == 0x81
-        assert pdu.exception_code == 0x02
+        assert pdu.exception_code == ExcCodes.ILLEGAL_ADDRESS
         assert pdu.isError()
         assert not pdu.calculatePduSize(b"\x00\x81")
         assert pdu.to_bytes() == b"\x02\x81\x02"
         assert not pdu.from_bytes(b"\x03\x84\x04")
         assert pdu.dev_id == 2
         assert pdu.function_code == 0x84
-        assert pdu.exception_code == 0x04
+        assert pdu.exception_code == ExcCodes.DEVICE_FAILURE
         assert pdu.calculatePduSize(b"\x01\x81\x05") == 3
         x = await pdu.build_response(
             mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
         )
         assert isinstance(x, PDUexception)
-        assert x.exception_code == 0x04
+        assert x.exception_code == ExcCodes.DEVICE_FAILURE
         x_str = str(pdu)
         for x in ("PDUexception", "dev_id", "function_code", "transaction_id"):
             assert x in x_str

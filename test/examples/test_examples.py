@@ -18,6 +18,7 @@ from examples.client_calls import main as main_client_calls
 from examples.client_calls import template_call
 from examples.custom_msg import main as main_custom_client
 from examples.datastore_simulator_share import main as main_datastore_simulator_share3
+from examples.frame_generator import run_frame_generator
 from examples.heatpump import main as run_heatpump
 from examples.message_parser import main as main_parse_messages
 from examples.package_test_tool import run_test as run_package_tool
@@ -109,6 +110,13 @@ class TestExamples:
     async def test_heatpump(self, use_port):
         """Test client with custom message."""
         await run_heatpump(cmdline=["-p", str(use_port), "-t", "5"])
+
+    def test_frame_generator_example(self, capsys):
+        """Exercise the example with known Modbus frames."""
+        run_frame_generator()
+        output = capsys.readouterr().out
+        assert "PDUreadCoils-request" in output
+        assert "PDUreadHoldingRegisters-response" in output
 
 
 @pytest.mark.parametrize(

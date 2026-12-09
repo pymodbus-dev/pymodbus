@@ -183,3 +183,12 @@ class TestSimRuntime:
         assert not await rt.async_setValues(15, 4, (True, False, True))
         expect = [*before[:4], True, False, True, *before[7:]]
         assert await rt.async_getValues(1, 0, 16) == expect
+
+    async def test_simruntime_shared_bits_register_addressing(self):
+        """Test coil address = register address when use_bit_addressing=False."""
+        rt = SimRuntime(
+            SimDevice(1, simdata=SimData(200, values=1, datatype=DataType.REGISTERS))
+        )
+        assert await rt.async_getValues(1, 200, 16) == [True] + [False] * 15
+        assert not await rt.async_setValues(15, 200, [False, True])
+        assert await rt.async_getValues(3, 200, 1) == [2]

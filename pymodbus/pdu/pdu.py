@@ -145,7 +145,6 @@ class PDUexception(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get from datastore."""
-        self.exception_code = ExcCodes.ILLEGAL_FUNCTION
         return self
 
 

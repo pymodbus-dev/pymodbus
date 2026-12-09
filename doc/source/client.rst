@@ -115,6 +115,11 @@ A broadcast variant of **TCP**. **UDP** allows addressing of many devices with a
 that a device have received the packet.
 
 
+FrameGenerator
+^^^^^^^^^^^^^^
+A special client that do not connect to a server, but instead show the request/responses as they will be transmitted/received.
+
+
 Client usage
 ------------
 Using pymodbus client to set/get information from a device (server)

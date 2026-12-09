@@ -430,10 +430,11 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
         """Verify params."""
         if text := super().verify():
             return text
-        if not 0 <= (x := len(self.registers)) <= self.MAX_WRITE_COUNT:
-            return f"Invalid write count({x})"
-        if self.is_request and not 0 <= self.write_address <= 65535:
-            return f"Invalid write_address({self.write_address})"
+        if self.is_request:
+            if not 0 <= (x := len(self.registers)) <= self.MAX_WRITE_COUNT:
+                return f"Invalid write count({x})"
+            if not 0 <= self.write_address <= 65535:
+                return f"Invalid write_address({self.write_address})"
         return None
 
     def __str__(self) -> str:
@@ -445,7 +446,7 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
 
     def calculatePduSize(self, data: bytes) -> int:
         """Calculate the size of a PDU."""
-        if (lx := len(data)) < 6:
+        if (lx := len(data)) < 5:
             return 0
         if self.is_request:
             return 0 if lx < 11 or lx < (leff := int(data[10]) + 11) else leff

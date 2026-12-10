@@ -194,10 +194,10 @@ class DecodePDU:
         if len(data) != pdu.calculatePduSize(data):
             raise ModbusIOException("Unknown response ", function_code=int(data[1]))
         if txt := pdu.from_bytes(data):
-            Log.debug(f"cannot decode PDU {pdu!s} reason: {txt}")
+            Log.debug("cannot decode PDU {} reason: {}", pdu, txt)
             pdu = PDUexception(0, data[1], ExcCodes.ILLEGAL_VALUE)
         else:
-            Log.debug("decoded PDU " + str(pdu))
+            Log.debug("decoded PDU {}", pdu)
         return pdu
 
     def calculatePduSize(self, data: bytes) -> int:

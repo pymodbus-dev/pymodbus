@@ -352,7 +352,7 @@ class PDUreadDeviceInformation(ModbusPdu):
             + f"next_object_id={self.next_object_id}, "
             + f"more_follows={self.more_follows}, "
             + f"space_left={self.space_left}, "
-        ).replace("{", "{{").replace("}", "}}")
+        )
 
     def calculatePduSize(self, data: bytes) -> int:
         """Calculate the size of a PDU."""

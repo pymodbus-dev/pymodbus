@@ -545,6 +545,16 @@ from pymodbus.constants import CLEAR_STATISTICS, GET_STATISTICS
                 b"\x01\x08\x00\x15\x00\x03\x00\x6c" + bytes([0] * 108),
             ),
         ),
+        (  # 54
+            pdu_diag.PDUreturnQueryData,
+            "diag_query_data",
+            (
+                {"message": b"\xa5\x37\x12\x34"},
+                b"\x01\x08\x00\x00\xa5\x37\x12\x34",
+                {"message": b"\xa5\x37\x12\x34"},
+                b"\x01\x08\x00\x00\xa5\x37\x12\x34",
+            ),
+        ),
     ],
 )
 def paramPDU(request):

@@ -1,5 +1,6 @@
 """Test pdu."""
 
+import logging
 from copy import copy
 from typing import Any
 from unittest import mock
@@ -265,6 +266,29 @@ class TestPdu_alone:
         """Test lookup bad frames."""
         with pytest.raises(ModbusIOException):
             DecodePDU(True).decode(frame)
+
+    @pytest.mark.parametrize(
+        ("is_server", "frame", "text"),
+        [
+            (True, b"\x01\x08\x00\x00\x7b\x00", "message=b'{\\x00'"),
+            (False, b"\x01\x08\x00\x00\x7d\x7b", "message=b'}{'"),
+            (
+                False,
+                b"\x01\x2b\x0e\x01\x01\x00\x00\x01\x00\x02AB",
+                "information={0: b'AB'}",
+            ),
+            (
+                True,
+                b"\x01\x15\x0c\x06\x00\x01\x00\x02\x00\x01\x7b\x7d\x06\x00\x01",
+                "record_data=b'{}'",
+            ),
+        ],
+    )
+    def test_decoder_debug_log_braces(self, caplog, is_server, frame, text):
+        """Test decode logs a PDU with braces in its text at debug level."""
+        with caplog.at_level(logging.DEBUG, logger="pymodbus.logging"):
+            DecodePDU(is_server).decode(frame)
+        assert text in caplog.text
 
     @pytest.mark.parametrize("pack", ["pack", "pack8", "unpack"])
     @pytest.mark.parametrize(

@@ -34,6 +34,7 @@ class ModbusTcpServer(ModbusBaseServer):
         trace_connect: Callable[[bool], None] | None = None,
         custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
+        max_silence: float = 0.0,
     ):
         """Initialize the socket server.
 
@@ -52,6 +53,8 @@ class ModbusTcpServer(ModbusBaseServer):
         :param trace_connect: Called when connected/disconnected
         :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1-100)
+        :param max_silence: Seconds a connection may stay silent before it is
+                        closed, 0 (default) to never close an idle connection
         """
         params = getattr(
             self,
@@ -66,6 +69,7 @@ class ModbusTcpServer(ModbusBaseServer):
         )
         params.source_address = address
         params.max_connections = max_connections
+        params.max_silence = max_silence
         super().__init__(
             params,
             context,
@@ -102,6 +106,7 @@ class ModbusTlsServer(ModbusTcpServer):
         trace_connect: Callable[[bool], None] | None = None,
         custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
+        max_silence: float = 0.0,
     ):
         """Overloaded initializer for the socket server.
 
@@ -121,6 +126,8 @@ class ModbusTlsServer(ModbusTcpServer):
         :param trace_connect: Called when connected/disconnected
         :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1 - 100)
+        :param max_silence: Seconds a connection may stay silent before it is
+                        closed, 0 (default) to never close an idle connection
         """
         if not sslctx:
             raise TypeError(
@@ -146,6 +153,7 @@ class ModbusTlsServer(ModbusTcpServer):
             trace_connect=trace_connect,
             custom_pdu=custom_pdu,
             max_connections=max_connections,
+            max_silence=max_silence,
         )
 
 
@@ -170,6 +178,7 @@ class ModbusUdpServer(ModbusBaseServer):
         trace_connect: Callable[[bool], None] | None = None,
         custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
+        max_silence: float = 0.0,
     ):
         """Overloaded initializer for the socket server.
 
@@ -188,6 +197,8 @@ class ModbusUdpServer(ModbusBaseServer):
         :param trace_connect: Called when connected/disconnected
         :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1 - 100)
+        :param max_silence: Seconds a connection may stay silent before it is
+                        closed, 0 (default) to never close an idle connection
         """
         # ----------------
         params = CommParams(
@@ -198,6 +209,7 @@ class ModbusUdpServer(ModbusBaseServer):
             reconnect_delay_max=0.0,
             timeout_connect=0.0,
             max_connections=max_connections,
+            max_silence=max_silence,
         )
         super().__init__(
             params,

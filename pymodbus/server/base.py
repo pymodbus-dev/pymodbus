@@ -49,6 +49,8 @@ class ModbusBaseServer(ModbusProtocol):
             raise ParameterException(
                 f"max_connections= must be between 0 and {MAX_CONNECTIONS}."
             )
+        if params.max_silence < 0.0:
+            raise ParameterException("max_silence= cannot be negative.")
         super().__init__(
             params,
             True,

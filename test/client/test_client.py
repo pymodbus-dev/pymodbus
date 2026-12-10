@@ -810,6 +810,17 @@ class TestClientBase:
             client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
             assert not client.connect()
 
+    def test_client_tls_connect_check_hostname(self):
+        """Test the tls client gives the host to a sslctx that checks the hostname."""
+        sslctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        assert sslctx.check_hostname
+        with mock.patch.object(ssl.SSLSocket, "connect"):
+            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
+            assert client.connect()
+        assert isinstance(client.socket, ssl.SSLSocket)
+        assert client.socket.server_hostname == "127.0.0.1"
+        client.close()
+
     def test_tcp_client_register(self):
         """Test tcp client."""
 

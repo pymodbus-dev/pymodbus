@@ -190,7 +190,9 @@ class ModbusTlsClient(ModbusTcpClient):
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             if self.comm_params.source_address:
                 sock.bind(self.comm_params.source_address)
-            self.socket = self.comm_params.sslctx.wrap_socket(sock, server_side=False)  # type: ignore[union-attr]
+            self.socket = self.comm_params.sslctx.wrap_socket(  # type: ignore[union-attr]
+                sock, server_side=False, server_hostname=self.comm_params.host
+            )
             self.socket.settimeout(self.comm_params.timeout_connect)
             self.socket.connect((self.comm_params.host, self.comm_params.port))
         except OSError as msg:

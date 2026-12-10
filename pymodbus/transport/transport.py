@@ -333,6 +333,9 @@ class ModbusProtocol(asyncio.BaseProtocol):
             if not data:
                 return
         Log.transport_dump(Log.RECV_DATA, data, self.recv_buffer)
+        if self.comm_params.comm_type == CommType.UDP:
+            # A datagram does not continue the previous one, which may be from another peer.
+            self.recv_buffer = b""
         self.recv_buffer += data
         cut = self.callback_data(self.recv_buffer, addr=addr)
         self.recv_buffer = self.recv_buffer[cut:]

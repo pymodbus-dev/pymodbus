@@ -155,6 +155,16 @@ class TestTransportProtocol1:
         client.datagram_received(b"abc", "127.0.0.1")
         assert client.recv_buffer == b""
 
+    @pytest.mark.parametrize("use_comm_type", [CommType.UDP])
+    async def test_datagram_rest_not_joined(self, client):
+        """Test datagram_received(), the rest of a datagram is not joined with the next one."""
+        client.callback_data = mock.MagicMock(return_value=0)
+        client.datagram_received(b"\x00\x01\x00\x00", ("127.0.0.1", 5020))
+        client.datagram_received(b"\x00\x02\x00\x00", ("127.0.0.2", 5020))
+        client.callback_data.assert_called_with(
+            b"\x00\x02\x00\x00", addr=("127.0.0.2", 5020)
+        )
+
     async def test_callback_connected(self, use_clc, dummy_protocol):
         """Test callbacks."""
         client = dummy_protocol(use_clc, False)

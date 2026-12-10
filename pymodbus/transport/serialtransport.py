@@ -35,8 +35,7 @@ if os.name == "nt":
                     ("hEvent", wintypes.HANDLE),
                 ]
 
-            wintypes.OVERLAPPED = OVERLAPPED
-
+            wintypes.OVERLAPPED = OVERLAPPED  # type: ignore[attr-defined]
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         CancelIoEx = kernel32.CancelIoEx
         CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.OVERLAPPED)]

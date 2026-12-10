@@ -54,7 +54,7 @@ class PDUreadCoils(ModbusPdu):
 
     def calculatePduSize(self, data: bytes) -> int:
         """Calculate the size of a PDU."""
-        if (lx := len(data)) < 3:
+        if (lx := len(data)) < 4:
             return 0
         if self.is_request:
             return 0 if lx < 6 else 6
@@ -247,7 +247,7 @@ class PDUreadHoldingRegisters(ModbusPdu):
 
     def calculatePduSize(self, data: bytes) -> int:
         """Calculate the size of a PDU."""
-        if (lx := len(data)) < 3:
+        if (lx := len(data)) < 5:
             return 0
         if self.is_request:
             if lx < 6:

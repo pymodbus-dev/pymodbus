@@ -249,7 +249,7 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
         lx = len(data)
         if self.is_request or data[4:6] == CLEAR_STATISTICS:
             return 0 if lx < 6 else 6
-        return 0 if lx < 8 else 8 + data[7]
+        return 0 if lx < 8 or lx < (leff := 8 + data[7]) else leff
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""

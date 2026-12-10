@@ -61,7 +61,7 @@ class PDUdiagnostic(ModbusPdu):
     def from_bytes(self, data: bytes) -> str | None:
         """Decode payload."""
         (self.sub_function_code,) = struct.unpack(">H", data[2:4])
-        self.message = data[4:6]
+        self.message = data[4:]
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """get/set info in control."""
@@ -80,6 +80,10 @@ class PDUreturnQueryData(PDUdiagnostic):
     """ReturnQueryData."""
 
     sub_function_code = 0x0000
+
+    def calculatePduSize(self, data: bytes) -> int:
+        """Calculate the size of a PDU, the data field has no fixed length."""
+        return 0 if (lx := len(data)) < 6 else lx
 
 
 class PDUrestartCommunicationsOption(PDUdiagnostic):

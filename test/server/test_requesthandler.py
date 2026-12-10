@@ -110,10 +110,10 @@ class TestRequesthandler:
         requesthandler.pdu_send.assert_called_once()
         response = requesthandler.pdu_send.call_args.args[0]
         assert isinstance(response, PDUexception)
-        assert response.function_code == 0x80
+        assert response.function_code == 0x89
         assert response.exception_code == 0x01
-        assert not response.transaction_id
-        assert not response.dev_id
+        assert response.transaction_id == 0x1234
+        assert response.dev_id == 1
 
     @pytest.mark.parametrize(
         ("data", "exp_len", "exp_send"),
@@ -124,6 +124,7 @@ class TestRequesthandler:
             (bytes.fromhex("0001000000060103000000020002"), 12, 1),
             (bytes.fromhex("000100000006016300000002"), 12, 1),
             (bytes.fromhex("000200000006010300100001000100000006016300000002"), 24, 2),
+            (bytes.fromhex("000100000006016300000002000100000006010300000002"), 24, 2),
         ],
     )
     async def test_rh_callback_multi_frame(
@@ -156,7 +157,7 @@ class TestRequesthandler:
             call.args[0].transaction_id: call.kwargs["addr"]
             for call in requesthandler.pdu_send.call_args_list
         }
-        assert sent == {1: peer_a, 2: peer_b} or sent == {1: peer_a, 0: peer_b}
+        assert sent == {1: peer_a, 2: peer_b}
 
     async def test_rh_callback_exc(
         self,
@@ -168,10 +169,10 @@ class TestRequesthandler:
         await asyncio.sleep(0.1)
         response = requesthandler.pdu_send.call_args.args[0]
         assert isinstance(response, PDUexception)
-        assert response.function_code == 0x80
+        assert response.function_code == 0xC1
         assert response.exception_code == 0x01
-        assert not response.transaction_id
-        assert not response.dev_id
+        assert response.transaction_id == 1
+        assert response.dev_id == 1
 
     async def test_rh_handle_request(self, requesthandler):
         """Test __init__."""

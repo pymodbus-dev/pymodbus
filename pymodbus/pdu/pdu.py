@@ -185,7 +185,8 @@ class DecodePDU:
         if not data:
             raise ModbusIOException("Cannot decode empty frame")
         if not (pdu_class := self._lookupPduClass(data)):
-            raise ModbusIOException("Unknown response ")
+            function_code = int(data[1]) if len(data) > 1 else 0
+            raise ModbusIOException("Unknown response ", function_code=function_code)
         if pdu_class == PDUexception:
             pdu = PDUexception(data[0], data[1], ExcCodes.ILLEGAL_FUNCTION)
         else:

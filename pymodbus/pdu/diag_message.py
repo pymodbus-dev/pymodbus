@@ -280,16 +280,15 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
         """Decode payload."""
         (self.sub_function_code,) = struct.unpack(">H", data[2:4])
         self.getclear = data[4:6]
+        if self.getclear not in (CLEAR_STATISTICS, GET_STATISTICS):
+            return "getclear code illegal, only CLEAR_STATISTICS, GET_STATISTICS are allowed."
         if self.is_request or self.getclear == CLEAR_STATISTICS:
             self.message = b""
             return None
-        if self.getclear == GET_STATISTICS:
-            (byte_count,) = struct.unpack(">H", data[6:8])
-            if 8 + byte_count != (x := len(data)):
-                return f"Byte_count wrong  8 + {byte_count} != {x} (length of message)."
-            self.message = data[8:]
-        else:
-            return "getclear code illegal, only CLEAR_STATISTICS, GET_STATISTICS are allowed."
+        (byte_count,) = struct.unpack(">H", data[6:8])
+        if 8 + byte_count != (x := len(data)):
+            return f"Byte_count wrong  8 + {byte_count} != {x} (length of message)."
+        self.message = data[8:]
         return None
 
     def __str__(self) -> str:

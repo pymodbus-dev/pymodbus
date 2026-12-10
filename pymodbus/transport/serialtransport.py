@@ -75,7 +75,7 @@ class SerialTransport(asyncio.Transport):
         self.poll_task: asyncio.Task | None = None
         self._poll_wait_time = 0.0005
         self.sync_serial.timeout = 0
-        self.sync_serial.write_timeout = 0
+        self.sync_serial.write_timeout = 1
 
     def setup(self) -> None:
         """Prepare to read/write."""

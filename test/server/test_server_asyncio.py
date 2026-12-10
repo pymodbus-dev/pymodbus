@@ -265,6 +265,14 @@ class TestAsyncioServer:
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
         assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x85\x03"
 
+    async def test_async_tcp_server_getclear_illegal_operation(self):
+        """A Get/Clear Modbus Plus operation other than 3 or 4 must answer 0x03."""
+        BasicClient.data = b"\x00\x00\x00\x00\x00\x06\x01\x08\x00\x15\x00\x05"
+        await self.start_server()
+        await self.connect_server()
+        await asyncio.wait_for(BasicClient.done, timeout=0.1)
+        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x88\x03"
+
     async def test_async_tcp_server_reserved_function_code(self):
         """A function code reserved for exception responses must answer 0x01."""
         BasicClient.data = b"\x00\x00\x00\x00\x00\x04\x01\x81\x00\x00"

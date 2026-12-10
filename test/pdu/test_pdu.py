@@ -104,6 +104,7 @@ class TestPdu_alone:
             b"\x01\x03\x00\x00\x00\x7e",  # read holding registers, quantity 126
             b"\x01\x01\x00\x00\x00\x00",  # read coils, quantity 0
             b"\x01\x05\x00\x00\x12\x34",  # write coil, invalid value
+            b"\x01\x08\x00\x15\x00\x05",  # get/clear modbus plus, invalid operation
         ],
     )
     async def test_decode_invalid_value_response(self, msg):

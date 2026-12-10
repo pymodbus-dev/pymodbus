@@ -573,6 +573,31 @@ class TestPDUExtras:
             b"\x01\x15\x0e\x06\x00\x00\x00\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00"
         )
 
+    @pytest.mark.parametrize("server", [True, False])
+    @pytest.mark.parametrize(
+        ("frame", "records"),
+        [
+            (  # spec 6.15 example, write 3 registers to file 4 record 7
+                b"\x01\x15\x0d\x06\x00\x04\x00\x07\x00\x03\x06\xaf\x04\xbe\x10\x0d",
+                [(4, 7, 3, b"\x06\xaf\x04\xbe\x10\x0d")],
+            ),
+            (
+                b"\x01\x15\x16\x06\x00\x04\x00\x07\x00\x03\x06\xaf\x04\xbe\x10\x0d"
+                b"\x06\x00\x03\x00\x09\x00\x01\x12\x34",
+                [(4, 7, 3, b"\x06\xaf\x04\xbe\x10\x0d"), (3, 9, 1, b"\x12\x34")],
+            ),
+        ],
+    )
+    def test_file_6_record_data(self, server, frame, records):
+        """Test write file record decodes the record data of each record."""
+        handle = file_msg.PDUwriteFileRecord(server, 1)
+        assert not handle.from_bytes(frame)
+        assert [
+            (rec.file_number, rec.record_number, rec.record_length, rec.record_data)
+            for rec in handle.records
+        ] == records
+        assert handle.to_bytes() == frame
+
     def test_file_7(self):
         """Test file_msg.PDUreadFifoQueue raises ModbusException on oversized count."""
         handle = file_msg.PDUreadFifoQueue(False, 0)

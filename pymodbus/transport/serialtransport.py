@@ -14,6 +14,7 @@ with contextlib.suppress(ImportError):
 
 # Windows-specific imports for canceling I/O
 # pragma: no cover
+# pylint: disable=invalid-name
 CancelIoEx = None
 if os.name == "nt":
     try:
@@ -21,7 +22,8 @@ if os.name == "nt":
         from ctypes import wintypes
 
         # Define OVERLAPPED structure if not available
-        if not hasattr(wintypes, 'OVERLAPPED'):
+        if not hasattr(wintypes, "OVERLAPPED"):
+
             class OVERLAPPED(ctypes.Structure):
                 """Windows OVERLAPPED structure for async I/O."""
 
@@ -32,6 +34,7 @@ if os.name == "nt":
                     ("OffsetHigh", wintypes.DWORD),
                     ("hEvent", wintypes.HANDLE),
                 ]
+
             wintypes.OVERLAPPED = OVERLAPPED
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -40,7 +43,6 @@ if os.name == "nt":
         CancelIoEx.restype = wintypes.BOOL
     except (ImportError, AttributeError, OSError):
         CancelIoEx = None  # pragma: no cover
-
 
 
 class SerialTransport(asyncio.Transport):
@@ -96,8 +98,7 @@ class SerialTransport(asyncio.Transport):
         # pragma: no cover
         if os.name == "nt" and self.sync_serial and CancelIoEx:
             try:
-                handle = self.sync_serial.fileno()
-                if handle:
+                if handle := self.sync_serial.fileno():
                     CancelIoEx(handle, None)
             except (OSError, AttributeError):
                 pass

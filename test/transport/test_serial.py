@@ -11,6 +11,7 @@ import pytest
 import serial
 
 from pymodbus.transport.serialtransport import (
+    CancelIoEx,
     SerialTransport,
     create_serial_connection,
 )
@@ -356,7 +357,7 @@ class TestTransportSerial:
         loop.add_writer = mock.MagicMock()
         loop.remove_writer = mock.MagicMock()
 
-        protocol = mock.MagicMock()
+        mock.MagicMock()
 
         comm = SerialTransport(
             loop,
@@ -372,7 +373,7 @@ class TestTransportSerial:
         comm.sync_serial.fileno.return_value = 123
         comm.intern_write_buffer = [b"test"]
 
-        with mock.patch('pymodbus.transport.serialtransport.CancelIoEx') as mock_cancel:
+        with mock.patch("pymodbus.transport.serialtransport.CancelIoEx") as mock_cancel:
             mock_cancel.return_value = True
 
             comm.close()
@@ -405,7 +406,7 @@ class TestTransportSerial:
         comm.poll_task = None
         comm.async_loop = loop
 
-        with mock.patch('time.time') as mock_time:
+        with mock.patch("time.time") as mock_time:
             mock_time.side_effect = [0, 0.5, 1.5]  # Simulate time passing
 
             comm.flush()
@@ -416,5 +417,4 @@ class TestTransportSerial:
     @pytest.mark.skipif(os.name != "nt", reason="Windows specific test")
     def test_cancelioex_import(self):
         """Test that CancelIoEx is properly imported on Windows."""
-        from pymodbus.transport.serialtransport import CancelIoEx
         assert CancelIoEx is not None, "CancelIoEx should be available on Windows"

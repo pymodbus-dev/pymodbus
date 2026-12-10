@@ -208,6 +208,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
                     self.loop.create_datagram_endpoint,
                     self.handle_new_connection,
                     remote_addr=(host, port),
+                    local_addr=self.comm_params.source_address,
                 )
             return
         # TLS and TCP

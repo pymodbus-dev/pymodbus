@@ -295,6 +295,22 @@ class TestDevice:
         self.control.Counter.reset()
         assert not self.control.Counter.summary()
 
+    def test_modbus_control_block_counter_summary_excludes_event(self):
+        """Test counter summary stays within one byte when Event is non-zero."""
+        self.control.addEvent(RemoteReceiveEvent())
+        assert self.control.Counter.Event == 1
+        assert self.control.Counter.summary() == 0x00
+
+        self.control.Counter.BusMessage += 1
+        self.control.Counter.DeviceMessage += 1
+        self.control.Counter.DeviceNAK += 1
+        self.control.Counter.BusCharacterOverrun += 1
+        assert self.control.Counter.summary() == 0xA9
+
+        for name, _ in self.control.Counter:
+            setattr(self.control.Counter, name, 1)
+        assert self.control.Counter.summary() == 0xFF
+
     def test_modbus_counters_handler_properties(self):
         """Test every counter property reads and writes its own counter."""
         names = [

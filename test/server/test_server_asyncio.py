@@ -273,6 +273,14 @@ class TestAsyncioServer:
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
         assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x81\x01"
 
+    async def test_async_tcp_server_return_query_data(self):
+        """Return Query Data must echo a data field longer than 2 bytes."""
+        BasicClient.data = b"\x00\x00\x00\x00\x00\x08\x01\x08\x00\x00\xa5\x37\x12\x34"
+        await self.start_server()
+        await self.connect_server()
+        await asyncio.wait_for(BasicClient.done, timeout=0.1)
+        assert BasicClient.received_data == BasicClient.data
+
     async def test_async_server_trace_connect_disconnect(self):
         """Test connect/disconnect trace handler."""
         trace_connect = mock.Mock()

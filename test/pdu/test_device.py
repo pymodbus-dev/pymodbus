@@ -377,7 +377,7 @@ class TestDevice:
         self.control.addEvent(event)
         assert self.control.Events == [event]
         packet = self.control.getEvents()
-        assert packet == b"\x40"
+        assert packet == b"\x80"
 
     def test_modbus_plus_statistics(self):
         """Test device identification reading."""
@@ -461,6 +461,21 @@ class TestEvents:
         """Test remove receive event."""
         event = RemoteReceiveEvent()
         event.decode(b"\x70")
+        assert event.overrun
+        assert event.listen
+        assert event.broadcast
+
+    def test_remote_receive_event_encode(self):
+        """Test remote receive event encode, bit 7 set and flags in bits 4-6."""
+        assert RemoteReceiveEvent().encode() == b"\x80"
+        assert RemoteReceiveEvent(overrun=True).encode() == b"\x90"
+        assert RemoteReceiveEvent(listen=True).encode() == b"\xa0"
+        assert RemoteReceiveEvent(broadcast=True).encode() == b"\xc0"
+        event = RemoteReceiveEvent(overrun=True, listen=True, broadcast=True)
+        result = event.encode()
+        assert result == b"\xf0"
+        event = RemoteReceiveEvent()
+        event.decode(result)
         assert event.overrun
         assert event.listen
         assert event.broadcast

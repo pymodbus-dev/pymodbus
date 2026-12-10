@@ -159,6 +159,52 @@ class TestRequesthandler:
         }
         assert sent == {1: peer_a, 2: peer_b}
 
+    @pytest.mark.parametrize(
+        ("framer", "request_hex"),
+        [
+            (FramerType.SOCKET, "000100000006010300000002"),
+            (FramerType.RTU, "010300000002c40b"),
+        ],
+    )
+    async def test_rh_udp_rest_not_joined_with_next_datagram(self, framer, request_hex):
+        """A stray datagram must not corrupt the next datagram.
+
+        A UDP datagram carries complete frames, a rest of one datagram must
+        not be prefixed to the next datagram, which may come from another peer.
+        """
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.UDP,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            SimDevice(0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)),
+            False,
+            False,
+            None,
+            framer,
+            None,
+            None,
+            None,
+            [],
+        )
+        handler = server.callback_new_connection()
+        handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        peer_a = ("192.0.2.1", 5020)
+        peer_b = ("192.0.2.2", 5020)
+        handler.datagram_received(b"\x00", peer_a)
+        for _ in range(3):
+            handler.datagram_received(bytes.fromhex(request_hex), peer_b)
+        await asyncio.sleep(0.1)
+        assert handler.pdu_send.call_count == 3
+        for call in handler.pdu_send.call_args_list:
+            assert call.kwargs["addr"] == peer_b
+            assert not call.args[0].isError()
+            assert call.args[0].registers == [17, 17]
+
     async def test_rh_callback_exc(
         self,
         requesthandler,

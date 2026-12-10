@@ -225,6 +225,7 @@ class TestPdu_alone:
             (reg_msg.PDUreadDiscreteInputs, False, b"\x01\x02\x01\x01"),
             (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x02\x00\x01"),
             (reg_msg.PDUreadInputRegisters, False, b"\x01\x04\x02\x00\x01"),
+            (reg_msg.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x02\x00\x01"),
             (
                 other_msg.PDUgetCommEventLog,
                 False,
@@ -246,6 +247,7 @@ class TestPdu_alone:
             (reg_msg.PDUreadCoils, False, b"\x01\x01\x00"),
             (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x00"),
             (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x01\xff"),
+            (reg_msg.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x00"),
             (other_msg.PDUgetCommEventLog, False, b"\x01\x0c\x03\x00\x00\x00"),
             (other_msg.PDUreportDeviceId, False, b"\x01\x11\x00"),
             (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x00"),

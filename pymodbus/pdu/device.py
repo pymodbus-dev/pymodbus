@@ -65,7 +65,7 @@ class RemoteReceiveEvent(ModbusEvent):
 
     def encode(self) -> bytes:
         """Encode the status bits to an event message."""
-        bits = [False] * 3
+        bits = [False] * 4
         bits += [self.overrun, self.listen, self.broadcast, True]
         packet = pack_bitstring(bits)
         return packet

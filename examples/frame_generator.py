@@ -5,8 +5,8 @@ This example shows how to use ModbusFrameGenerator to create and parse
 Modbus frames without actual communication.
 """
 
+from pymodbus import FramerType
 from pymodbus.client import ModbusFrameGenerator
-from pymodbus.framer import FramerType
 
 
 def run_frame_generator():

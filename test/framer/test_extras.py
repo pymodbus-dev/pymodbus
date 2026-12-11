@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from pymodbus.exceptions import ModbusIOException
-from pymodbus.framer import (
+from pymodbus.framer.base import (
     FramerAscii,
     FramerRTU,
     FramerSocket,
@@ -161,8 +161,8 @@ class TestExtras:
         hard-coding bytes that would silently rot if the LRC algorithm
         ever changed.
         """
-        wrong = self._ascii.encode(b"\x10\x02\x00\x01\x00\x02", 0)  # dev_id 0x10
-        right = self._ascii.encode(b"\xff\x02\x00\x03\x00\x04", 0)  # dev_id 0xff
+        wrong = self._ascii.intern_encode(b"\x10\x02\x00\x01\x00\x02", 0)  # dev_id 0x10
+        right = self._ascii.intern_encode(b"\xff\x02\x00\x03\x00\x04", 0)  # dev_id 0xff
         used_len, pdu = self._ascii.handleFrame(wrong + right, 0xFF, 0)
         assert pdu is not None
         assert pdu.dev_id == 0xFF

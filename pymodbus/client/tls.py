@@ -6,7 +6,7 @@ import socket
 import ssl
 from collections.abc import Callable
 
-from ..framer import FramerType
+from ..framer.base import FramerType
 from ..logging import Log
 from ..pdu import ModbusPdu
 from ..transport import CommParams, CommType

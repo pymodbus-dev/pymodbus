@@ -14,7 +14,7 @@ from pymodbus.client import (
     ModbusUdpClient,
 )
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer import FramerAscii, FramerRTU, FramerSocket
+from pymodbus.framer.base import FramerAscii, FramerRTU, FramerSocket
 
 
 # ---------------------------------------------------------------------------#

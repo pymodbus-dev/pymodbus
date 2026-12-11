@@ -12,9 +12,9 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.client import ModbusTcpClient, ModbusUdpClient
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer import FramerType
 
 
 def client_threads() -> list[threading.Thread]:

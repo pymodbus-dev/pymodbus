@@ -7,6 +7,7 @@ According to the selected type of modbus frame a prefix/suffix is added/removed
 
 from __future__ import annotations
 
+from binascii import a2b_hex, b2a_hex
 from enum import Enum
 
 from ..exceptions import ModbusIOException
@@ -38,7 +39,7 @@ class FramerBase:
         self.decoder = decoder
         self.control = control if control is not None else ModbusControlBlock()
 
-    def decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU.
 
         returns:
@@ -49,7 +50,7 @@ class FramerBase:
         """
         return 0, 0, 0, self.EMPTY
 
-    def encode(self, payload: bytes, _tid: int) -> bytes:
+    def intern_encode(self, payload: bytes, _tid: int) -> bytes:
         """Encode ADU.
 
         returns:
@@ -71,7 +72,7 @@ class FramerBase:
     def buildFrame(self, pdu: ModbusPdu) -> bytes:
         """Create a ready to send modbus packet."""
         data = self.decoder.encode(pdu)
-        frame = self.encode(data, pdu.transaction_id)
+        frame = self.intern_encode(data, pdu.transaction_id)
         return frame
 
     def handleFrame(
@@ -83,7 +84,7 @@ class FramerBase:
             if used_len >= len(data):
                 return used_len, None
             Log.debug("Processing: {}", data, ":hex")
-            data_len, dev_id, tid, frame_data = self.decode(data[used_len:])
+            data_len, dev_id, tid, frame_data = self.intern_decode(data[used_len:])
             used_len += data_len
             if not data_len or not frame_data:
                 return used_len, None
@@ -107,3 +108,266 @@ class FramerBase:
             pdu.dev_id = dev_id
             pdu.transaction_id = tid
             return used_len, pdu
+
+
+class FramerSocket(FramerBase):
+    """Modbus Socket frame type.
+
+    Layout::
+
+        [         MBAP Header         ] [ Function Code] [ Data ]
+        [ tid ][ pid ][ length ][ uid ]
+          2b     2b     2b        1b           1b           Nb
+
+    length = uid + function code + data
+    """
+
+    MIN_SIZE = 8
+
+    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+        """Decode ADU."""
+        if (data_len := len(data)) < self.MIN_SIZE:
+            Log.debug("Very short frame (NO MBAP): {} wait for more data", data, ":hex")
+            return 0, 0, 0, self.EMPTY
+        tid = int.from_bytes(data[0:2], "big")
+        if pid := int.from_bytes(data[2:4], "big"):
+            Log.error("Invalid Modbus protocol id: {}", pid)
+            return data_len, 0, 0, self.EMPTY
+        msg_len = int.from_bytes(data[4:6], "big") + 6
+        dev_id = int(data[6])
+        if data_len < msg_len:
+            Log.debug("Short frame: {} wait for more data", data, ":hex")
+            return 0, 0, 0, self.EMPTY
+        if msg_len == 8 and data_len == 9:
+            msg_len = 9
+        return msg_len, dev_id, tid, data[6:msg_len]
+
+    def next_transaction_id(self, transaction_id: int) -> int:
+        """Return the transaction id to use for the next request.
+
+        :param transaction_id: transaction id of the previous request
+        :returns: transaction id 1..65000, wrapping around to 1
+        """
+        if transaction_id >= 65000:
+            return 1
+        return transaction_id + 1
+
+    def intern_encode(self, payload: bytes, tid: int) -> bytes:
+        """Encode ADU."""
+        frame = (
+            tid.to_bytes(2, "big")
+            + b"\x00\x00"
+            + len(payload).to_bytes(2, "big")
+            + payload
+        )
+        return frame
+
+
+class FramerRTU(FramerBase):
+    """Modbus RTU frame type.
+
+    Layout::
+
+        [ Start Wait ] [Address ][ Function Code] [ Data ][ CRC ]
+          3.5 chars     1b         1b               Nb      2b
+
+    .. note::
+
+            due to the USB converter and the OS drivers, timing cannot be quaranteed
+            neither when receiving nor when sending.
+
+    Decoding is a complicated process because the RTU frame does not have a fixed prefix
+    only suffix, therefore it is necessary to decode the content of the frame to get length etc.
+    There are some protocol restrictions that help with the detection.
+
+    For client:
+       - a request causes 1 response !
+       - Multiple requests are NOT allowed (master controlled protocol)
+       - the server will not retransmit responses
+
+    this means decoding is always exactly 1 frame (response)
+
+    For server (Single device)
+       - only 1 request allowed (master controlled protocol)
+       - the client (master) may retransmit but in larger time intervals
+
+    this means decoding is always exactly 1 frame (request)
+
+    this means decoding is always exactly 1 frame request, however some requests
+    will be for unknown devices, which must be ignored together with the
+    response from the unknown device.
+
+    Recovery from bad cabling and unstable USB etc is important,
+    the following scenarios is possible:
+
+        - garble data before frame (extra data preceding)
+        - garble data in frame (wrong CRC)
+        - garble data after frame (extra data after correct frame)
+
+    decoding assumes the frame is sound, and if not enters a hunting mode.
+
+    .. Danger:: framerRTU only offer limited support for running the server in parallel with other devices.
+
+    """
+
+    MIN_SIZE = 4  # <device id><function code><crc 2 bytes>
+
+    @classmethod
+    def generate_crc16_table(cls) -> list[int]:
+        """Generate a crc16 lookup table.
+
+        .. note:: This will only be generated once
+        """
+        result = []
+        for byte in range(256):
+            crc = 0x0000
+            for _ in range(8):
+                if (byte ^ crc) & 0x0001:
+                    crc = (crc >> 1) ^ 0xA001
+                else:
+                    crc >>= 1
+                byte >>= 1
+            result.append(crc)
+        return result
+
+    crc16_table: list[int] = [0]
+
+    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+        """Decode ADU."""
+        data_len = len(data)
+        for used_len in range(data_len):
+            if data_len - used_len < self.MIN_SIZE:
+                Log.debug("Short frame: {} wait for more data", data, ":hex")
+                return 0, 0, 0, self.EMPTY
+            dev_id = int(data[used_len])
+            if (
+                not (size := self.decoder.calculatePduSize(data[used_len:-2]))
+                or data_len < size + 2
+            ):
+                Log.debug(
+                    "Frame - not enough bytes to calculate PDU size, wait for more data"
+                )
+                return 0, dev_id, 0, self.EMPTY
+            crc_start = used_len + size
+            crc = data[crc_start : crc_start + 2]
+            crc_val = (int(crc[0]) << 8) + int(crc[1])
+            if not FramerRTU.check_CRC(data[used_len:crc_start], crc_val):
+                Log.debug("Frame CRC check failed, possible garbage")
+                return size + 2, dev_id, 0, self.EMPTY
+            return size + 2, dev_id, 0, data[used_len:crc_start]
+        return 0, 0, 0, self.EMPTY
+
+    def intern_encode(self, payload: bytes, _tid: int) -> bytes:
+        """Encode ADU."""
+        return payload + FramerRTU.compute_CRC(payload).to_bytes(2, "big")
+
+    @classmethod
+    def check_CRC(cls, data: bytes, check: int) -> bool:
+        """Check if the data matches the passed in CRC.
+
+        :param data: The data to create a crc16 of
+        :param check: The CRC to verify
+        :returns: True if matched, False otherwise
+        """
+        return cls.compute_CRC(data) == check
+
+    @classmethod
+    def compute_CRC(cls, data: bytes) -> int:
+        """Compute a crc16 on the passed in bytes.
+
+        The difference between modbus's crc16 and a normal crc16
+        is that modbus starts the crc value out at 0xffff.
+
+        :param data: The data to create a crc16 of
+        :returns: The calculated CRC
+        """
+        crc = 0xFFFF
+        for data_byte in data:
+            idx = cls.crc16_table[(crc ^ int(data_byte)) & 0xFF]
+            crc = ((crc >> 8) & 0xFF) ^ idx
+        swapped = ((crc << 8) & 0xFF00) | ((crc >> 8) & 0x00FF)
+        return swapped
+
+
+FramerRTU.crc16_table = FramerRTU.generate_crc16_table()
+
+
+class FramerAscii(FramerBase):
+    r"""Modbus ASCII Frame Controller.
+
+    Layout::
+        [ Start ][ Dev id ][ Function ][ Data ][ LRC ][ End ]
+          1c       2c        2c          N*2c    1c     2c
+
+        * data can be 1 - 2x252 chars
+        * end is "\\r\\n" (Carriage return line feed), however the line feed
+          character can be changed via a special command
+        * start is ":"
+
+    This framer is used for serial transmission.  Unlike the RTU protocol,
+    the data in this framer is transferred in plain text ascii.
+    """
+
+    START = b":"
+    MIN_SIZE = 8
+    MAX_SIZE = 516
+
+    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+        """Decode ADU."""
+        used_len = 0
+        data_len = len(data)
+        end_marker = b"\r" + self.control.Delimiter
+        while True:
+            if data_len - used_len < self.MIN_SIZE:
+                Log.debug("Short frame: {} wait for more data", data, ":hex")
+                return used_len, 0, 0, self.EMPTY
+            buffer = data[used_len:]
+            if buffer[0:1] != self.START:
+                if (i := buffer.find(self.START)) == -1:
+                    Log.debug("No frame start in data: {}, wait for data", data, ":hex")
+                    return data_len, 0, 0, self.EMPTY
+                used_len += i
+                continue
+            if (end := buffer.find(end_marker)) == -1:
+                Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
+                return used_len, 0, 0, self.EMPTY
+            if (restart := buffer.find(self.START, 1, end)) != -1:
+                Log.debug("Frame restarted before end: {} skipping", data, ":hex")
+                used_len += restart
+                continue
+            used_len += end + len(end_marker)
+            try:
+                dev_id = int(buffer[1:3], 16)
+                lrc = int(buffer[end - 2 : end], 16)
+                msg = a2b_hex(buffer[1 : end - 2])
+            except ValueError:
+                Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
+                continue
+            if not self.check_LRC(msg, lrc):
+                Log.debug("LRC wrong in frame: {} skipping", data, ":hex")
+                continue
+            return used_len, dev_id, 0, msg
+
+    def intern_encode(self, payload: bytes, _tid: int) -> bytes:
+        """Encode ADU."""
+        checksum = self.compute_LRC(payload)
+        frame = (
+            self.START
+            + b2a_hex(payload)
+            + f"{checksum:02x}".encode()
+            + b"\r"
+            + self.control.Delimiter
+        ).upper()
+        return frame
+
+    @classmethod
+    def compute_LRC(cls, data: bytes) -> int:
+        """Use to compute the longitudinal redundancy check against a string."""
+        lrc = sum(int(a) for a in data) & 0xFF
+        lrc = (lrc ^ 0xFF) + 1
+        return lrc & 0xFF
+
+    @classmethod
+    def check_LRC(cls, data: bytes, check: int) -> bool:
+        """Check if the passed in data matches the LRC."""
+        return cls.compute_LRC(data) == check

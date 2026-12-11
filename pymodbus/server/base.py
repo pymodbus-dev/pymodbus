@@ -9,7 +9,8 @@ from typing import Any
 
 from ..datastore import ModbusServerContext
 from ..exceptions import ParameterException
-from ..framer import FRAMER_NAME_TO_CLASS, FramerType
+from ..framer import FRAMER_NAME_TO_CLASS
+from ..framer.base import FramerType
 from ..logging import Log
 from ..pdu import (
     DecodePDU,

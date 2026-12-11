@@ -122,7 +122,16 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             )
             databuffer = databuffer[used_len:]
             if pdu:
-                return self.trace_pdu(False, pdu)
+                response = self.trace_pdu(False, pdu)
+                if (
+                    self.request_function_code
+                    and (pdu.function_code & 0x7F) != self.request_function_code
+                ):
+                    Log.error(
+                        f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
+                    )
+                else:
+                    return response
             if monotonic() >= deadline:
                 raise asyncio.exceptions.TimeoutError()
 

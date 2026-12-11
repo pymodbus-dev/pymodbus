@@ -8,6 +8,7 @@ import pytest
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
 from pymodbus.framer import FramerType
 from pymodbus.pdu import PDUexception
+from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
 from pymodbus.pdu.diag_message import PDUchangeAsciiInputDelimiter
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
@@ -232,6 +233,41 @@ class TestRequesthandler:
         await requesthandler.handle_request(requesthandler.last_pdu)
         requesthandler.server.ignore_missing_devices = True
         await requesthandler.handle_request(requesthandler.last_pdu)
+
+    async def test_rh_broadcast_same_request_to_all_devices(self):
+        """Test each device gets the broadcast request as it was received."""
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.TCP,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            [
+                SimDevice(1, SimData(0, datatype=DataType.REGISTERS, values=[11] * 9)),
+                SimDevice(2, SimData(0, datatype=DataType.REGISTERS, values=[22] * 9)),
+            ],
+            False,
+            True,
+            None,
+            FramerType.SOCKET,
+            None,
+            None,
+            None,
+            [],
+        )
+        handler = server.callback_new_connection()
+        handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        await handler.handle_request(
+            PDUreadWriteMultipleRegisters(
+                True, 0, address=0, count=2, write_address=5, registers=[7, 8, 9]
+            )
+        )
+        handler.pdu_send.assert_not_called()
+        for dev_id in (1, 2):
+            assert await server.async_getValues(dev_id, 3, 5, 3) == [7, 8, 9]
 
     async def test_rh_control_block(self, requesthandler):
         """Test each connection has its own control block."""

@@ -12,6 +12,7 @@ import pymodbus.pdu.other_message as other_msg
 from pymodbus import ModbusException, ModbusIOException
 from pymodbus.constants import CLEAR_STATISTICS, DeviceInformation, ExcCodes
 from pymodbus.pdu import DecodePDU, ModbusControlBlock, PDUexception
+from pymodbus.pdu.device import RemoteReceiveEvent
 
 
 class TestPDUExtras:
@@ -494,6 +495,18 @@ class TestPDUExtras:
             mock.AsyncMock(), mock.AsyncMock()
         )
         assert cast(PDUexception, response).exception_code == ExcCodes.DEVICE_FAILURE
+
+    async def test_read_exception_status_after_event(self):
+        """Test read exception status encodes when event counter is non-zero."""
+        control = ModbusControlBlock()
+        control.addEvent(RemoteReceiveEvent())
+        control.Counter.BusMessage += 1
+        request = other_msg.PDUreadExceptionStatus(True, 1)
+        request.control = control
+        response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
+        assert isinstance(response, other_msg.PDUreadExceptionStatus)
+        assert response.to_bytes() == b"\x01\x07\x01"
+        assert response.status == 0x01
 
     def test_other_4(self):
         """Test decode( to_bytes()) keeps identifier and status unchanged."""

@@ -195,6 +195,17 @@ class TestPDUExtras:
         pdu.count = 126
         assert pdu.verify()
 
+    def test_reg_3_write_count_zero(self):
+        """A quantity to write of 0 must answer 0x03 and not be encoded."""
+        pdu = DecodePDU(True).decode(b"\x01\x17\x00\x00\x00\x01\x00\x00\x00\x00\x00")
+        assert pdu.function_code == 0x97
+        assert cast(PDUexception, pdu).exception_code == ExcCodes.ILLEGAL_VALUE
+        pdu = data_msg.PDUreadWriteMultipleRegisters(
+            True, 1, address=0, count=1, write_address=0, registers=[]
+        )
+        with pytest.raises(ModbusIOException, match="write count"):
+            pdu.to_bytes()
+
     def test_reg_4(self):
         """Detect write with multiple registers."""
         for masks in ((-1, 0), (0, -1), (0x1FFFF, 0), (0, 0x1FFFF)):

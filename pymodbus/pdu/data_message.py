@@ -431,7 +431,7 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
         if text := super().verify():
             return text
         if self.is_request:
-            if not 0 <= (x := len(self.registers)) <= self.MAX_WRITE_COUNT:
+            if not 1 <= (x := len(self.registers)) <= self.MAX_WRITE_COUNT:
                 return f"Invalid write count({x})"
             if not 0 <= self.write_address <= 65535:
                 return f"Invalid write_address({self.write_address})"

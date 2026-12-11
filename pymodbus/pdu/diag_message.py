@@ -12,7 +12,7 @@ from ..constants import (
     ExcCodes,
     MoreData,
 )
-from .device import DeviceInformationFactory, ModbusControlBlock, pack_bitstring
+from .device import DeviceInformationFactory, ModbusControlBlock
 from .pdu import DecodePDU, ModbusPdu, PDUexception, StoreGet, StoreSet
 
 
@@ -99,7 +99,9 @@ class PDUreturnDiagnosticRegister(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = pack_bitstring(control.getDiagnosticRegister())
+        bits = control.getDiagnosticRegister()
+        register = sum(1 << i for i, bit in enumerate(bits) if bit)
+        self.message = register.to_bytes(2, "big")
 
 
 class PDUchangeAsciiInputDelimiter(PDUdiagnostic):

@@ -222,6 +222,15 @@ class TestPDUExtras:
         pdu = diag_msg.PDUdiagnostic(True, 0, message=[123, 0])
         assert pdu.message == b"\x00\x7b\x00\x00"
 
+    async def test_diag_register(self):
+        """Test the 16-bit diagnostic register is returned high byte first."""
+        control = ModbusControlBlock()
+        control.setDiagnostic({0: True, 9: True})
+        request = diag_msg.PDUreturnDiagnosticRegister(True, 1)
+        request.control = control
+        response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
+        assert response.to_bytes() == b"\x01\x08\x00\x02\x02\x01"
+
     async def test_diag_2(self):
         """Detect diag message."""
         pdu = diag_msg.PDUgetClearModbusPlus(True, 0, getclear=CLEAR_STATISTICS)

@@ -51,8 +51,8 @@ class SerialTransport(asyncio.Transport):
         self.intern_write_buffer: list[bytes | bytearray | memoryview] = []
         self.poll_task: asyncio.Task[None] | None = None
         self._poll_wait_time = 0.0005
-        self.sync_serial.timeout = 0
-        self.sync_serial.write_timeout = 0
+        self.sync_serial.timeout = 1
+        self.sync_serial.write_timeout = 1
 
     def setup(self) -> None:
         """Prepare to read/write."""

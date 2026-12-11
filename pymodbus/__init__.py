@@ -18,7 +18,7 @@ __all__ = [
 ]
 
 from .exceptions import ModbusException, ModbusIOException
-from .framer import FramerType
+from .framer.base import FramerType
 from .logging import Log, pymodbus_apply_logging_config
 from .pdu import ModbusDeviceIdentification, ModbusPdu, StoreGet, StoreSet
 

@@ -3,7 +3,7 @@
 import pytest
 
 from pymodbus.exceptions import ModbusIOException
-from pymodbus.framer import FramerRTU, FramerSocket
+from pymodbus.framer.base import FramerRTU, FramerSocket
 from pymodbus.pdu import DecodePDU
 
 

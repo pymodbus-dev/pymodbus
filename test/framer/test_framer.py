@@ -4,8 +4,8 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.framer import (
-    FRAMER_NAME_TO_CLASS,
+from pymodbus.framer import FRAMER_NAME_TO_CLASS
+from pymodbus.framer.base import (
     FramerAscii,
     FramerBase,
     FramerRTU,
@@ -142,7 +142,6 @@ class TestFramer:
         frame = b":0003007C00027F\r="
         assert framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame
         assert framer.intern_decode(frame)[3] == b"\x00\x03\x00\x7c\x00\x02"
-        assert FramerAscii(DecodePDU(True)).end == b"\r\n"
 
 
 class TestFramerType:

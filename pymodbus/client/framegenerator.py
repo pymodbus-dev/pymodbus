@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Self
 
-from ..framer import FRAMER_NAME_TO_CLASS, FramerBase, FramerType
+from ..framer import FRAMER_NAME_TO_CLASS
+from ..framer.base import FramerBase, FramerType
 from ..pdu import DecodePDU, ModbusPdu
 from .mixin import ModbusClientMixin
 

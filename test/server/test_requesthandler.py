@@ -5,8 +5,8 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
-from pymodbus.framer import FramerType
 from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
 from pymodbus.pdu.diag_message import PDUchangeAsciiInputDelimiter

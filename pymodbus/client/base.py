@@ -10,7 +10,8 @@ from types import TracebackType
 from typing import Any, Self, TypeVar
 
 from ..exceptions import ConnectionException
-from ..framer import FRAMER_NAME_TO_CLASS, FramerBase, FramerType
+from ..framer import FRAMER_NAME_TO_CLASS
+from ..framer.base import FramerBase, FramerType
 from ..logging import Log
 from ..pdu import DecodePDU, ModbusPdu
 from ..transaction import TransactionManager

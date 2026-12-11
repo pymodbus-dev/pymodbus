@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from pymodbus.exceptions import ModbusIOException
-from pymodbus.framer import (
+from pymodbus.framer.base import (
     FramerAscii,
     FramerRTU,
     FramerSocket,

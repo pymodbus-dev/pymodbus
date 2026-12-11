@@ -13,11 +13,7 @@ import logging
 import textwrap
 
 from pymodbus import pymodbus_apply_logging_config
-from pymodbus.framer import (
-    FramerAscii,
-    FramerRTU,
-    FramerSocket,
-)
+from pymodbus.framer.base import FramerAscii, FramerRTU, FramerSocket
 from pymodbus.pdu import DecodePDU
 
 

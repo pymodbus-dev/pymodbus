@@ -157,9 +157,9 @@ class TestPdu_alone:
     def test_decoder_lookup(self, msg, result):
         """Test decoder."""
         if result:
-            assert DecodePDU._lookupPduClass(msg) == result
+            assert DecodePDU.lookupPduClass(msg) == result
         else:
-            assert not DecodePDU._lookupPduClass(msg)
+            assert not DecodePDU.lookupPduClass(msg)
 
     @pytest.mark.parametrize("is_request", [True, False])
     def test_decoder_methods(self, is_request):
@@ -590,7 +590,7 @@ class TestPdus:
     def test_decoder_lookup(self, paramPDU):
         """Test decoder."""
         pdu, _api, _params, msg, _params2, _msg = paramPDU
-        result = DecodePDU._lookupPduClass(msg)
+        result = DecodePDU.lookupPduClass(msg)
         assert result == pdu
 
     @pytest.mark.parametrize("is_request", [True, False])

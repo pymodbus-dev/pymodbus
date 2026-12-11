@@ -577,8 +577,8 @@ class ModbusCountersHandler:
     def summary(self) -> int:
         """Return a summary of the counters current status."""
         count, result = 0x01, 0x00
-        for i in iter(self.stat_data.values()):
-            if i != 0x00:  # pylint: disable=compare-to-zero
+        for _, value in self:
+            if value:
                 result |= count
             count <<= 1
         return result

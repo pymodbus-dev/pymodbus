@@ -39,7 +39,7 @@ class FramerAscii(FramerBase):
         """Return the configured end-of-frame delimiter."""
         return b"\r" + self.control.Delimiter
 
-    def decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         used_len = 0
         data_len = len(data)
@@ -75,7 +75,7 @@ class FramerAscii(FramerBase):
                 continue
             return used_len, dev_id, 0, msg
 
-    def encode(self, payload: bytes, _tid: int) -> bytes:
+    def intern_encode(self, payload: bytes, _tid: int) -> bytes:
         """Encode ADU."""
         checksum = self.compute_LRC(payload)
         frame = (

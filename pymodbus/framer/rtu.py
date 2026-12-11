@@ -75,7 +75,7 @@ class FramerRTU(FramerBase):
 
     crc16_table: list[int] = [0]
 
-    def decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         data_len = len(data)
         for used_len in range(data_len):
@@ -100,7 +100,7 @@ class FramerRTU(FramerBase):
             return size + 2, dev_id, 0, data[used_len:crc_start]
         return 0, 0, 0, self.EMPTY
 
-    def encode(self, payload: bytes, _tid: int) -> bytes:
+    def intern_encode(self, payload: bytes, _tid: int) -> bytes:
         """Encode ADU."""
         return payload + FramerRTU.compute_CRC(payload).to_bytes(2, "big")
 

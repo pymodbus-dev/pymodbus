@@ -38,7 +38,7 @@ class FramerBase:
         self.decoder = decoder
         self.control = control if control is not None else ModbusControlBlock()
 
-    def decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU.
 
         returns:
@@ -49,7 +49,7 @@ class FramerBase:
         """
         return 0, 0, 0, self.EMPTY
 
-    def encode(self, payload: bytes, _tid: int) -> bytes:
+    def intern_encode(self, payload: bytes, _tid: int) -> bytes:
         """Encode ADU.
 
         returns:
@@ -71,7 +71,7 @@ class FramerBase:
     def buildFrame(self, pdu: ModbusPdu) -> bytes:
         """Create a ready to send modbus packet."""
         data = self.decoder.encode(pdu)
-        frame = self.encode(data, pdu.transaction_id)
+        frame = self.intern_encode(data, pdu.transaction_id)
         return frame
 
     def handleFrame(
@@ -83,7 +83,7 @@ class FramerBase:
             if used_len >= len(data):
                 return used_len, None
             Log.debug("Processing: {}", data, ":hex")
-            data_len, dev_id, tid, frame_data = self.decode(data[used_len:])
+            data_len, dev_id, tid, frame_data = self.intern_decode(data[used_len:])
             used_len += data_len
             if not data_len or not frame_data:
                 return used_len, None

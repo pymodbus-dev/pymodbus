@@ -20,7 +20,7 @@ class FramerSocket(FramerBase):
 
     MIN_SIZE = 8
 
-    def decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         if (data_len := len(data)) < self.MIN_SIZE:
             Log.debug("Very short frame (NO MBAP): {} wait for more data", data, ":hex")
@@ -48,7 +48,7 @@ class FramerSocket(FramerBase):
             return 1
         return transaction_id + 1
 
-    def encode(self, payload: bytes, tid: int) -> bytes:
+    def intern_encode(self, payload: bytes, tid: int) -> bytes:
         """Encode ADU."""
         frame = (
             tid.to_bytes(2, "big")

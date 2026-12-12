@@ -12,6 +12,7 @@ import pymodbus.pdu.other_message as other_msg
 from pymodbus import ModbusException, ModbusIOException
 from pymodbus.constants import CLEAR_STATISTICS, DeviceInformation, ExcCodes
 from pymodbus.pdu import DecodePDU, ModbusControlBlock, PDUexception
+from pymodbus.pdu.device import RemoteReceiveEvent
 
 
 class TestPDUExtras:
@@ -194,6 +195,17 @@ class TestPDUExtras:
         pdu.count = 126
         assert pdu.verify()
 
+    def test_reg_3_write_count_zero(self):
+        """A quantity to write of 0 must answer 0x03 and not be encoded."""
+        pdu = DecodePDU(True).decode(b"\x01\x17\x00\x00\x00\x01\x00\x00\x00\x00\x00")
+        assert pdu.function_code == 0x97
+        assert cast(PDUexception, pdu).exception_code == ExcCodes.ILLEGAL_VALUE
+        pdu = data_msg.PDUreadWriteMultipleRegisters(
+            True, 1, address=0, count=1, write_address=0, registers=[]
+        )
+        with pytest.raises(ModbusIOException, match="write count"):
+            pdu.to_bytes()
+
     def test_reg_4(self):
         """Detect write with multiple registers."""
         for masks in ((-1, 0), (0, -1), (0x1FFFF, 0), (0, 0x1FFFF)):
@@ -209,6 +221,15 @@ class TestPDUExtras:
         assert pdu.message == b"\x00\x7b"
         pdu = diag_msg.PDUdiagnostic(True, 0, message=[123, 0])
         assert pdu.message == b"\x00\x7b\x00\x00"
+
+    async def test_diag_register(self):
+        """Test the 16-bit diagnostic register is returned high byte first."""
+        control = ModbusControlBlock()
+        control.setDiagnostic({0: True, 9: True})
+        request = diag_msg.PDUreturnDiagnosticRegister(True, 1)
+        request.control = control
+        response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
+        assert response.to_bytes() == b"\x01\x08\x00\x02\x02\x01"
 
     async def test_diag_2(self):
         """Detect diag message."""
@@ -495,6 +516,18 @@ class TestPDUExtras:
         )
         assert cast(PDUexception, response).exception_code == ExcCodes.DEVICE_FAILURE
 
+    async def test_read_exception_status_after_event(self):
+        """Test read exception status encodes when event counter is non-zero."""
+        control = ModbusControlBlock()
+        control.addEvent(RemoteReceiveEvent())
+        control.Counter.BusMessage += 1
+        request = other_msg.PDUreadExceptionStatus(True, 1)
+        request.control = control
+        response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
+        assert isinstance(response, other_msg.PDUreadExceptionStatus)
+        assert response.to_bytes() == b"\x01\x07\x01"
+        assert response.status == 0x01
+
     def test_other_4(self):
         """Test decode( to_bytes()) keeps identifier and status unchanged."""
         for identifier, status in ((b"Pymodbus", True), (b"\x12", False)):
@@ -572,6 +605,31 @@ class TestPDUExtras:
         assert handle.from_bytes(
             b"\x01\x15\x0e\x06\x00\x00\x00\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00"
         )
+
+    @pytest.mark.parametrize("server", [True, False])
+    @pytest.mark.parametrize(
+        ("frame", "records"),
+        [
+            (  # spec 6.15 example, write 3 registers to file 4 record 7
+                b"\x01\x15\x0d\x06\x00\x04\x00\x07\x00\x03\x06\xaf\x04\xbe\x10\x0d",
+                [(4, 7, 3, b"\x06\xaf\x04\xbe\x10\x0d")],
+            ),
+            (
+                b"\x01\x15\x16\x06\x00\x04\x00\x07\x00\x03\x06\xaf\x04\xbe\x10\x0d"
+                b"\x06\x00\x03\x00\x09\x00\x01\x12\x34",
+                [(4, 7, 3, b"\x06\xaf\x04\xbe\x10\x0d"), (3, 9, 1, b"\x12\x34")],
+            ),
+        ],
+    )
+    def test_file_6_record_data(self, server, frame, records):
+        """Test write file record decodes the record data of each record."""
+        handle = file_msg.PDUwriteFileRecord(server, 1)
+        assert not handle.from_bytes(frame)
+        assert [
+            (rec.file_number, rec.record_number, rec.record_length, rec.record_data)
+            for rec in handle.records
+        ] == records
+        assert handle.to_bytes() == frame
 
     def test_file_7(self):
         """Test file_msg.PDUreadFifoQueue raises ModbusException on oversized count."""

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import traceback
 from collections.abc import Callable
+from copy import copy
 from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Any
@@ -142,11 +143,10 @@ class ServerRequestHandler(TransactionManager):
             if self.server.broadcast_enable and not pdu.dev_id:
                 # if broadcasting then execute on all device contexts,
                 # note response will be ignored
-                remember = pdu.dev_id
                 for dev_id in self.server.context.device_ids():
-                    pdu.dev_id = dev_id
-                    await pdu.build_response(get_v, set_v)
-                pdu.dev_id = remember
+                    dev_pdu = copy(pdu)
+                    dev_pdu.dev_id = dev_id
+                    await dev_pdu.build_response(get_v, set_v)
                 return
             response = await pdu.build_response(get_v, set_v)
 

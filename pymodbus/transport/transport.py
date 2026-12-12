@@ -209,6 +209,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
                     self.loop.create_datagram_endpoint,
                     self.handle_new_connection,
                     remote_addr=(host, port),
+                    local_addr=self.comm_params.source_address,
                 )
             return
         # TLS and TCP
@@ -337,6 +338,13 @@ class ModbusProtocol(asyncio.BaseProtocol):
         self.recv_buffer += data
         cut = self.callback_data(self.recv_buffer, addr=addr)
         self.recv_buffer = self.recv_buffer[cut:]
+        if self.is_server and self.comm_params.comm_type == CommType.UDP:
+            # A udp server shares this buffer between all peers, a rest of one
+            # datagram must not be joined with the next datagram.
+            if self.recv_buffer:
+                Log.debug("Skipping rest of datagram: {}", self.recv_buffer, ":hex")
+            self.recv_buffer = b""
+            return
         if len(self.recv_buffer) > self.max_buffer_size:
             self.recv_buffer = b""
             return

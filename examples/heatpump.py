@@ -161,7 +161,6 @@ class Heatpump:
         registers[ALIVE_ADDR[0]] = (
             0 if registers[ALIVE_ADDR[0]] > 32000 else registers[ALIVE_ADDR[0]] + 1
         )
-        return None
 
     async def serve_forever(self):
         """Update thermometro reading, as well as a keepalive counter."""

@@ -12,7 +12,7 @@ from ..constants import (
     ExcCodes,
     MoreData,
 )
-from .device import DeviceInformationFactory, ModbusControlBlock, pack_bitstring
+from .device import DeviceInformationFactory, ModbusControlBlock
 from .pdu import DecodePDU, ModbusPdu, PDUexception, StoreGet, StoreSet
 
 
@@ -61,7 +61,7 @@ class PDUdiagnostic(ModbusPdu):
     def from_bytes(self, data: bytes) -> str | None:
         """Decode payload."""
         (self.sub_function_code,) = struct.unpack(">H", data[2:4])
-        self.message = data[4:6]
+        self.message = data[4:]
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """get/set info in control."""
@@ -81,6 +81,10 @@ class PDUreturnQueryData(PDUdiagnostic):
 
     sub_function_code = 0x0000
 
+    def calculatePduSize(self, data: bytes) -> int:
+        """Calculate the size of a PDU, the data field has no fixed length."""
+        return 0 if (lx := len(data)) < 6 else lx
+
 
 class PDUrestartCommunicationsOption(PDUdiagnostic):
     """RestartCommunicationsOption."""
@@ -95,7 +99,9 @@ class PDUreturnDiagnosticRegister(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = pack_bitstring(control.getDiagnosticRegister())
+        bits = control.getDiagnosticRegister()
+        register = sum(1 << i for i, bit in enumerate(bits) if bit)
+        self.message = register.to_bytes(2, "big")
 
 
 class PDUchangeAsciiInputDelimiter(PDUdiagnostic):
@@ -249,7 +255,7 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
         lx = len(data)
         if self.is_request or data[4:6] == CLEAR_STATISTICS:
             return 0 if lx < 6 else 6
-        return 0 if lx < 8 else 8 + data[7]
+        return 0 if lx < 8 or lx < (leff := 8 + data[7]) else leff
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
@@ -280,16 +286,15 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
         """Decode payload."""
         (self.sub_function_code,) = struct.unpack(">H", data[2:4])
         self.getclear = data[4:6]
+        if self.getclear not in (CLEAR_STATISTICS, GET_STATISTICS):
+            return "getclear code illegal, only CLEAR_STATISTICS, GET_STATISTICS are allowed."
         if self.is_request or self.getclear == CLEAR_STATISTICS:
             self.message = b""
             return None
-        if self.getclear == GET_STATISTICS:
-            (byte_count,) = struct.unpack(">H", data[6:8])
-            if 8 + byte_count != (x := len(data)):
-                return f"Byte_count wrong  8 + {byte_count} != {x} (length of message)."
-            self.message = data[8:]
-        else:
-            return "getclear code illegal, only CLEAR_STATISTICS, GET_STATISTICS are allowed."
+        (byte_count,) = struct.unpack(">H", data[6:8])
+        if 8 + byte_count != (x := len(data)):
+            return f"Byte_count wrong  8 + {byte_count} != {x} (length of message)."
+        self.message = data[8:]
         return None
 
     def __str__(self) -> str:
@@ -349,7 +354,7 @@ class PDUreadDeviceInformation(ModbusPdu):
             + f"next_object_id={self.next_object_id}, "
             + f"more_follows={self.more_follows}, "
             + f"space_left={self.space_left}, "
-        ).replace("{", "{{").replace("}", "}}")
+        )
 
     def calculatePduSize(self, data: bytes) -> int:
         """Calculate the size of a PDU."""

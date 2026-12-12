@@ -185,7 +185,8 @@ class DecodePDU:
         if not data:
             raise ModbusIOException("Cannot decode empty frame")
         if not (pdu_class := self._lookupPduClass(data)):
-            raise ModbusIOException("Unknown response ")
+            function_code = int(data[1]) if len(data) > 1 else 0
+            raise ModbusIOException("Unknown response ", function_code=function_code)
         if pdu_class == PDUexception:
             pdu = PDUexception(data[0], data[1], ExcCodes.ILLEGAL_FUNCTION)
         else:
@@ -193,10 +194,10 @@ class DecodePDU:
         if len(data) != pdu.calculatePduSize(data):
             raise ModbusIOException("Unknown response ", function_code=int(data[1]))
         if txt := pdu.from_bytes(data):
-            Log.debug(f"cannot decode PDU {pdu!s} reason: {txt}")
+            Log.debug("cannot decode PDU {} reason: {}", pdu, txt)
             pdu = PDUexception(0, data[1], ExcCodes.ILLEGAL_VALUE)
         else:
-            Log.debug("decoded PDU " + str(pdu))
+            Log.debug("decoded PDU {}", pdu)
         return pdu
 
     def calculatePduSize(self, data: bytes) -> int:

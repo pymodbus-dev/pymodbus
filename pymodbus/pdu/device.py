@@ -65,7 +65,7 @@ class RemoteReceiveEvent(ModbusEvent):
 
     def encode(self) -> bytes:
         """Encode the status bits to an event message."""
-        bits = [False] * 3
+        bits = [False] * 4
         bits += [self.overrun, self.listen, self.broadcast, True]
         packet = pack_bitstring(bits)
         return packet
@@ -577,8 +577,8 @@ class ModbusCountersHandler:
     def summary(self) -> int:
         """Return a summary of the counters current status."""
         count, result = 0x01, 0x00
-        for i in iter(self.stat_data.values()):
-            if i != 0x00:  # pylint: disable=compare-to-zero
+        for _, value in self:
+            if value:
                 result |= count
             count <<= 1
         return result

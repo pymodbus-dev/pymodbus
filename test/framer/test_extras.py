@@ -82,7 +82,7 @@ class TestExtras:
         msg = b"\x00\x01\x00\x00\x00\x06\xff\x70\x01\x02\x00\x08"
         with pytest.raises(ModbusIOException) as exc_info:
             self._tcp.handleFrame(msg, 0, 0)
-        assert exc_info.value.fcode == 0x80
+        assert exc_info.value.fcode == 0xF0
 
     def test_rtu_process_incoming_packets(self):
         """Test rtu process incoming packets."""

@@ -707,6 +707,18 @@ class TestClientBase:
             client.ctx.execute = mock.AsyncMock(return_value="response")
             assert await client.execute(False, None)
 
+    async def test_client_udp_source_address(self):
+        """Test the async udp client binds to source_address."""
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free:
+            free.bind(("127.0.0.1", 0))
+            source_address = free.getsockname()
+        client = lib_client.AsyncModbusUdpClient(
+            "127.0.0.1", port=BASE_PORT + 3, source_address=source_address
+        )
+        assert await client.connect()
+        assert client.ctx.transport.get_extra_info("sockname") == source_address
+        client.close()
+
     @mock.patch.object(lib_client.ModbusUdpClient, "_run_async", False)
     def test_client_udp_connect(self):
         """Test the Udp client connection method."""
@@ -809,6 +821,17 @@ class TestClientBase:
             mock_method.side_effect = OSError()
             client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
             assert not client.connect()
+
+    def test_client_tls_connect_check_hostname(self):
+        """Test the tls client gives the host to a sslctx that checks the hostname."""
+        sslctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        assert sslctx.check_hostname
+        with mock.patch.object(ssl.SSLSocket, "connect"):
+            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
+            assert client.connect()
+        assert isinstance(client.socket, ssl.SSLSocket)
+        assert client.socket.server_hostname == "127.0.0.1"
+        client.close()
 
     def test_tcp_client_register(self):
         """Test tcp client."""

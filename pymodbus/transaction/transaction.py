@@ -8,11 +8,10 @@ from threading import RLock
 from time import monotonic
 from typing import Any
 
-from ..constants import ExcCodes
 from ..exceptions import ConnectionException, ModbusIOException
 from ..framer import FramerBase
 from ..logging import Log
-from ..pdu import ModbusPdu, PDUexception
+from ..pdu import ModbusPdu
 from ..transport import CommParams, CommType, ModbusProtocol
 
 
@@ -123,7 +122,16 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             )
             databuffer = databuffer[used_len:]
             if pdu:
-                return self.trace_pdu(False, pdu)
+                response = self.trace_pdu(False, pdu)
+                if (
+                    self.request_function_code
+                    and (pdu.function_code & 0x7F) != self.request_function_code
+                ):
+                    Log.error(
+                        f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
+                    )
+                else:
+                    return response
             if monotonic() >= deadline:
                 raise asyncio.exceptions.TimeoutError()
 
@@ -287,18 +295,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
         self.last_pdu = self.last_addr = None
-        try:
-            used_len, pdu = self.framer.handleFrame(
-                self.trace_packet(False, data),
-                self.request_dev_id,
-                self.request_transaction_id,
-            )
-        except ModbusIOException as exc:
-            if not self.is_server:
-                raise exc
-            Log.warning("ERROR: received unknown response, IGNORING")
-            used_len = len(data)
-            pdu = PDUexception(0, 0, ExcCodes.ILLEGAL_FUNCTION)
+        used_len, pdu = self.framer.handleFrame(
+            self.trace_packet(False, data),
+            self.request_dev_id,
+            self.request_transaction_id,
+        )
         if pdu:
             self.last_pdu = self.trace_pdu(False, pdu)
             self.last_addr = addr

@@ -534,7 +534,7 @@ class TestSyncClientSerial:
         x.mock_prepare_receive(b"\x41\x56\x52\x43\x40\x49")
         x.mock_prepare_receive(b"\xad")
         client.socket = x  # type: ignore[assignment]
-        reply_ok = client.read_input_registers(0x820, count=3, device_id=17)
+        reply_ok = client.read_holding_registers(0x820, count=3, device_id=17)
         assert not reply_ok.isError()
         client.close()
 

@@ -1,5 +1,6 @@
 """Test pdu."""
 
+import logging
 from copy import copy
 from typing import Any
 from unittest import mock
@@ -19,7 +20,7 @@ from pymodbus.pdu import (
     unpack_bitstring,
 )
 from pymodbus.pdu.data_message import PDUreadCoils
-from pymodbus.pdu.diag_message import PDUreadDeviceInformation
+from pymodbus.pdu.diag_message import PDUgetClearModbusPlus, PDUreadDeviceInformation
 
 
 class TestPdu_alone:
@@ -104,6 +105,7 @@ class TestPdu_alone:
             b"\x01\x03\x00\x00\x00\x7e",  # read holding registers, quantity 126
             b"\x01\x01\x00\x00\x00\x00",  # read coils, quantity 0
             b"\x01\x05\x00\x00\x12\x34",  # write coil, invalid value
+            b"\x01\x08\x00\x15\x00\x05",  # get/clear modbus plus, invalid operation
         ],
     )
     async def test_decode_invalid_value_response(self, msg):
@@ -218,11 +220,75 @@ class TestPdu_alone:
         """Test from_bytes returns an error text, and never raises, on a bad byte count."""
         assert pdu(is_request, 1).from_bytes(frame)
 
+    @pytest.mark.parametrize(
+        ("pdu", "is_request", "frame"),
+        [
+            (reg_msg.PDUreadCoils, False, b"\x01\x01\x01\x01"),
+            (reg_msg.PDUreadDiscreteInputs, False, b"\x01\x02\x01\x01"),
+            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x02\x00\x01"),
+            (reg_msg.PDUreadInputRegisters, False, b"\x01\x04\x02\x00\x01"),
+            (reg_msg.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x02\x00\x01"),
+            (
+                other_msg.PDUgetCommEventLog,
+                False,
+                b"\x01\x0c\x06\x00\x00\x00\x00\x00\x00",
+            ),
+            (other_msg.PDUreportDeviceId, False, b"\x01\x11\x01\xff"),
+            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x02\x00\x00"),
+        ],
+    )
+    def test_calculate_pdu_size_minimum(self, pdu, is_request, frame):
+        """Test the shortest valid frame is complete, and anything shorter is not."""
+        assert pdu(is_request, 1).calculatePduSize(frame) == len(frame)
+        for length in range(len(frame)):
+            assert not pdu(is_request, 1).calculatePduSize(frame[:length])
+
+    @pytest.mark.parametrize(
+        ("pdu", "is_request", "frame"),
+        [
+            (reg_msg.PDUreadCoils, False, b"\x01\x01\x00"),
+            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x00"),
+            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x01\xff"),
+            (reg_msg.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x00"),
+            (other_msg.PDUgetCommEventLog, False, b"\x01\x0c\x03\x00\x00\x00"),
+            (other_msg.PDUreportDeviceId, False, b"\x01\x11\x00"),
+            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x00"),
+            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x01\x00"),
+            (PDUgetClearModbusPlus, False, b"\x01\x08\x00\x15\x00\x03\x00\x04"),
+        ],
+    )
+    def test_calculate_pdu_size_below_minimum(self, pdu, is_request, frame):
+        """Test a frame shorter than the minimum PDU is not reported as complete."""
+        assert not pdu(is_request, 1).calculatePduSize(frame)
+
     @pytest.mark.parametrize(("frame"), [b"", b"\x01", b"NO FRAME"])
     def test_decoder_bad_frame(self, frame):
         """Test lookup bad frames."""
         with pytest.raises(ModbusIOException):
             DecodePDU(True).decode(frame)
+
+    @pytest.mark.parametrize(
+        ("is_server", "frame", "text"),
+        [
+            (True, b"\x01\x08\x00\x00\x7b\x00", "message=b'{\\x00'"),
+            (False, b"\x01\x08\x00\x00\x7d\x7b", "message=b'}{'"),
+            (
+                False,
+                b"\x01\x2b\x0e\x01\x01\x00\x00\x01\x00\x02AB",
+                "information={0: b'AB'}",
+            ),
+            (
+                True,
+                b"\x01\x15\x0c\x06\x00\x01\x00\x02\x00\x01\x7b\x7d\x06\x00\x01",
+                "record_data=b'{}'",
+            ),
+        ],
+    )
+    def test_decoder_debug_log_braces(self, caplog, is_server, frame, text):
+        """Test decode logs a PDU with braces in its text at debug level."""
+        with caplog.at_level(logging.DEBUG, logger="pymodbus.logging"):
+            DecodePDU(is_server).decode(frame)
+        assert text in caplog.text
 
     @pytest.mark.parametrize("pack", ["pack", "pack8", "unpack"])
     @pytest.mark.parametrize(

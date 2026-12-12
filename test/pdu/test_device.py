@@ -295,6 +295,22 @@ class TestDevice:
         self.control.Counter.reset()
         assert not self.control.Counter.summary()
 
+    def test_modbus_control_block_counter_summary_excludes_event(self):
+        """Test counter summary stays within one byte when Event is non-zero."""
+        self.control.addEvent(RemoteReceiveEvent())
+        assert self.control.Counter.Event == 1
+        assert self.control.Counter.summary() == 0x00
+
+        self.control.Counter.BusMessage += 1
+        self.control.Counter.DeviceMessage += 1
+        self.control.Counter.DeviceNAK += 1
+        self.control.Counter.BusCharacterOverrun += 1
+        assert self.control.Counter.summary() == 0xA9
+
+        for name, _ in self.control.Counter:
+            setattr(self.control.Counter, name, 1)
+        assert self.control.Counter.summary() == 0xFF
+
     def test_modbus_counters_handler_properties(self):
         """Test every counter property reads and writes its own counter."""
         names = [
@@ -377,7 +393,7 @@ class TestDevice:
         self.control.addEvent(event)
         assert self.control.Events == [event]
         packet = self.control.getEvents()
-        assert packet == b"\x40"
+        assert packet == b"\x80"
 
     def test_modbus_plus_statistics(self):
         """Test device identification reading."""
@@ -461,6 +477,21 @@ class TestEvents:
         """Test remove receive event."""
         event = RemoteReceiveEvent()
         event.decode(b"\x70")
+        assert event.overrun
+        assert event.listen
+        assert event.broadcast
+
+    def test_remote_receive_event_encode(self):
+        """Test remote receive event encode, bit 7 set and flags in bits 4-6."""
+        assert RemoteReceiveEvent().encode() == b"\x80"
+        assert RemoteReceiveEvent(overrun=True).encode() == b"\x90"
+        assert RemoteReceiveEvent(listen=True).encode() == b"\xa0"
+        assert RemoteReceiveEvent(broadcast=True).encode() == b"\xc0"
+        event = RemoteReceiveEvent(overrun=True, listen=True, broadcast=True)
+        result = event.encode()
+        assert result == b"\xf0"
+        event = RemoteReceiveEvent()
+        event.decode(result)
         assert event.overrun
         assert event.listen
         assert event.broadcast

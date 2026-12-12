@@ -763,6 +763,41 @@ class TestSyncTransaction:
         assert response.bits == resp.bits
         assert transact.count_until_disconnect == transact.max_until_disconnect
 
+    def test_sync_execute_skips_other_function_code(self, use_clc):
+        """A response with another function code is skipped, like async."""
+        client = self.dummy_client(use_clc)
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(DecodePDU(False)),
+            5,
+            False,
+            None,
+            None,
+            None,
+            sync_client=client,
+        )
+        transact.sync_client.connect = mock.Mock(return_value=True)
+        transact.sync_client.send = mock.Mock()
+        transact.retries = 0
+        transact.transport = 1  # type: ignore[assignment]
+        transact.comm_params.timeout_connect = 0.2
+        late = PDUreadHoldingRegisters(False, 1, registers=[99])
+        response = PDUreadCoils(
+            False,
+            1,
+            bits=[True, False, True, True, False, False, False, False],
+        )
+        transact.sync_client.recv = mock.Mock(
+            side_effect=[
+                transact.framer.buildFrame(late),
+                transact.framer.buildFrame(response),
+            ]
+        )
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        resp = transact.sync_execute(False, request)
+        assert isinstance(resp, PDUreadCoils)
+        assert response.bits == resp.bits
+
     @pytest.mark.parametrize("no_resp", [False, True])
     def test_sync_client_protocol_execute_outside(self, use_clc, no_resp):
         """Test the transaction execute method."""

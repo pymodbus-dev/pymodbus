@@ -35,6 +35,21 @@ class TestTransportSerial:
             None,
         )
 
+    async def test_write_timeout(self):
+        """Test that write_timeout is set to 1 to prevent port lock on Windows."""
+        comm = SerialTransport(
+            asyncio.get_running_loop(),
+            mock.Mock(),
+            "dummy",
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        # Verify write_timeout is set to 1 (not 0) to prevent port lock on Windows
+        assert comm.sync_serial.write_timeout == 1
+
     async def test_loop(self):
         """Test asyncio abstract methods."""
         comm = SerialTransport(

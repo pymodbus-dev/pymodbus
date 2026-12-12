@@ -5,7 +5,7 @@ import logging
 import ssl
 from asyncio import CancelledError, Task
 from contextlib import suppress
-from typing import Any
+from typing import Any, cast
 from unittest import mock
 
 import pytest
@@ -20,6 +20,7 @@ from pymodbus.server import (
     ModbusTlsServer,
     ModbusUdpServer,
 )
+from pymodbus.server.requesthandler import ServerRequestHandler
 from pymodbus.simulator import DataType, SimData, SimDevice
 
 
@@ -437,7 +438,9 @@ class TestAsyncioServer:
         assert self.server
         assert not self.server.comm_params.max_silence
         _, writer = (await self.open_clients(1))[0]
-        handler = next(iter(self.server.active_connections.values()))
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
         assert handler.silence_task is None
         await asyncio.sleep(0.3)
         assert len(self.server.active_connections) == 1
@@ -461,7 +464,9 @@ class TestAsyncioServer:
         await self.start_server(max_silence=1.0)
         assert self.server
         reader, writer = (await self.open_clients(1))[0]
-        handler = next(iter(self.server.active_connections.values()))
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
         first = handler.last_request
 
         await asyncio.sleep(0.6)
@@ -481,7 +486,9 @@ class TestAsyncioServer:
         await self.start_server(max_silence=5.0)
         assert self.server
         _, writer = (await self.open_clients(1))[0]
-        handler = next(iter(self.server.active_connections.values()))
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
         assert handler.silence_task
 
         writer.close()

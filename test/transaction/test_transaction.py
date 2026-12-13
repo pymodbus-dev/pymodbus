@@ -286,7 +286,8 @@ class TestTransaction:
                 await transact.execute(False, request)
             assert exc_info.value.fcode == request.function_code + 0x80
             assert exc_info.value.transaction_id == request.transaction_id
-        elif scenario == 5:  # wait receive,timeout, disconnect
+            transact.connection_lost.assert_called_once()
+        elif scenario == 5:  # Serial timeout, keep the connection open
             transact.comm_params.timeout_connect = 0.1
             transact.comm_params.comm_type = CommType.SERIAL
             transact.count_until_disconnect = -1
@@ -295,6 +296,7 @@ class TestTransaction:
                 await transact.execute(False, request)
             assert exc_info.value.fcode == request.function_code + 0x80
             assert exc_info.value.transaction_id == request.transaction_id
+            transact.connection_lost.assert_not_called()
         elif scenario == 6:  # wait receive,timeout, no_responses pass
             transact.comm_params.timeout_connect = 0.1
             transact.connection_lost = mock.Mock()  # type: ignore[method-assign]

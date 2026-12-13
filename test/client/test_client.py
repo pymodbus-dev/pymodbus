@@ -17,7 +17,7 @@ from pymodbus import FramerType
 from pymodbus.client.base import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
 from pymodbus.exceptions import ConnectionException, ModbusException
-from pymodbus.pdu import DecodePDU, DefinePDU, ModbusControlBlock, ModbusPdu
+from pymodbus.pdu import DecodePDU, ModbusControlBlock, ModbusPdu
 from pymodbus.transport import CommParams, CommType
 
 
@@ -636,7 +636,6 @@ class TestClientBase:
             None,
             None,
         )
-        client.register(pdu_data.PDUreadCoils)
         assert str(client)
         client.set_max_no_responses(110)
         client.close()
@@ -832,18 +831,6 @@ class TestClientBase:
         assert isinstance(client.socket, ssl.SSLSocket)
         assert client.socket.server_hostname == "127.0.0.1"
         client.close()
-
-    def test_tcp_client_register(self):
-        """Test tcp client."""
-
-        class CustomRequest(ModbusPdu):  # pylint: disable=too-few-public-methods
-            """Dummy custom request."""
-
-            function_code = 79
-
-        client = lib_client.ModbusTcpClient("127.0.0.1")
-        client.register(CustomRequest)
-        assert CustomRequest.function_code in DefinePDU.pdu_table
 
     def test_sync_block(self):
         """Test sync block."""

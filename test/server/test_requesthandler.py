@@ -38,7 +38,6 @@ class TestRequesthandler:
             None,
             None,
             None,
-            [],
         )
         conn = server.callback_new_connection()
         conn.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
@@ -190,7 +189,6 @@ class TestRequesthandler:
             None,
             None,
             None,
-            [],
         )
         handler = server.callback_new_connection()
         handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
@@ -256,7 +254,6 @@ class TestRequesthandler:
             None,
             None,
             None,
-            [],
         )
         handler = server.callback_new_connection()
         handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]

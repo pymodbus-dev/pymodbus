@@ -40,18 +40,13 @@ class DefinePDU:
         return cls.pdu_sub_table[func_code].get(sub_func_code, None)
 
     @classmethod
-    def add_pdu(cls, pdu: type[ModbusPdu]) -> None:
-        """Register request/response."""
+    def add(cls, pdu: type[ModbusPdu]) -> type[ModbusPdu]:
+        """Add pdu class to function table."""
         cls.pdu_table[pdu.function_code] = pdu
         if pdu.sub_function_code >= 0:
             if pdu.function_code not in cls.pdu_sub_table:
                 cls.pdu_sub_table[pdu.function_code] = {}
             cls.pdu_sub_table[pdu.function_code][pdu.sub_function_code] = pdu
-
-    @classmethod
-    def add(cls, pdu: type[ModbusPdu]) -> type[ModbusPdu]:
-        """Add pdu class to function table."""
-        cls.add_pdu(pdu)
         return pdu
 
 

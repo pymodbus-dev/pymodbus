@@ -45,10 +45,6 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
         self.dev_id = dev_id
         self.tid = start_tid
 
-    def register(self, custom_class: type[ModbusPdu]) -> None:
-        """Register a custom PDU with the frame decoder."""
-        DecodePDU.add_pdu(custom_class)
-
     def execute(
         self, no_response_expected: bool, request: ModbusPdu
     ) -> tuple[bytes, bytes]:

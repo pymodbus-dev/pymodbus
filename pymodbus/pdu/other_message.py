@@ -10,9 +10,10 @@ from typing import Any
 from ..constants import ExcCodes, ModbusStatus
 from ..exceptions import ModbusException
 from .device import DeviceInformationFactory
-from .pdu import DecodePDU, ModbusPdu, StoreGet, StoreSet
+from .pdu import DefinePDU, ModbusPdu, StoreGet, StoreSet
 
 
+@DefinePDU.add
 class PDUreadExceptionStatus(ModbusPdu):
     """ReadExceptionStatus."""
 
@@ -61,6 +62,7 @@ class PDUreadExceptionStatus(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUgetCommEventCounter(ModbusPdu):
     """GetCommEventCounter."""
 
@@ -111,6 +113,7 @@ class PDUgetCommEventCounter(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUgetCommEventLog(ModbusPdu):
     """GetCommEventLog."""
 
@@ -190,6 +193,7 @@ ID_ON = 0xFF
 ID_OFF = 0x00
 
 
+@DefinePDU.add
 class PDUreportDeviceId(ModbusPdu):
     """ReportDeviceId."""
 
@@ -281,6 +285,7 @@ class FileRecord:
         self.record_length //= 2
 
 
+@DefinePDU.add
 class PDUreadFileRecord(ModbusPdu):
     """ReadFileRecord."""
 
@@ -363,6 +368,7 @@ class PDUreadFileRecord(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUwriteFileRecord(ModbusPdu):
     """WriteFileRecord."""
 
@@ -430,6 +436,7 @@ class PDUwriteFileRecord(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUreadFifoQueue(ModbusPdu):
     """ReadFifoQueue."""
 
@@ -494,12 +501,3 @@ class PDUreadFifoQueue(ModbusPdu):
         self.is_request = False
         self.values = [0, 1, 2, 3]  # server dummy response (should be in datastore)
         return self
-
-
-DecodePDU.add_pdu(PDUreadExceptionStatus)
-DecodePDU.add_pdu(PDUgetCommEventCounter)
-DecodePDU.add_pdu(PDUgetCommEventLog)
-DecodePDU.add_pdu(PDUreportDeviceId)
-DecodePDU.add_pdu(PDUreadFileRecord)
-DecodePDU.add_pdu(PDUwriteFileRecord)
-DecodePDU.add_pdu(PDUreadFifoQueue)

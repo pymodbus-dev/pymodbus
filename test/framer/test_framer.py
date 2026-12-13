@@ -930,7 +930,7 @@ class TestFramerType:
         assert result
         assert result.dev_id == dev_id
         assert result.transaction_id == tid
-        expected = test_framer.intern_encode(DecodePDU(False).encode(result), 1)
+        expected = test_framer.intern_encode(result.to_bytes(), 1)
         assert msg == expected
 
     def test_invalid_protocol_id_for_framer_socket(self):

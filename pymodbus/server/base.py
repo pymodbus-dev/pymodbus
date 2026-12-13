@@ -43,7 +43,6 @@ class ModbusBaseServer(ModbusProtocol):
         trace_packet: Callable[[bool, bytes], bytes] | None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None,
         trace_connect: Callable[[bool], None] | None,
-        custom_pdu: list[type[ModbusPdu]] | None,
     ) -> None:
         """Initialize base server."""
         if not 0 < params.max_connections <= MAX_CONNECTIONS:
@@ -56,9 +55,6 @@ class ModbusBaseServer(ModbusProtocol):
         )
         self.loop = asyncio.get_running_loop()
         self.decoder = DecodePDU(True)
-        if custom_pdu:
-            for new_pdu in custom_pdu:
-                DecodePDU.add_pdu(new_pdu)
         self.context: ModbusServerContext | SimCore
         if not isinstance(context, ModbusServerContext):
             self.context = SimCore(context)

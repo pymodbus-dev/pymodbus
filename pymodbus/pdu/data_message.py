@@ -8,13 +8,14 @@ from typing import Any, cast
 from ..constants import ExcCodes, ModbusStatus
 from .device import pack_bitstring, unpack_bitstring
 from .pdu import (
-    DecodePDU,
+    DefinePDU,
     ModbusPdu,
     StoreGet,
     StoreSet,
 )
 
 
+@DefinePDU.add
 class PDUreadCoils(ModbusPdu):
     """ReadCoils."""
 
@@ -96,12 +97,14 @@ class PDUreadCoils(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUreadDiscreteInputs(PDUreadCoils):
     """ReadDiscreteInputsRequest."""
 
     function_code = 2
 
 
+@DefinePDU.add
 class PDUwriteSingleCoil(PDUreadCoils):
     """WriteSingleCoil."""
 
@@ -152,6 +155,7 @@ class PDUwriteSingleCoil(PDUreadCoils):
         return self
 
 
+@DefinePDU.add
 class PDUwriteMultipleCoils(PDUreadCoils):
     """WriteMultipleCoils."""
 
@@ -208,6 +212,7 @@ class PDUwriteMultipleCoils(PDUreadCoils):
         return self
 
 
+@DefinePDU.add
 class PDUreadHoldingRegisters(ModbusPdu):
     """ReadHoldingRegisters."""
 
@@ -293,12 +298,14 @@ class PDUreadHoldingRegisters(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUreadInputRegisters(PDUreadHoldingRegisters):
     """ReadInputRegisters."""
 
     function_code = 4
 
 
+@DefinePDU.add
 class PDUwriteSingleRegister(PDUreadHoldingRegisters):
     """WriteSingleRegister."""
 
@@ -347,6 +354,7 @@ class PDUwriteSingleRegister(PDUreadHoldingRegisters):
         return self
 
 
+@DefinePDU.add
 class PDUwriteMultipleRegisters(PDUreadHoldingRegisters):
     """WriteMultipleRegisters."""
 
@@ -409,6 +417,7 @@ class PDUwriteMultipleRegisters(PDUreadHoldingRegisters):
         return self
 
 
+@DefinePDU.add
 class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
     """ReadWriteMultipleRegisters."""
 
@@ -516,6 +525,7 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
         return self
 
 
+@DefinePDU.add
 class PDUmaskWriteRegister(PDUreadHoldingRegisters):
     """MaskWriteRegister."""
 
@@ -581,15 +591,3 @@ class PDUmaskWriteRegister(PDUreadHoldingRegisters):
             return self.respondExp(rc)
         self.is_request = False
         return self
-
-
-DecodePDU.add_pdu(PDUreadCoils)
-DecodePDU.add_pdu(PDUreadDiscreteInputs)
-DecodePDU.add_pdu(PDUwriteSingleCoil)
-DecodePDU.add_pdu(PDUwriteMultipleCoils)
-DecodePDU.add_pdu(PDUreadHoldingRegisters)
-DecodePDU.add_pdu(PDUreadInputRegisters)
-DecodePDU.add_pdu(PDUwriteMultipleRegisters)
-DecodePDU.add_pdu(PDUwriteSingleRegister)
-DecodePDU.add_pdu(PDUreadWriteMultipleRegisters)
-DecodePDU.add_pdu(PDUmaskWriteRegister)

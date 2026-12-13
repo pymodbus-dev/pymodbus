@@ -2,6 +2,7 @@
 
 __all__ = [
     "DecodePDU",
+    "DefinePDU",
     "FileRecord",
     "ModbusControlBlock",
     "ModbusDeviceIdentification",
@@ -24,6 +25,7 @@ from .diag_message import PDUdiagnostic
 from .other_message import FileRecord, PDUreadExceptionStatus
 from .pdu import (
     DecodePDU,
+    DefinePDU,
     ModbusPdu,
     PDUexception,
     StoreGet,

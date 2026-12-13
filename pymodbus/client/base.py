@@ -101,16 +101,6 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         rc = await self.ctx.connect()
         return rc
 
-    def register(self, custom_pdu_class: type[ModbusPdu]) -> None:
-        """Register a custom response class with the decoder (call **sync**).
-
-        :param custom_pdu_class: class inherited from ModbusPdu.
-
-        Use register() to add non-standard responses (like e.g. a login prompt) and
-        have them interpreted automatically.
-        """
-        DecodePDU.add_pdu(custom_pdu_class)
-
     def close(self) -> None:
         """Close connection."""
         self.ctx.close()
@@ -218,17 +208,6 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
     # ----------------------------------------------------------------------- #
     # Client external interface
     # ----------------------------------------------------------------------- #
-    def register(self, custom_response_class: type[ModbusPdu]) -> None:
-        """Register a custom response class with the decoder.
-
-        :param custom_response_class: (optional) Modbus response class.
-        :raises MessageRegisterException: Check exception text.
-
-        Use register() to add non-standard responses (like e.g. a login prompt) and
-        have them interpreted automatically.
-        """
-        DecodePDU.add_pdu(custom_response_class)
-
     def execute(self, no_response_expected: bool, request: ModbusPdu) -> ModbusPdu:
         """Execute request and get response (call **sync/async**).
 

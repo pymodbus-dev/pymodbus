@@ -13,6 +13,7 @@ API changes 3.17.0
 - The ASCII delimiter of a client is changed in the control block of its framer (framer.control.Delimiter).
 - removed dict_property from pymodbus.utilities, the device identification and counters use @property instead.
 - removed framer TLS it is identical to SOCKET. ModbusTlsClient/Server uses TLS with any framer.
+- remove client/server register, please use @DefinePDU.add
 
 API changes 3.16.0
 ------------------

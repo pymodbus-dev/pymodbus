@@ -32,7 +32,6 @@ class ModbusTcpServer(ModbusBaseServer):
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
-        custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
     ):
         """Initialize the socket server.
@@ -50,7 +49,6 @@ class ModbusTcpServer(ModbusBaseServer):
         :param trace_packet: Called with bytestream received/to be sent
         :param trace_pdu: Called with PDU received/to be sent
         :param trace_connect: Called when connected/disconnected
-        :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1-100)
         """
         params = getattr(
@@ -76,7 +74,6 @@ class ModbusTcpServer(ModbusBaseServer):
             trace_packet,
             trace_pdu,
             trace_connect,
-            custom_pdu,
         )
 
 
@@ -100,7 +97,6 @@ class ModbusTlsServer(ModbusTcpServer):
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
-        custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
     ):
         """Overloaded initializer for the socket server.
@@ -119,7 +115,6 @@ class ModbusTlsServer(ModbusTcpServer):
         :param trace_packet: Called with bytestream received/to be sent
         :param trace_pdu: Called with PDU received/to be sent
         :param trace_connect: Called when connected/disconnected
-        :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1 - 100)
         """
         if not sslctx:
@@ -144,7 +139,6 @@ class ModbusTlsServer(ModbusTcpServer):
             trace_packet=trace_packet,
             trace_pdu=trace_pdu,
             trace_connect=trace_connect,
-            custom_pdu=custom_pdu,
             max_connections=max_connections,
         )
 
@@ -168,7 +162,6 @@ class ModbusUdpServer(ModbusBaseServer):
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
-        custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
     ):
         """Overloaded initializer for the socket server.
@@ -186,7 +179,6 @@ class ModbusUdpServer(ModbusBaseServer):
         :param trace_packet: Called with bytestream received/to be sent
         :param trace_pdu: Called with PDU received/to be sent
         :param trace_connect: Called when connected/disconnected
-        :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1 - 100)
         """
         # ----------------
@@ -209,7 +201,6 @@ class ModbusUdpServer(ModbusBaseServer):
             trace_packet,
             trace_pdu,
             trace_connect,
-            custom_pdu,
         )
 
 
@@ -239,7 +230,6 @@ class ModbusSerialServer(ModbusBaseServer):
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
-        custom_pdu: list[type[ModbusPdu]] | None = None,
     ):
         """Initialize the socket server.
 
@@ -262,7 +252,6 @@ class ModbusSerialServer(ModbusBaseServer):
         :param trace_packet: Called with bytestream received/to be sent
         :param trace_pdu: Called with PDU received/to be sent
         :param trace_connect: Called when connected/disconnected
-        :param custom_pdu: list of ModbusPdu custom classes
         """
         params = CommParams(
             comm_type=CommType.SERIAL,
@@ -287,5 +276,4 @@ class ModbusSerialServer(ModbusBaseServer):
             trace_packet,
             trace_pdu,
             trace_connect,
-            custom_pdu,
         )

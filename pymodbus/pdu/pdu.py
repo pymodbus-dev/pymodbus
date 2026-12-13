@@ -159,7 +159,7 @@ class DecodePDU:
         self.is_server = is_server
 
     @classmethod
-    def _lookupPduClass(cls, data: bytes) -> type[ModbusPdu] | None:
+    def lookupPduClass(cls, data: bytes) -> type[ModbusPdu] | None:
         """Use `function_code` to determine the class of the PDU."""
         if (data_len := len(data)) < 2:
             return None
@@ -184,7 +184,7 @@ class DecodePDU:
         """Decode a frame."""
         if not data:
             raise ModbusIOException("Cannot decode empty frame")
-        if not (pdu_class := self._lookupPduClass(data)):
+        if not (pdu_class := self.lookupPduClass(data)):
             function_code = int(data[1]) if len(data) > 1 else 0
             raise ModbusIOException("Unknown response ", function_code=function_code)
         if pdu_class == PDUexception:
@@ -202,7 +202,7 @@ class DecodePDU:
 
     def calculatePduSize(self, data: bytes) -> int:
         """Calculate the size of a PDU."""
-        if not (pdu_class := self._lookupPduClass(data)):
+        if not (pdu_class := self.lookupPduClass(data)):
             return 0
         if pdu_class == PDUexception:
             pdu = PDUexception(0, 0, 0)

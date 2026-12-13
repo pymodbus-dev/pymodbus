@@ -5,9 +5,9 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.datastore import ModbusDeviceContext, ModbusServerContext
 from pymodbus.exceptions import ParameterException
-from pymodbus.framer import FramerType
 from pymodbus.pdu.data_message import PDUreadHoldingRegisters
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice

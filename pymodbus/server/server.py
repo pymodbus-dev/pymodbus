@@ -6,7 +6,7 @@ import ssl
 from collections.abc import Callable
 
 from ..datastore import ModbusServerContext
-from ..framer import FramerType
+from ..framer.base import FramerType
 from ..pdu import ModbusDeviceIdentification, ModbusPdu
 from ..simulator import SimDevice
 from ..transport import CommParams, CommType

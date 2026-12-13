@@ -6,9 +6,10 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.client import ModbusBaseSyncClient
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer import FramerRTU, FramerSocket, FramerType
+from pymodbus.framer.base import FramerRTU, FramerSocket
 from pymodbus.pdu import DecodePDU, PDUexception
 from pymodbus.pdu.data_message import (
     PDUreadCoils,

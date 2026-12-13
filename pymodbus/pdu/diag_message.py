@@ -13,7 +13,7 @@ from ..constants import (
     MoreData,
 )
 from .device import DeviceInformationFactory, ModbusControlBlock
-from .pdu import DecodePDU, ModbusPdu, PDUexception, StoreGet, StoreSet
+from .pdu import DefinePDU, ModbusPdu, PDUexception, StoreGet, StoreSet
 
 
 class PDUdiagnostic(ModbusPdu):
@@ -471,22 +471,22 @@ class PDUreadDeviceInformation(ModbusPdu):
         return self
 
 
-DecodePDU.add_pdu(PDUdiagnostic)
-DecodePDU.add_pdu(PDUreturnQueryData)
-DecodePDU.add_pdu(PDUrestartCommunicationsOption)
-DecodePDU.add_pdu(PDUreturnDiagnosticRegister)
-DecodePDU.add_pdu(PDUchangeAsciiInputDelimiter)
-DecodePDU.add_pdu(PDUforceListenOnlyMode)
-DecodePDU.add_pdu(PDUclearCounters)
-DecodePDU.add_pdu(PDUreturnBusMessageCount)
-DecodePDU.add_pdu(PDUreturnBusCommunicationErrorCount)
-DecodePDU.add_pdu(PDUreturnBusExceptionErrorCount)
-DecodePDU.add_pdu(PDUreturnDeviceMessageCount)
-DecodePDU.add_pdu(PDUreturnDeviceNoResponseCount)
-DecodePDU.add_pdu(PDUreturnDeviceNAKCount)
-DecodePDU.add_pdu(PDUreturnDeviceBusyCount)
-DecodePDU.add_pdu(PDUreturnDeviceBusCharacterOverrunCount)
-DecodePDU.add_pdu(PDUreturnIopOverrunCount)
-DecodePDU.add_pdu(PDUclearOverrunCount)
-DecodePDU.add_pdu(PDUgetClearModbusPlus)
-DecodePDU.add_pdu(PDUreadDeviceInformation)
+DefinePDU.add_pdu(PDUdiagnostic)
+DefinePDU.add_pdu(PDUreturnQueryData)
+DefinePDU.add_pdu(PDUrestartCommunicationsOption)
+DefinePDU.add_pdu(PDUreturnDiagnosticRegister)
+DefinePDU.add_pdu(PDUchangeAsciiInputDelimiter)
+DefinePDU.add_pdu(PDUforceListenOnlyMode)
+DefinePDU.add_pdu(PDUclearCounters)
+DefinePDU.add_pdu(PDUreturnBusMessageCount)
+DefinePDU.add_pdu(PDUreturnBusCommunicationErrorCount)
+DefinePDU.add_pdu(PDUreturnBusExceptionErrorCount)
+DefinePDU.add_pdu(PDUreturnDeviceMessageCount)
+DefinePDU.add_pdu(PDUreturnDeviceNoResponseCount)
+DefinePDU.add_pdu(PDUreturnDeviceNAKCount)
+DefinePDU.add_pdu(PDUreturnDeviceBusyCount)
+DefinePDU.add_pdu(PDUreturnDeviceBusCharacterOverrunCount)
+DefinePDU.add_pdu(PDUreturnIopOverrunCount)
+DefinePDU.add_pdu(PDUclearOverrunCount)
+DefinePDU.add_pdu(PDUgetClearModbusPlus)
+DefinePDU.add_pdu(PDUreadDeviceInformation)

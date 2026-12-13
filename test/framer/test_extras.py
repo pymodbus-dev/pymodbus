@@ -37,7 +37,7 @@ class TestExtras:
         used_len, pdu = self._tcp.handleFrame(msg1 + msg2, 0, 0)
         assert pdu
         assert used_len == len(msg1) + len(msg2)
-        assert self.decoder.encode(pdu) == b"\xff" + msg2
+        assert pdu.to_bytes() == b"\xff" + msg2
 
     def test_tcp_framer_transaction_half3(self):
         """Test a half completed tcp frame transaction."""
@@ -49,7 +49,7 @@ class TestExtras:
         used_len, pdu = self._tcp.handleFrame(msg1 + msg2, 0, 0)
         assert pdu
         assert used_len == len(msg1) + len(msg2)
-        assert self.decoder.encode(pdu) == msg1[6:] + msg2
+        assert pdu.to_bytes() == msg1[6:] + msg2
 
     def test_tcp_framer_transaction_short(self):
         """Test that we can get back on track after an invalid message."""
@@ -61,7 +61,7 @@ class TestExtras:
         used_len, pdu = self._tcp.handleFrame(msg1 + msg2, 0, 0)
         assert pdu
         assert used_len == len(msg1) + len(msg2)
-        assert self.decoder.encode(pdu) == msg2[6:]
+        assert pdu.to_bytes() == msg2[6:]
 
     def test_tcp_framer_transaction_wrong_id(self):
         """Test a half completed tcp frame transaction."""

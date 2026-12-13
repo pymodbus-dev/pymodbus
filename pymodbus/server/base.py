@@ -14,6 +14,7 @@ from ..framer.base import FramerType
 from ..logging import Log
 from ..pdu import (
     DecodePDU,
+    DefinePDU,
     ModbusControlBlock,
     ModbusDeviceIdentification,
     ModbusPdu,
@@ -58,7 +59,7 @@ class ModbusBaseServer(ModbusProtocol):
         self.decoder = DecodePDU(True)
         if custom_pdu:
             for new_pdu in custom_pdu:
-                DecodePDU.add_pdu(new_pdu)
+                DefinePDU.add_pdu(new_pdu)
         self.context: ModbusServerContext | SimCore
         if not isinstance(context, ModbusServerContext):
             self.context = SimCore(context)

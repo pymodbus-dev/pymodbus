@@ -17,7 +17,7 @@ from pymodbus import FramerType
 from pymodbus.client.base import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
 from pymodbus.exceptions import ConnectionException, ModbusException
-from pymodbus.pdu import DecodePDU, ModbusControlBlock, ModbusPdu
+from pymodbus.pdu import DecodePDU, DefinePDU, ModbusControlBlock, ModbusPdu
 from pymodbus.transport import CommParams, CommType
 
 
@@ -148,7 +148,7 @@ class TestMixin:
             client.write_registers(1, (22, 44))
             client.readwrite_registers(address=1, read_count=2, values=[22, 44])
             client.readwrite_registers(address=1, read_count=2, values=(22, 44))
-        encoded = [DecodePDU(False).encode(request) for request in requests]
+        encoded = [request.to_bytes() for request in requests]
         assert len(encoded) == 6
         assert encoded[1::2] == encoded[0::2]
 
@@ -843,7 +843,7 @@ class TestClientBase:
 
         client = lib_client.ModbusTcpClient("127.0.0.1")
         client.register(CustomRequest)
-        assert CustomRequest.function_code in DecodePDU(True).pdu_table
+        assert CustomRequest.function_code in DefinePDU.pdu_table
 
     def test_sync_block(self):
         """Test sync block."""

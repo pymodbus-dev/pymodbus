@@ -10,7 +10,7 @@ from typing import Any
 from ..constants import ExcCodes, ModbusStatus
 from ..exceptions import ModbusException
 from .device import DeviceInformationFactory
-from .pdu import DecodePDU, ModbusPdu, StoreGet, StoreSet
+from .pdu import DefinePDU, ModbusPdu, StoreGet, StoreSet
 
 
 class PDUreadExceptionStatus(ModbusPdu):
@@ -496,10 +496,10 @@ class PDUreadFifoQueue(ModbusPdu):
         return self
 
 
-DecodePDU.add_pdu(PDUreadExceptionStatus)
-DecodePDU.add_pdu(PDUgetCommEventCounter)
-DecodePDU.add_pdu(PDUgetCommEventLog)
-DecodePDU.add_pdu(PDUreportDeviceId)
-DecodePDU.add_pdu(PDUreadFileRecord)
-DecodePDU.add_pdu(PDUwriteFileRecord)
-DecodePDU.add_pdu(PDUreadFifoQueue)
+DefinePDU.add_pdu(PDUreadExceptionStatus)
+DefinePDU.add_pdu(PDUgetCommEventCounter)
+DefinePDU.add_pdu(PDUgetCommEventLog)
+DefinePDU.add_pdu(PDUreportDeviceId)
+DefinePDU.add_pdu(PDUreadFileRecord)
+DefinePDU.add_pdu(PDUwriteFileRecord)
+DefinePDU.add_pdu(PDUreadFifoQueue)

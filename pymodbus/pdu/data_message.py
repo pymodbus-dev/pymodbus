@@ -8,7 +8,7 @@ from typing import Any, cast
 from ..constants import ExcCodes, ModbusStatus
 from .device import pack_bitstring, unpack_bitstring
 from .pdu import (
-    DecodePDU,
+    DefinePDU,
     ModbusPdu,
     StoreGet,
     StoreSet,
@@ -583,13 +583,13 @@ class PDUmaskWriteRegister(PDUreadHoldingRegisters):
         return self
 
 
-DecodePDU.add_pdu(PDUreadCoils)
-DecodePDU.add_pdu(PDUreadDiscreteInputs)
-DecodePDU.add_pdu(PDUwriteSingleCoil)
-DecodePDU.add_pdu(PDUwriteMultipleCoils)
-DecodePDU.add_pdu(PDUreadHoldingRegisters)
-DecodePDU.add_pdu(PDUreadInputRegisters)
-DecodePDU.add_pdu(PDUwriteMultipleRegisters)
-DecodePDU.add_pdu(PDUwriteSingleRegister)
-DecodePDU.add_pdu(PDUreadWriteMultipleRegisters)
-DecodePDU.add_pdu(PDUmaskWriteRegister)
+DefinePDU.add_pdu(PDUreadCoils)
+DefinePDU.add_pdu(PDUreadDiscreteInputs)
+DefinePDU.add_pdu(PDUwriteSingleCoil)
+DefinePDU.add_pdu(PDUwriteMultipleCoils)
+DefinePDU.add_pdu(PDUreadHoldingRegisters)
+DefinePDU.add_pdu(PDUreadInputRegisters)
+DefinePDU.add_pdu(PDUwriteMultipleRegisters)
+DefinePDU.add_pdu(PDUwriteSingleRegister)
+DefinePDU.add_pdu(PDUreadWriteMultipleRegisters)
+DefinePDU.add_pdu(PDUmaskWriteRegister)

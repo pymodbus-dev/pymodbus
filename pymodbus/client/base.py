@@ -13,7 +13,7 @@ from ..exceptions import ConnectionException
 from ..framer import FRAMER_NAME_TO_CLASS
 from ..framer.base import FramerBase, FramerType
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusPdu
+from ..pdu import DecodePDU, DefinePDU, ModbusPdu
 from ..transaction import TransactionManager
 from ..transport import CommParams
 from .mixin import ModbusClientMixin
@@ -109,7 +109,7 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         Use register() to add non-standard responses (like e.g. a login prompt) and
         have them interpreted automatically.
         """
-        DecodePDU.add_pdu(custom_pdu_class)
+        DefinePDU.add_pdu(custom_pdu_class)
 
     def close(self) -> None:
         """Close connection."""
@@ -227,7 +227,7 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         Use register() to add non-standard responses (like e.g. a login prompt) and
         have them interpreted automatically.
         """
-        DecodePDU.add_pdu(custom_response_class)
+        DefinePDU.add_pdu(custom_response_class)
 
     def execute(self, no_response_expected: bool, request: ModbusPdu) -> ModbusPdu:
         """Execute request and get response (call **sync/async**).

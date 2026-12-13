@@ -2,7 +2,6 @@
 
 import logging
 from copy import copy
-from typing import Any
 from unittest import mock
 
 import pytest
@@ -13,6 +12,7 @@ from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException
 from pymodbus.pdu import (
     DecodePDU,
+    DefinePDU,
     ModbusControlBlock,
     ModbusPdu,
     PDUexception,
@@ -157,20 +157,14 @@ class TestPdu_alone:
     def test_decoder_lookup(self, msg, result):
         """Test decoder."""
         if result:
-            assert DecodePDU.lookupPduClass(msg) == result
+            assert DefinePDU.lookupPduClass(msg) == result
         else:
-            assert not DecodePDU.lookupPduClass(msg)
+            assert not DefinePDU.lookupPduClass(msg)
 
     @pytest.mark.parametrize("is_request", [True, False])
     def test_decoder_methods(self, is_request):
         """Test decoder."""
-        kwargs: dict[str, Any]
-        if is_request:
-            kwargs = {"address": 117, "count": 3}
-            msg = b"\x01\x01\x00\x75\x00\x03"
-        else:
-            kwargs = {"bits": [True, True] + [False] * 6}
-            msg = b"\x01\x01\x01\x03"
+        msg = b"\x01\x01\x00\x75\x00\x03" if is_request else b"\x01\x01\x01\x03"
         with pytest.raises(ModbusIOException):
             DecodePDU(is_request).decode(b"")
         with pytest.raises(ModbusIOException):
@@ -179,10 +173,6 @@ class TestPdu_alone:
             DecodePDU(is_request).decode(b"\x01\x01\x01")
         assert isinstance(DecodePDU(is_request).decode(msg), PDUreadCoils)
         assert isinstance(DecodePDU(is_request).decode(b"\x01\x81\x02"), PDUexception)
-
-        x_msg = DecodePDU(is_request).encode(PDUreadCoils(is_request, 1, **kwargs))
-        assert x_msg == msg
-
         assert len(msg) == DecodePDU(is_request).calculatePduSize(msg)
         assert DecodePDU(is_request).calculatePduSize(b"\x01\x79") == 0
         assert DecodePDU(is_request).calculatePduSize(b"\x01\x01\x01") == 0
@@ -590,25 +580,21 @@ class TestPdus:
     def test_decoder_lookup(self, paramPDU):
         """Test decoder."""
         pdu, _api, _params, msg, _params2, _msg = paramPDU
-        result = DecodePDU.lookupPduClass(msg)
+        result = DefinePDU.lookupPduClass(msg)
         assert result == pdu
 
     @pytest.mark.parametrize("is_request", [True, False])
-    @pytest.mark.parametrize("cases", ["decode", "encode", "calc"])
+    @pytest.mark.parametrize("cases", ["decode", "calc"])
     def test_decoder(self, is_request, cases, paramPDU):
         """Test decoder."""
         if is_request:
-            pdu, _api, params, msg, _params2, _msg = paramPDU
+            pdu, _api, _params, msg, _params2, _msg = paramPDU
         else:
-            pdu, _api, _params2, _msg, params, msg = paramPDU
+            pdu, _api, _params2, _msg, _params, msg = paramPDU
         match cases:
             case "decode":
                 x_pdu = DecodePDU(is_request).decode(msg)
                 assert isinstance(x_pdu, pdu)
-            case "encode":
-                x_pdu = pdu(is_request, 1, **params)
-                x_msg = DecodePDU(is_request).encode(x_pdu)
-                assert x_msg == msg
             case "calc":
                 x = pdu(is_request, 1)
                 x.from_bytes(msg)

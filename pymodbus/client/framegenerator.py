@@ -6,7 +6,7 @@ from typing import Self
 
 from ..framer import FRAMER_NAME_TO_CLASS
 from ..framer.base import FramerBase, FramerType
-from ..pdu import DecodePDU, ModbusPdu
+from ..pdu import DecodePDU, DefinePDU, ModbusPdu
 from .mixin import ModbusClientMixin
 
 
@@ -47,7 +47,7 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
 
     def register(self, custom_class: type[ModbusPdu]) -> None:
         """Register a custom PDU with the frame decoder."""
-        DecodePDU.add_pdu(custom_class)
+        DefinePDU.add_pdu(custom_class)
 
     def execute(
         self, no_response_expected: bool, request: ModbusPdu

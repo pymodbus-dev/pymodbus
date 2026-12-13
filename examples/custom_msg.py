@@ -12,7 +12,7 @@ implementation from pymodbus::
 
 import asyncio
 
-from pymodbus import FramerType
+from pymodbus import DefinePDU, FramerType, ModbusPdu
 from pymodbus.client import AsyncModbusTcpClient as ModbusClient
 from pymodbus.server import ServerAsyncStop, StartAsyncTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
@@ -25,8 +25,13 @@ from pymodbus.simulator import DataType, SimData, SimDevice
 # Since the function code is already registered with the decoder,
 # this will be decoded as a read coil response. If you implement a new
 # method that is not currently implemented, you must register the request
-# and response with the active DecodePDU object.
+# and response with the decorator @DefinePDU.add.
 # --------------------------------------------------------------------------- #
+@DefinePDU.add
+class MyPdu(ModbusPdu):
+    """Make private class."""
+
+    function_code = 0x79
 
 
 # --------------------------------------------------------------------------- #

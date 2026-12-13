@@ -4,6 +4,7 @@ Released under the BSD license
 """
 
 __all__ = [
+    "DefinePDU",
     "FramerType",
     "Log",
     "ModbusDeviceIdentification",
@@ -20,7 +21,7 @@ __all__ = [
 from .exceptions import ModbusException, ModbusIOException
 from .framer.base import FramerType
 from .logging import Log, pymodbus_apply_logging_config
-from .pdu import ModbusDeviceIdentification, ModbusPdu, StoreGet, StoreSet
+from .pdu import DefinePDU, ModbusDeviceIdentification, ModbusPdu, StoreGet, StoreSet
 
 
 __version__ = "4.0.0dev18"

@@ -5,6 +5,7 @@ Released under the BSD license
 
 __all__ = [
     "DefinePDU",
+    "ExcCodes",
     "FramerType",
     "Log",
     "ModbusDeviceIdentification",
@@ -18,6 +19,7 @@ __all__ = [
     "pymodbus_apply_logging_config",
 ]
 
+from .constants import ExcCodes
 from .exceptions import ModbusException, ModbusIOException
 from .framer.base import FramerType
 from .logging import Log, pymodbus_apply_logging_config

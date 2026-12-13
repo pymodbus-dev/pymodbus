@@ -48,6 +48,12 @@ class DefinePDU:
                 cls.pdu_sub_table[pdu.function_code] = {}
             cls.pdu_sub_table[pdu.function_code][pdu.sub_function_code] = pdu
 
+    @classmethod
+    def add(cls, pdu: type[ModbusPdu]) -> type[ModbusPdu]:
+        """Add pdu class to function table."""
+        cls.add_pdu(pdu)
+        return pdu
+
 
 class ModbusPdu:
     """Base class for all Modbus messages."""

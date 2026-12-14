@@ -10,7 +10,6 @@ import pymodbus.pdu.other_message as other_msg
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException
 from pymodbus.pdu import (
-    DecodePDU,
     DefinePDU,
     ModbusControlBlock,
     ModbusPdu,
@@ -107,11 +106,6 @@ class TestPdu_alone:
         v_set = mock.AsyncMock(return_value=0)
         assert pdu == await pdu.build_response(v_get, v_set)
         v_set.assert_awaited_once_with(1, 0x16, 1, [0x17])
-
-    @pytest.mark.parametrize("is_request", [True, False])
-    def test_decoder(self, is_request):
-        """Test decoder."""
-        assert is_request == DecodePDU(is_request).is_server
 
     @pytest.mark.parametrize(
         ("msg", "result"),

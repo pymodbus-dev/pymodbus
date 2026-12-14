@@ -10,7 +10,6 @@ from pymodbus.framer.base import (
     FramerRTU,
     FramerSocket,
 )
-from pymodbus.pdu import DecodePDU
 
 
 TEST_MESSAGE = b"\x7b\x01\x03\x00\x00\x00\x05\x85\xc9\x7d"
@@ -22,10 +21,9 @@ class TestExtras:
     def setup_method(self):
         """Set up the test environment."""
         self.client = None
-        self.decoder = DecodePDU(True)
-        self._tcp = FramerSocket(self.decoder)
-        self._rtu = FramerRTU(self.decoder)
-        self._ascii = FramerAscii(self.decoder)
+        self._tcp = FramerSocket(True)
+        self._rtu = FramerRTU(True)
+        self._ascii = FramerAscii(True)
 
     def test_tcp_framer_transaction_half2(self):
         """Test a half completed tcp frame transaction."""
@@ -128,7 +126,7 @@ class TestExtras:
     def test_rtu_decode_exception(self):
         """Test that the RTU framer can decode errors."""
         msg = b"\x00\x90\x02\x9c\x01"
-        _, pdu = FramerRTU(DecodePDU(False)).handleFrame(msg, 0, 0)
+        _, pdu = FramerRTU(False).handleFrame(msg, 0, 0)
         assert pdu
 
     def test_tcp_framer_skip_wrong_dev_id_then_decode(self):
@@ -170,7 +168,7 @@ class TestExtras:
 
     async def test_device_info_wrong(self):
         """Test basic bit message encoding/decoding."""
-        handle = FramerRTU(DecodePDU(False))
+        handle = FramerRTU(False)
         msg = b"\x01\x2b\x0e\x01\x83\x00\x00\x03\x00\x08\x50\x79\x6d\x6f\x64\x62\x75\x73\x01\x02\x50\x4d\x02\x0a\x34\x2e"
         used_len, pdu = handle.handleFrame(msg, 1, 5)
         assert pdu is None

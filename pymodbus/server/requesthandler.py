@@ -46,7 +46,7 @@ class ServerRequestHandler(TransactionManager):
         self.server = owner
         self.running = False
         self.control = ModbusControlBlock(identity=owner.control.Identity)
-        framer = owner.framer(owner.decoder, self.control)
+        framer = owner.framer(owner.decoder.is_server, self.control)
         super().__init__(
             params,
             framer,

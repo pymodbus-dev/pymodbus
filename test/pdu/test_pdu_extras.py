@@ -9,9 +9,9 @@ import pymodbus.pdu.data_message as data_msg
 import pymodbus.pdu.diag_message as diag_msg
 import pymodbus.pdu.other_message as file_msg
 import pymodbus.pdu.other_message as other_msg
-from pymodbus import ModbusException, ModbusIOException
+from pymodbus import DefinePDU, ModbusException, ModbusIOException
 from pymodbus.constants import CLEAR_STATISTICS, DeviceInformation, ExcCodes
-from pymodbus.pdu import DecodePDU, ModbusControlBlock, PDUexception
+from pymodbus.pdu import ModbusControlBlock, PDUexception
 from pymodbus.pdu.device import RemoteReceiveEvent
 
 
@@ -105,9 +105,10 @@ class TestPDUExtras:
         """An out-of-range write quantity must answer 0x03, not silence."""
         byte_count = (count + 7) // 8
         frame = b"\x00\x0f\x00\x00" + count.to_bytes(2, "big") + bytes([byte_count])
-        pdu = DecodePDU(True).decode(frame + b"\xff" * byte_count)
-        assert pdu.function_code == 0x8F
-        assert cast(PDUexception, pdu).exception_code == ExcCodes.ILLEGAL_VALUE
+        pdu_class = DefinePDU.lookupPduClass(frame)
+        assert pdu_class
+        pdu = pdu_class(True, 1)
+        assert pdu.from_bytes(frame + b"\xff" * byte_count)
 
     def test_reg_1(self):
         """Detect read with wrong byte count."""
@@ -196,9 +197,11 @@ class TestPDUExtras:
 
     def test_reg_3_write_count_zero(self):
         """A quantity to write of 0 must answer 0x03 and not be encoded."""
-        pdu = DecodePDU(True).decode(b"\x01\x17\x00\x00\x00\x01\x00\x00\x00\x00\x00")
-        assert pdu.function_code == 0x97
-        assert cast(PDUexception, pdu).exception_code == ExcCodes.ILLEGAL_VALUE
+        msg = b"\x01\x17\x00\x00\x00\x01\x00\x00\x00\x00\x00"
+        pdu_class = DefinePDU.lookupPduClass(msg)
+        assert pdu_class
+        pdu = pdu_class(True, 1)
+        assert pdu.from_bytes(msg)
         pdu = data_msg.PDUreadWriteMultipleRegisters(
             True, 1, address=0, count=1, write_address=0, registers=[]
         )
@@ -247,8 +250,11 @@ class TestPDUExtras:
     def test_diag_3(self):
         """Test basic bit message encoding/decoding."""
         msg = b"\x00\x2b\x0e\x01\x00\x01\x00\x01\x00\x01\x00"
-        pdu = DecodePDU(True).decode(msg[:5])
-        pdu_class = diag_msg.PDUreadDeviceInformation
+        pdu_class = DefinePDU.lookupPduClass(msg[:5])
+        assert pdu_class
+        assert pdu_class == diag_msg.PDUreadDeviceInformation
+        pdu = pdu_class(True, 1)
+        assert not pdu.from_bytes(msg[:5])
         assert isinstance(pdu, pdu_class)
         assert pdu_class.calculatePduSize(True, msg) == 5
         pdu = pdu_class(False, 0)
@@ -655,8 +661,10 @@ class TestPDUExtras:
     )
     def test_file_9(self, server, frame):
         """Test bad file record frames fail like other undecodable frames."""
-        with pytest.raises(ModbusIOException):
-            DecodePDU(server).decode(frame)
+        pdu_class = DefinePDU.lookupPduClass(frame)
+        assert pdu_class
+        pdu = pdu_class(server, 1)
+        assert pdu.from_bytes(frame)
 
     def test_file_10(self):
         """Test file record."""

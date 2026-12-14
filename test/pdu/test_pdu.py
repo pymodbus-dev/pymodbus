@@ -1,6 +1,5 @@
 """Test pdu."""
 
-import logging
 from copy import copy
 from unittest import mock
 
@@ -99,35 +98,6 @@ class TestPdu_alone:
         for x in ("PDUexception", "dev_id", "function_code", "transaction_id"):
             assert x in x_str
 
-    @pytest.mark.parametrize(
-        "msg",
-        [
-            b"\x01\x03\x00\x00\x00\x7e",  # read holding registers, quantity 126
-            b"\x01\x01\x00\x00\x00\x00",  # read coils, quantity 0
-            b"\x01\x05\x00\x00\x12\x34",  # write coil, invalid value
-            b"\x01\x08\x00\x15\x00\x05",  # get/clear modbus plus, invalid operation
-        ],
-    )
-    async def test_decode_invalid_value_response(self, msg):
-        """Test invalid quantity/value is answered with ILLEGAL_VALUE."""
-        pdu = DecodePDU(True).decode(msg)
-        assert isinstance(pdu, PDUexception)
-        x = await pdu.build_response(
-            mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
-        )
-        assert isinstance(x, PDUexception)
-        assert x.exception_code == ExcCodes.ILLEGAL_VALUE
-        assert x.function_code == msg[1] | 0x80
-
-    async def test_decode_exception_request(self):
-        """Test exception frame received by a server is returned unmodified."""
-        pdu = DecodePDU(True).decode(b"\x01\x84\x04")
-        x = await pdu.build_response(
-            mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
-        )
-        assert isinstance(x, PDUexception)
-        assert x.exception_code == ExcCodes.DEVICE_FAILURE
-
     async def test_mask_write_register_store(self):
         """Test mask write register stores the masked value (spec 6.16 example)."""
         pdu = reg_msg.PDUmaskWriteRegister(
@@ -151,6 +121,7 @@ class TestPdu_alone:
             (b"\x01\x2b\x0e\x01\x02", PDUreadDeviceInformation),
             (b"\x09\x79\x01", None),
             (b"\x09\x79", None),
+            (b"\x09", None),
             (b"\x08\x00\xf0\xf0\x00", None),
         ],
     )
@@ -165,14 +136,6 @@ class TestPdu_alone:
     def test_decoder_methods(self, is_request):
         """Test decoder."""
         msg = b"\x01\x01\x00\x75\x00\x03" if is_request else b"\x01\x01\x01\x03"
-        with pytest.raises(ModbusIOException):
-            DecodePDU(is_request).decode(b"")
-        with pytest.raises(ModbusIOException):
-            DecodePDU(is_request).decode(b"\x01\x79")
-        with pytest.raises(ModbusIOException):
-            DecodePDU(is_request).decode(b"\x01\x01\x01")
-        assert isinstance(DecodePDU(is_request).decode(msg), PDUreadCoils)
-        assert isinstance(DecodePDU(is_request).decode(b"\x01\x81\x02"), PDUexception)
         pdu_class = DefinePDU.lookupPduClass(msg)
         assert pdu_class
         assert len(msg) == pdu_class.calculatePduSize(is_request, msg)
@@ -253,12 +216,6 @@ class TestPdu_alone:
         """Test a frame shorter than the minimum PDU is not reported as complete."""
         assert not pdu.calculatePduSize(is_request, frame)
 
-    @pytest.mark.parametrize(("frame"), [b"", b"\x01", b"NO FRAME"])
-    def test_decoder_bad_frame(self, frame):
-        """Test lookup bad frames."""
-        with pytest.raises(ModbusIOException):
-            DecodePDU(True).decode(frame)
-
     @pytest.mark.parametrize(
         ("is_server", "frame", "text"),
         [
@@ -276,11 +233,13 @@ class TestPdu_alone:
             ),
         ],
     )
-    def test_decoder_debug_log_braces(self, caplog, is_server, frame, text):
+    def test_decoder_debug_log_braces(self, is_server, frame, text):
         """Test decode logs a PDU with braces in its text at debug level."""
-        with caplog.at_level(logging.DEBUG, logger="pymodbus.logging"):
-            DecodePDU(is_server).decode(frame)
-        assert text in caplog.text
+        pdu_class = DefinePDU.lookupPduClass(frame)
+        assert pdu_class
+        pdu = pdu_class(is_server, 1)
+        pdu.from_bytes(frame)
+        assert text in str(pdu)
 
     @pytest.mark.parametrize("pack", ["pack", "pack8", "unpack"])
     @pytest.mark.parametrize(
@@ -584,25 +543,6 @@ class TestPdus:
         pdu, _api, _params, msg, _params2, _msg = paramPDU
         result = DefinePDU.lookupPduClass(msg)
         assert result == pdu
-
-    @pytest.mark.parametrize("is_request", [True, False])
-    @pytest.mark.parametrize("cases", ["decode", "calc"])
-    def test_decoder(self, is_request, cases, paramPDU):
-        """Test decoder."""
-        if is_request:
-            pdu, _api, _params, msg, _params2, _msg = paramPDU
-        else:
-            pdu, _api, _params2, _msg, _params, msg = paramPDU
-        match cases:
-            case "decode":
-                x_pdu = DecodePDU(is_request).decode(msg)
-                assert isinstance(x_pdu, pdu)
-            case "calc":
-                x = pdu(is_request, 1)
-                x.from_bytes(msg)
-                assert len(msg) == pdu.calculatePduSize(is_request, msg)
-            case _:  # pragma: no cover
-                raise TypeError("Test case not handled!")
 
     async def test_roundtrip(self, paramPDU):
         """Ensure that __init__ runs correctly."""

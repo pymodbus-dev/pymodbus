@@ -8,7 +8,6 @@ from typing import Any, TypeAlias
 
 from ..constants import MAX_TRANSACTION_ID, ExcCodes
 from ..exceptions import ModbusIOException
-from ..logging import Log
 from .device import ModbusControlBlock
 
 
@@ -187,23 +186,3 @@ class DecodePDU:  # pylint: disable=too-few-public-methods
     def __init__(self, is_server: bool) -> None:
         """Initialize function_tables."""
         self.is_server = is_server
-
-    def decode(self, data: bytes) -> ModbusPdu:
-        """Decode a frame."""
-        if not data:
-            raise ModbusIOException("Cannot decode empty frame")
-        if not (pdu_class := DefinePDU.lookupPduClass(data)):
-            function_code = int(data[1]) if len(data) > 1 else 0
-            raise ModbusIOException("Unknown response ", function_code=function_code)
-        if pdu_class == PDUexception:
-            pdu = PDUexception(data[0], data[1], ExcCodes.ILLEGAL_FUNCTION)
-        else:
-            pdu = pdu_class(self.is_server, 0)
-        if len(data) != pdu.calculatePduSize(self.is_server, data):
-            raise ModbusIOException("Unknown response ", function_code=int(data[1]))
-        if txt := pdu.from_bytes(data):
-            Log.debug("cannot decode PDU {} reason: {}", pdu, txt)
-            pdu = PDUexception(0, data[1], ExcCodes.ILLEGAL_VALUE)
-        else:
-            Log.debug("decoded PDU {}", pdu)
-        return pdu

@@ -175,7 +175,6 @@ class TestSyncClientLoop:
             assert client.connect()
             async_client = client._async_client  # pylint: disable=protected-access
             assert async_client
-            assert async_client.ctx.framer.decoder is client.framer.decoder
 
         await asyncio.to_thread(run)
 

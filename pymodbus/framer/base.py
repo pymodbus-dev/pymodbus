@@ -116,7 +116,7 @@ class FramerBase:
                 Log.debug(f"cannot decode PDU {pdu} reason: {txt}")
                 pdu = PDUexception(0, frame_data[1], ExcCodes.ILLEGAL_VALUE)
             else:
-                Log.debug("decoded PDU {}", pdu)
+                Log.debug(f"decoded PDU {pdu}")
             pdu.dev_id = dev_id
             pdu.transaction_id = tid
             return used_len, pdu

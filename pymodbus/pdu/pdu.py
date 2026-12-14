@@ -178,11 +178,3 @@ class PDUexception(ModbusPdu):
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get from datastore."""
         return self
-
-
-class DecodePDU:  # pylint: disable=too-few-public-methods
-    """Decode pdu requests/responses (server/client)."""
-
-    def __init__(self, is_server: bool) -> None:
-        """Initialize function_tables."""
-        self.is_server = is_server

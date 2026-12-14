@@ -13,7 +13,6 @@ from ..framer import FRAMER_NAME_TO_CLASS
 from ..framer.base import FramerType
 from ..logging import Log
 from ..pdu import (
-    DecodePDU,
     ModbusControlBlock,
     ModbusDeviceIdentification,
     ModbusPdu,
@@ -54,7 +53,6 @@ class ModbusBaseServer(ModbusProtocol):
             True,
         )
         self.loop = asyncio.get_running_loop()
-        self.decoder = DecodePDU(True)
         self.context: ModbusServerContext | SimCore
         if not isinstance(context, ModbusServerContext):
             self.context = SimCore(context)

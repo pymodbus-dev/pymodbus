@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import struct
 from dataclasses import dataclass
 from typing import TypeAlias, cast
@@ -20,6 +21,8 @@ SimValueType: TypeAlias = (
     | list[bytes]
     | list[bool]
 )
+
+FLOAT32_MAX = 3.4028234663852886e38  # largest finite value of struct format "f"
 
 
 @dataclass
@@ -159,7 +162,7 @@ class SimData:
         """Check all parameters."""
         self.__check_simple()
         x_values = self.values if isinstance(self.values, list) else [self.values]
-        x_datatype, _x_struct, _x_len = SimUtils.DATATYPE_STRUCT[self.datatype]
+        x_datatype, x_struct, _x_len = SimUtils.DATATYPE_STRUCT[self.datatype]
         if self.datatype == DataType.BITS:
             x_datatype = bool if isinstance(x_values[0], bool) else int
         for x_value in x_values:
@@ -173,6 +176,22 @@ class SimData:
                 raise TypeError(f"values= {x_value} is not {x_datatype!s}")
             if x_datatype is str and not x_value:
                 raise TypeError("values= cannot contain empty string")
+            if x_datatype is int:
+                # BITS holds registers (16 bit), other ints follow the struct format.
+                x_bits = 8 * struct.calcsize(
+                    "H" if self.datatype == DataType.BITS else x_struct
+                )
+                x_signed = self.datatype != DataType.BITS and x_struct.islower()
+                x_min = -(1 << (x_bits - 1)) if x_signed else 0
+                x_max = (1 << (x_bits - x_signed)) - 1
+                if not x_min <= cast(int, x_value) <= x_max:
+                    raise TypeError(f"values= {x_value} is outside {x_min}..{x_max}")
+            if (
+                self.datatype == DataType.FLOAT32
+                and math.isfinite(cast(float, x_value))
+                and abs(cast(float, x_value)) > FLOAT32_MAX
+            ):
+                raise TypeError(f"values= {x_value} is outside FLOAT32 range")
 
     def __post_init__(self) -> None:
         """Define a group of registers."""

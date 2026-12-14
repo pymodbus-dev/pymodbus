@@ -150,6 +150,7 @@ class TestSimData:
             (65535, DataType.BITS),
             (3.4028234663852886e38, DataType.FLOAT32),
             (1e300, DataType.FLOAT64),
+            (float("inf"), DataType.FLOAT32),
         ],
     )
     def test_simdata_value_range_limit(self, value, value_type):

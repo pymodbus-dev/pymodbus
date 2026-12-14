@@ -12,7 +12,7 @@ from enum import Enum
 
 from ..exceptions import ModbusIOException
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusControlBlock, ModbusPdu
+from ..pdu import DecodePDU, DefinePDU, ModbusControlBlock, ModbusPdu
 
 
 class FramerType(str, Enum):
@@ -38,6 +38,7 @@ class FramerBase:
         """Initialize a ADU (framer) instance."""
         self.decoder = decoder
         self.control = control or ModbusControlBlock()
+        self.is_request = decoder.is_server
 
     def intern_decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU.
@@ -238,8 +239,17 @@ class FramerRTU(FramerBase):
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
                 return 0, 0, 0, self.EMPTY
             dev_id = int(data[used_len])
+            if not (pdu_class := DefinePDU.lookupPduClass(data[used_len:])):
+                Log.error(
+                    "Frame - unknown function code, skipping 1 byte to try again."
+                )
+                continue
             if (
-                not (size := self.decoder.calculatePduSize(data[used_len:-2]))
+                not (
+                    size := pdu_class.calculatePduSize(
+                        self.is_request, data[used_len:-2]
+                    )
+                )
                 or data_len < size + 2
             ):
                 Log.debug(

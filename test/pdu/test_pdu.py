@@ -61,7 +61,7 @@ class TestPdu_alone:
         ):
             assert x in x_str
         assert pdu.decode_sub_function_code(b"") == -1
-        assert pdu.calculatePduSize(b"") == 2
+        assert pdu.calculatePduSize(True, b"") == 2
         pdu.function_code = 7
         assert pdu.preamble() == b"\x01\x07"
         pdu.from_bytes(b"\x09\x05")
@@ -83,13 +83,13 @@ class TestPdu_alone:
         assert pdu.function_code == 0x81
         assert pdu.exception_code == ExcCodes.ILLEGAL_ADDRESS
         assert pdu.isError()
-        assert not pdu.calculatePduSize(b"\x00\x81")
+        assert not pdu.calculatePduSize(True, b"\x00\x81")
         assert pdu.to_bytes() == b"\x02\x81\x02"
         assert not pdu.from_bytes(b"\x03\x84\x04")
         assert pdu.dev_id == 2
         assert pdu.function_code == 0x84
         assert pdu.exception_code == ExcCodes.DEVICE_FAILURE
-        assert pdu.calculatePduSize(b"\x01\x81\x05") == 3
+        assert pdu.calculatePduSize(True, b"\x01\x81\x05") == 3
         x = await pdu.build_response(
             mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
         )
@@ -173,11 +173,13 @@ class TestPdu_alone:
             DecodePDU(is_request).decode(b"\x01\x01\x01")
         assert isinstance(DecodePDU(is_request).decode(msg), PDUreadCoils)
         assert isinstance(DecodePDU(is_request).decode(b"\x01\x81\x02"), PDUexception)
-        assert len(msg) == DecodePDU(is_request).calculatePduSize(msg)
-        assert DecodePDU(is_request).calculatePduSize(b"\x01\x79") == 0
-        assert DecodePDU(is_request).calculatePduSize(b"\x01\x01\x01") == 0
-        assert DecodePDU(is_request).calculatePduSize(b"\x01\x01\x01") == 0
-        assert DecodePDU(is_request).calculatePduSize(b"\x01\x81") == 0
+        pdu_class = DefinePDU.lookupPduClass(msg)
+        assert pdu_class
+        assert len(msg) == pdu_class.calculatePduSize(is_request, msg)
+        assert pdu_class.calculatePduSize(is_request, b"\x01\x79") == 0
+        assert pdu_class.calculatePduSize(is_request, b"\x01\x01\x01") == 0
+        assert pdu_class.calculatePduSize(is_request, b"\x01\x01\x01") == 0
+        assert pdu_class.calculatePduSize(is_request, b"\x01\x81") == 0
 
     @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
@@ -229,9 +231,9 @@ class TestPdu_alone:
     )
     def test_calculate_pdu_size_minimum(self, pdu, is_request, frame):
         """Test the shortest valid frame is complete, and anything shorter is not."""
-        assert pdu(is_request, 1).calculatePduSize(frame) == len(frame)
+        assert pdu.calculatePduSize(is_request, frame) == len(frame)
         for length in range(len(frame)):
-            assert not pdu(is_request, 1).calculatePduSize(frame[:length])
+            assert not pdu.calculatePduSize(is_request, frame[:length])
 
     @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
@@ -249,7 +251,7 @@ class TestPdu_alone:
     )
     def test_calculate_pdu_size_below_minimum(self, pdu, is_request, frame):
         """Test a frame shorter than the minimum PDU is not reported as complete."""
-        assert not pdu(is_request, 1).calculatePduSize(frame)
+        assert not pdu.calculatePduSize(is_request, frame)
 
     @pytest.mark.parametrize(("frame"), [b"", b"\x01", b"NO FRAME"])
     def test_decoder_bad_frame(self, frame):
@@ -557,7 +559,7 @@ class TestPdus:
         else:
             pdu, _api, _params2, _msg, _params, msg = paramPDU
         x = pdu(is_request, 1)
-        assert len(msg) == x.calculatePduSize(msg)
+        assert len(msg) == pdu.calculatePduSize(is_request, msg)
         if not hasattr(x, "verify"):
             return
         x.from_bytes(msg)
@@ -574,8 +576,8 @@ class TestPdus:
             assert isinstance(x.verify(), str)
         x.count = org_count
         assert not x.verify()
-        assert not x.calculatePduSize(msg[:2])
-        assert not x.calculatePduSize(msg[:-1])
+        assert not pdu.calculatePduSize(is_request, msg[:2])
+        assert not pdu.calculatePduSize(is_request, msg[:-1])
 
     def test_decoder_lookup(self, paramPDU):
         """Test decoder."""
@@ -598,7 +600,7 @@ class TestPdus:
             case "calc":
                 x = pdu(is_request, 1)
                 x.from_bytes(msg)
-                assert len(msg) == DecodePDU(is_request).calculatePduSize(msg)
+                assert len(msg) == pdu.calculatePduSize(is_request, msg)
             case _:  # pragma: no cover
                 raise TypeError("Test case not handled!")
 

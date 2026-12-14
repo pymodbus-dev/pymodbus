@@ -113,9 +113,10 @@ class ModbusPdu:
         _ = data
         return -1
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
-        _ = data
+        _ = data, is_request
         return 2
 
     def preamble(self) -> bytes:
@@ -159,8 +160,10 @@ class PDUexception(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", exception_code={self.exception_code}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         if len(data) < 3:
             return 0
         return 3
@@ -178,7 +181,7 @@ class PDUexception(ModbusPdu):
         return self
 
 
-class DecodePDU:
+class DecodePDU:  # pylint: disable=too-few-public-methods
     """Decode pdu requests/responses (server/client)."""
 
     def __init__(self, is_server: bool) -> None:
@@ -196,7 +199,7 @@ class DecodePDU:
             pdu = PDUexception(data[0], data[1], ExcCodes.ILLEGAL_FUNCTION)
         else:
             pdu = pdu_class(self.is_server, 0)
-        if len(data) != pdu.calculatePduSize(data):
+        if len(data) != pdu.calculatePduSize(self.is_server, data):
             raise ModbusIOException("Unknown response ", function_code=int(data[1]))
         if txt := pdu.from_bytes(data):
             Log.debug("cannot decode PDU {} reason: {}", pdu, txt)
@@ -204,13 +207,3 @@ class DecodePDU:
         else:
             Log.debug("decoded PDU {}", pdu)
         return pdu
-
-    def calculatePduSize(self, data: bytes) -> int:
-        """Calculate the size of a PDU."""
-        if not (pdu_class := DefinePDU.lookupPduClass(data)):
-            return 0
-        if pdu_class == PDUexception:
-            pdu = PDUexception(0, 0, 0)
-        else:
-            pdu = pdu_class(self.is_server, 0)
-        return pdu.calculatePduSize(data)

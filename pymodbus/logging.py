@@ -132,6 +132,8 @@ class Log:
     @classmethod
     def build_msg(cls, txt: str, *args: Any) -> str | None:
         """Build message."""
+        if not args:
+            return txt
         string_args = []
         count_args = len(args) - 1
         skip = False

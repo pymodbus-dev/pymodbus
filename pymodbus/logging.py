@@ -157,7 +157,7 @@ class Log:
                 else:
                     string_args.append(args[i])
             log_text = txt.format(*string_args)
-        if log_text  != cls.last_log_text:
+        if log_text != cls.last_log_text:
             cls.last_log_text = log_text
             cls.repeat_log = False
             return log_text

@@ -10,9 +10,10 @@ from __future__ import annotations
 from binascii import a2b_hex, b2a_hex
 from enum import Enum
 
+from ..constants import ExcCodes
 from ..exceptions import ModbusIOException
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusControlBlock, ModbusPdu
+from ..pdu import DefinePDU, ModbusControlBlock, ModbusPdu, PDUexception
 
 
 class FramerType(str, Enum):
@@ -32,12 +33,12 @@ class FramerBase:
 
     def __init__(
         self,
-        decoder: DecodePDU,
+        is_request: bool,
         control: ModbusControlBlock | None = None,
     ) -> None:
         """Initialize a ADU (framer) instance."""
-        self.decoder = decoder
         self.control = control or ModbusControlBlock()
+        self.is_request = is_request
 
     def intern_decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU.
@@ -86,23 +87,36 @@ class FramerBase:
             used_len += data_len
             if not data_len or not frame_data:
                 return used_len, None
-            if exp_devid and dev_id != exp_devid:
+            if (exp_devid and dev_id != exp_devid) or (
+                exp_tid and tid and tid != exp_tid
+            ):
                 Log.error(
-                    f"ERROR: request ask for id={exp_devid} but got id={dev_id}, Skipping."
+                    f"ERROR: expected dev_id, transaction_id={exp_devid}, {exp_tid} but got {dev_id}, {tid}, Skipping."
                 )
                 continue
-            if exp_tid and tid and tid != exp_tid:
-                Log.error(
-                    f"ERROR: request ask for transaction_id={exp_tid} but got id={tid}, Skipping."
+            function_code = int(frame_data[1]) if len(frame_data) > 1 else 0
+            if not (pdu_class := DefinePDU.lookupPduClass(frame_data)) or (
+                len(frame_data)
+                != pdu_class.calculatePduSize(self.is_request, frame_data)
+            ):
+                raise ModbusIOException(
+                    "Unknown response ",
+                    function_code=function_code,
+                    transaction_id=tid,
+                    dev_id=dev_id,
+                    used_len=used_len,
                 )
-                continue
-            try:
-                pdu = self.decoder.decode(frame_data)
-            except ModbusIOException as exc:
-                exc.transaction_id = tid
-                exc.dev_id = dev_id
-                exc.used_len = used_len
-                raise exc
+            if pdu_class == PDUexception:
+                pdu = PDUexception(
+                    frame_data[0], frame_data[1], ExcCodes.ILLEGAL_FUNCTION
+                )
+            else:
+                pdu = pdu_class(self.is_request, 0)
+            if txt := pdu.from_bytes(frame_data):
+                Log.debug(f"cannot decode PDU {pdu} reason: {txt}")
+                pdu = PDUexception(0, frame_data[1], ExcCodes.ILLEGAL_VALUE)
+            else:
+                Log.debug(f"decoded PDU {pdu}")
             pdu.dev_id = dev_id
             pdu.transaction_id = tid
             return used_len, pdu
@@ -238,8 +252,17 @@ class FramerRTU(FramerBase):
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
                 return 0, 0, 0, self.EMPTY
             dev_id = int(data[used_len])
+            if not (pdu_class := DefinePDU.lookupPduClass(data[used_len:])):
+                Log.error(
+                    "Frame - unknown function code, skipping 1 byte to try again."
+                )
+                continue
             if (
-                not (size := self.decoder.calculatePduSize(data[used_len:-2]))
+                not (
+                    size := pdu_class.calculatePduSize(
+                        self.is_request, data[used_len:-2]
+                    )
+                )
                 or data_len < size + 2
             ):
                 Log.debug(

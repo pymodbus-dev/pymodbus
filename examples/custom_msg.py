@@ -56,10 +56,11 @@ class MyPdu(ModbusPdu):
             + f"address={self.address}, count={self.count}, registers={self.registers}"
         )
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request:
+        if is_request:
             return 6
         return 0 if lx < (leff := int(data[2]) + 3) else leff
 

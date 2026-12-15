@@ -6,7 +6,7 @@ from typing import Self
 
 from ..framer import FRAMER_NAME_TO_CLASS
 from ..framer.base import FramerBase, FramerType
-from ..pdu import DecodePDU, ModbusPdu
+from ..pdu import ModbusPdu
 from .mixin import ModbusClientMixin
 
 
@@ -32,12 +32,8 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
         """
         super().__init__()
         try:
-            self.framer_client: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(
-                DecodePDU(False)
-            )
-            self.framer_server: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(
-                DecodePDU(True)
-            )
+            self.framer_client: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False)
+            self.framer_server: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(True)
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
         if not 0 <= dev_id <= 255:

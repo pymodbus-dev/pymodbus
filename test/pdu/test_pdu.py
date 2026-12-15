@@ -1,6 +1,5 @@
 """Test pdu."""
 
-import logging
 from copy import copy
 from unittest import mock
 
@@ -11,7 +10,6 @@ import pymodbus.pdu.other_message as other_msg
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException
 from pymodbus.pdu import (
-    DecodePDU,
     DefinePDU,
     ModbusControlBlock,
     ModbusPdu,
@@ -61,7 +59,7 @@ class TestPdu_alone:
         ):
             assert x in x_str
         assert pdu.decode_sub_function_code(b"") == -1
-        assert pdu.calculatePduSize(b"") == 2
+        assert pdu.calculatePduSize(True, b"") == 2
         pdu.function_code = 7
         assert pdu.preamble() == b"\x01\x07"
         pdu.from_bytes(b"\x09\x05")
@@ -83,13 +81,13 @@ class TestPdu_alone:
         assert pdu.function_code == 0x81
         assert pdu.exception_code == ExcCodes.ILLEGAL_ADDRESS
         assert pdu.isError()
-        assert not pdu.calculatePduSize(b"\x00\x81")
+        assert not pdu.calculatePduSize(True, b"\x00\x81")
         assert pdu.to_bytes() == b"\x02\x81\x02"
         assert not pdu.from_bytes(b"\x03\x84\x04")
         assert pdu.dev_id == 2
         assert pdu.function_code == 0x84
         assert pdu.exception_code == ExcCodes.DEVICE_FAILURE
-        assert pdu.calculatePduSize(b"\x01\x81\x05") == 3
+        assert pdu.calculatePduSize(True, b"\x01\x81\x05") == 3
         x = await pdu.build_response(
             mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
         )
@@ -98,35 +96,6 @@ class TestPdu_alone:
         x_str = str(pdu)
         for x in ("PDUexception", "dev_id", "function_code", "transaction_id"):
             assert x in x_str
-
-    @pytest.mark.parametrize(
-        "msg",
-        [
-            b"\x01\x03\x00\x00\x00\x7e",  # read holding registers, quantity 126
-            b"\x01\x01\x00\x00\x00\x00",  # read coils, quantity 0
-            b"\x01\x05\x00\x00\x12\x34",  # write coil, invalid value
-            b"\x01\x08\x00\x15\x00\x05",  # get/clear modbus plus, invalid operation
-        ],
-    )
-    async def test_decode_invalid_value_response(self, msg):
-        """Test invalid quantity/value is answered with ILLEGAL_VALUE."""
-        pdu = DecodePDU(True).decode(msg)
-        assert isinstance(pdu, PDUexception)
-        x = await pdu.build_response(
-            mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
-        )
-        assert isinstance(x, PDUexception)
-        assert x.exception_code == ExcCodes.ILLEGAL_VALUE
-        assert x.function_code == msg[1] | 0x80
-
-    async def test_decode_exception_request(self):
-        """Test exception frame received by a server is returned unmodified."""
-        pdu = DecodePDU(True).decode(b"\x01\x84\x04")
-        x = await pdu.build_response(
-            mock.AsyncMock(return_value=[0]), mock.AsyncMock(return_value=0)
-        )
-        assert isinstance(x, PDUexception)
-        assert x.exception_code == ExcCodes.DEVICE_FAILURE
 
     async def test_mask_write_register_store(self):
         """Test mask write register stores the masked value (spec 6.16 example)."""
@@ -138,11 +107,6 @@ class TestPdu_alone:
         assert pdu == await pdu.build_response(v_get, v_set)
         v_set.assert_awaited_once_with(1, 0x16, 1, [0x17])
 
-    @pytest.mark.parametrize("is_request", [True, False])
-    def test_decoder(self, is_request):
-        """Test decoder."""
-        assert is_request == DecodePDU(is_request).is_server
-
     @pytest.mark.parametrize(
         ("msg", "result"),
         [
@@ -151,6 +115,7 @@ class TestPdu_alone:
             (b"\x01\x2b\x0e\x01\x02", PDUreadDeviceInformation),
             (b"\x09\x79\x01", None),
             (b"\x09\x79", None),
+            (b"\x09", None),
             (b"\x08\x00\xf0\xf0\x00", None),
         ],
     )
@@ -165,19 +130,13 @@ class TestPdu_alone:
     def test_decoder_methods(self, is_request):
         """Test decoder."""
         msg = b"\x01\x01\x00\x75\x00\x03" if is_request else b"\x01\x01\x01\x03"
-        with pytest.raises(ModbusIOException):
-            DecodePDU(is_request).decode(b"")
-        with pytest.raises(ModbusIOException):
-            DecodePDU(is_request).decode(b"\x01\x79")
-        with pytest.raises(ModbusIOException):
-            DecodePDU(is_request).decode(b"\x01\x01\x01")
-        assert isinstance(DecodePDU(is_request).decode(msg), PDUreadCoils)
-        assert isinstance(DecodePDU(is_request).decode(b"\x01\x81\x02"), PDUexception)
-        assert len(msg) == DecodePDU(is_request).calculatePduSize(msg)
-        assert DecodePDU(is_request).calculatePduSize(b"\x01\x79") == 0
-        assert DecodePDU(is_request).calculatePduSize(b"\x01\x01\x01") == 0
-        assert DecodePDU(is_request).calculatePduSize(b"\x01\x01\x01") == 0
-        assert DecodePDU(is_request).calculatePduSize(b"\x01\x81") == 0
+        pdu_class = DefinePDU.lookupPduClass(msg)
+        assert pdu_class
+        assert len(msg) == pdu_class.calculatePduSize(is_request, msg)
+        assert pdu_class.calculatePduSize(is_request, b"\x01\x79") == 0
+        assert pdu_class.calculatePduSize(is_request, b"\x01\x01\x01") == 0
+        assert pdu_class.calculatePduSize(is_request, b"\x01\x01\x01") == 0
+        assert pdu_class.calculatePduSize(is_request, b"\x01\x81") == 0
 
     @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
@@ -229,9 +188,9 @@ class TestPdu_alone:
     )
     def test_calculate_pdu_size_minimum(self, pdu, is_request, frame):
         """Test the shortest valid frame is complete, and anything shorter is not."""
-        assert pdu(is_request, 1).calculatePduSize(frame) == len(frame)
+        assert pdu.calculatePduSize(is_request, frame) == len(frame)
         for length in range(len(frame)):
-            assert not pdu(is_request, 1).calculatePduSize(frame[:length])
+            assert not pdu.calculatePduSize(is_request, frame[:length])
 
     @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
@@ -249,13 +208,7 @@ class TestPdu_alone:
     )
     def test_calculate_pdu_size_below_minimum(self, pdu, is_request, frame):
         """Test a frame shorter than the minimum PDU is not reported as complete."""
-        assert not pdu(is_request, 1).calculatePduSize(frame)
-
-    @pytest.mark.parametrize(("frame"), [b"", b"\x01", b"NO FRAME"])
-    def test_decoder_bad_frame(self, frame):
-        """Test lookup bad frames."""
-        with pytest.raises(ModbusIOException):
-            DecodePDU(True).decode(frame)
+        assert not pdu.calculatePduSize(is_request, frame)
 
     @pytest.mark.parametrize(
         ("is_server", "frame", "text"),
@@ -274,11 +227,13 @@ class TestPdu_alone:
             ),
         ],
     )
-    def test_decoder_debug_log_braces(self, caplog, is_server, frame, text):
+    def test_decoder_debug_log_braces(self, is_server, frame, text):
         """Test decode logs a PDU with braces in its text at debug level."""
-        with caplog.at_level(logging.DEBUG, logger="pymodbus.logging"):
-            DecodePDU(is_server).decode(frame)
-        assert text in caplog.text
+        pdu_class = DefinePDU.lookupPduClass(frame)
+        assert pdu_class
+        pdu = pdu_class(is_server, 1)
+        pdu.from_bytes(frame)
+        assert text in str(pdu)
 
     @pytest.mark.parametrize("pack", ["pack", "pack8", "unpack"])
     @pytest.mark.parametrize(
@@ -557,7 +512,7 @@ class TestPdus:
         else:
             pdu, _api, _params2, _msg, _params, msg = paramPDU
         x = pdu(is_request, 1)
-        assert len(msg) == x.calculatePduSize(msg)
+        assert len(msg) == pdu.calculatePduSize(is_request, msg)
         if not hasattr(x, "verify"):
             return
         x.from_bytes(msg)
@@ -574,33 +529,14 @@ class TestPdus:
             assert isinstance(x.verify(), str)
         x.count = org_count
         assert not x.verify()
-        assert not x.calculatePduSize(msg[:2])
-        assert not x.calculatePduSize(msg[:-1])
+        assert not pdu.calculatePduSize(is_request, msg[:2])
+        assert not pdu.calculatePduSize(is_request, msg[:-1])
 
     def test_decoder_lookup(self, paramPDU):
         """Test decoder."""
         pdu, _api, _params, msg, _params2, _msg = paramPDU
         result = DefinePDU.lookupPduClass(msg)
         assert result == pdu
-
-    @pytest.mark.parametrize("is_request", [True, False])
-    @pytest.mark.parametrize("cases", ["decode", "calc"])
-    def test_decoder(self, is_request, cases, paramPDU):
-        """Test decoder."""
-        if is_request:
-            pdu, _api, _params, msg, _params2, _msg = paramPDU
-        else:
-            pdu, _api, _params2, _msg, _params, msg = paramPDU
-        match cases:
-            case "decode":
-                x_pdu = DecodePDU(is_request).decode(msg)
-                assert isinstance(x_pdu, pdu)
-            case "calc":
-                x = pdu(is_request, 1)
-                x.from_bytes(msg)
-                assert len(msg) == DecodePDU(is_request).calculatePduSize(msg)
-            case _:  # pragma: no cover
-                raise TypeError("Test case not handled!")
 
     async def test_roundtrip(self, paramPDU):
         """Ensure that __init__ runs correctly."""

@@ -17,7 +17,7 @@ from pymodbus import FramerType
 from pymodbus.client.base import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
 from pymodbus.exceptions import ConnectionException, ModbusException
-from pymodbus.pdu import DecodePDU, ModbusControlBlock, ModbusPdu
+from pymodbus.pdu import ModbusControlBlock, ModbusPdu
 from pymodbus.transport import CommParams, CommType
 
 
@@ -166,9 +166,9 @@ class TestMixin:
         assert requests[0].to_bytes() == b"\x01\x08\x00\x03\x0a\x00"
         assert requests[1].to_bytes() == b"\x01\x08\x00\x03\x41\x00"
         control = ModbusControlBlock()
-        pdu = DecodePDU(True).decode(requests[1].to_bytes())
-        pdu.control = control
-        asyncio.run(pdu.build_response(None, None))
+        requests[1].from_bytes(requests[1].to_bytes())
+        requests[1].control = control
+        asyncio.run(requests[1].build_response(None, None))
         assert control.Delimiter == b"A"
 
     @pytest.mark.parametrize(("word_order"), ["big", "little", None])

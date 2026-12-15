@@ -44,8 +44,10 @@ class PDUdiagnostic(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", message={self.message}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         return 0 if len(data) < 6 else 6
 
     @classmethod
@@ -83,8 +85,10 @@ class PDUreturnQueryData(PDUdiagnostic):
 
     sub_function_code = 0x0000
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU, the data field has no fixed length."""
+        _ = is_request
         return 0 if (lx := len(data)) < 6 else lx
 
 
@@ -268,10 +272,11 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
         super().__init__(*args, **kwargs)
         self.getclear = getclear
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request or data[4:6] == CLEAR_STATISTICS:
+        if is_request or data[4:6] == CLEAR_STATISTICS:
             return 0 if lx < 6 else 6
         return 0 if lx < 8 or lx < (leff := 8 + data[7]) else leff
 
@@ -375,10 +380,11 @@ class PDUreadDeviceInformation(ModbusPdu):
             + f"space_left={self.space_left}, "
         )
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request:
+        if is_request:
             return 0 if lx < 5 else 5
         if lx < (size := 8):
             return 0

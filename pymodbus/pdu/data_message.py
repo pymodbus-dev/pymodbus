@@ -53,11 +53,12 @@ class PDUreadCoils(ModbusPdu):
             + f"address={self.address}, count={self.count}, bits={self.bits}"
         )
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         if (lx := len(data)) < 4:
             return 0
-        if self.is_request:
+        if is_request:
             return 0 if lx < 6 else 6
         leff = int(data[2]) + 3
         return 0 if lx < leff else leff
@@ -119,8 +120,10 @@ class PDUwriteSingleCoil(PDUreadCoils):
             return f"Invalid bits({self.bits})"
         return None
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         return 0 if len(data) < 6 else 6
 
     def to_bytes(self) -> bytes:
@@ -162,10 +165,11 @@ class PDUwriteMultipleCoils(PDUreadCoils):
     function_code = 15
     MAX_COUNT = 1968
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if not self.is_request:
+        if not is_request:
             return 0 if lx < 6 else 6
         return 0 if lx < 7 or lx < (leff := int(data[6]) + 7) else leff
 
@@ -250,11 +254,12 @@ class PDUreadHoldingRegisters(ModbusPdu):
             + f"address={self.address}, count={self.count}, registers={self.registers}"
         )
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         if (lx := len(data)) < 5:
             return 0
-        if self.is_request:
+        if is_request:
             if lx < 6:
                 return 0
             return 6
@@ -320,8 +325,10 @@ class PDUwriteSingleRegister(PDUreadHoldingRegisters):
             return f"Invalid registers({self.registers})"
         return None
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         return 0 if len(data) < 6 else 6
 
     def to_bytes(self) -> bytes:
@@ -369,10 +376,11 @@ class PDUwriteMultipleRegisters(PDUreadHoldingRegisters):
             return f"Invalid registers({self.registers})"
         return None
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if not self.is_request:
+        if not is_request:
             return 0 if lx < 6 else 6
         return 0 if lx < 7 or lx < (leff := int(data[6]) + 7) else leff
 
@@ -453,11 +461,12 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
             + f"address={self.address}, count={self.count}, write_address={self.write_address}, registers={self.registers}"
         )
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         if (lx := len(data)) < 5:
             return 0
-        if self.is_request:
+        if is_request:
             return 0 if lx < 11 or lx < (leff := int(data[10]) + 11) else leff
         return 0 if lx < (leff := int(data[2]) + 3) else leff
 
@@ -559,8 +568,10 @@ class PDUmaskWriteRegister(PDUreadHoldingRegisters):
         """Build representation of pdu."""
         return super().__str__() + f", and_mask={self.and_mask}, or_mask={self.or_mask}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         return 0 if len(data) < 8 else 8
 
     def to_bytes(self) -> bytes:

@@ -1,7 +1,6 @@
 """Framer."""
 
 __all__ = [
-    "DecodePDU",
     "DefinePDU",
     "FileRecord",
     "ModbusControlBlock",
@@ -24,7 +23,6 @@ from .device import (
 from .diag_message import PDUdiagnostic
 from .other_message import FileRecord, PDUreadExceptionStatus
 from .pdu import (
-    DecodePDU,
     DefinePDU,
     ModbusPdu,
     PDUexception,

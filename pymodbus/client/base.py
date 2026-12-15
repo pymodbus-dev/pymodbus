@@ -13,7 +13,7 @@ from ..exceptions import ConnectionException
 from ..framer import FRAMER_NAME_TO_CLASS
 from ..framer.base import FramerBase, FramerType
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusPdu
+from ..pdu import ModbusPdu
 from ..transaction import TransactionManager
 from ..transport import CommParams
 from .mixin import ModbusClientMixin
@@ -77,7 +77,7 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
             raise TypeError("Unknown framer") from exc
         self.ctx = TransactionManager(
             comm_params,
-            xframer(DecodePDU(False)),
+            xframer(False),
             retries,
             False,
             trace_packet,
@@ -181,7 +181,7 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
 
         # Common variables.
         try:
-            self.framer: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(DecodePDU(False))
+            self.framer: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False)
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
         self.transaction = TransactionManager(
@@ -271,7 +271,6 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         if not (factory := self._async_client_factory):
             raise TypeError(f"{self.__class__.__name__} has no async counterpart.")
         client = factory()  # pylint: disable=not-callable
-        client.ctx.framer.decoder = self.framer.decoder
         client.set_max_no_responses(self.transaction.max_until_disconnect)
         return client
 

@@ -133,29 +133,31 @@ class Log:
     def build_msg(cls, txt: str, *args: Any) -> str | None:
         """Build message."""
         if not args:
-            return txt
-        string_args = []
-        count_args = len(args) - 1
-        skip = False
-        for i in range(count_args + 1):
-            if skip:
-                skip = False
-                continue
-            if (
-                i < count_args
-                and isinstance(args[i + 1], str)
-                and args[i + 1].startswith(":")
-            ):
-                if args[i + 1] == ":hex":
-                    string_args.append(hexlify_packets(args[i]))
-                elif args[i + 1] == ":str":
-                    string_args.append(str(args[i]))
-                else:  # args[i + 1] == ":b2a":
-                    string_args.append(b2a_hex(args[i]).decode("utf-8"))
-                skip = True
-            else:
-                string_args.append(args[i])
-        if (log_text := txt.format(*string_args)) != cls.last_log_text:
+            log_text = txt
+        else:
+            string_args = []
+            count_args = len(args) - 1
+            skip = False
+            for i in range(count_args + 1):
+                if skip:
+                    skip = False
+                    continue
+                if (
+                    i < count_args
+                    and isinstance(args[i + 1], str)
+                    and args[i + 1].startswith(":")
+                ):
+                    if args[i + 1] == ":hex":
+                        string_args.append(hexlify_packets(args[i]))
+                    elif args[i + 1] == ":str":
+                        string_args.append(str(args[i]))
+                    else:  # args[i + 1] == ":b2a":
+                        string_args.append(b2a_hex(args[i]).decode("utf-8"))
+                    skip = True
+                else:
+                    string_args.append(args[i])
+            log_text = txt.format(*string_args)
+        if log_text  != cls.last_log_text:
             cls.last_log_text = log_text
             cls.repeat_log = False
             return log_text

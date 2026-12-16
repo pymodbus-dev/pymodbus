@@ -167,6 +167,8 @@ class SimDevice:
 
     def __check_block(self, block: list[SimData], use_bits: bool, name: str) -> None:
         """Check block content."""
+        if not block:
+            return
         x_block = sorted(block, key=lambda x: x.address)
         last_address = x_block[0].address - 1
         for entry in x_block:
@@ -219,6 +221,8 @@ class SimDevice:
 
     def __create_block(self, simdata: list[SimData]) -> SimRegs:
         """Create registers for device."""
+        if not simdata:
+            return (0, [0], [DataType.INVALID])
         flag_list: list[int] = []
         reg_list: list[int] = []
         start_address = simdata[0].address
@@ -235,6 +239,8 @@ class SimDevice:
 
     def __create_block_bits(self, simdata: list[SimData]) -> SimRegs:
         """Create registers for device."""
+        if not simdata:
+            return (0, [0], [DataType.INVALID])
         bit_list: list[bool] = []
         start_address = simdata[0].address
         if offset := start_address % 16:

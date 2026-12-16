@@ -74,9 +74,8 @@ class ServerRequestHandler(TransactionManager):
         while (left := limit - (monotonic() - self.last_request)) > 0.0:
             await asyncio.sleep(left)
         Log.info(
-            "Closing silent connection {}, nothing received for {} seconds",
-            self.comm_params.comm_name,
-            limit,
+            f"Closing silent connection {self.comm_params.comm_name}, "
+            f"nothing received for {limit} seconds"
         )
         self.silence_task = None
         self.close()

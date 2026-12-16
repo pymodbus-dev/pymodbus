@@ -54,7 +54,7 @@ class ModbusTcpServer(ModbusBaseServer):
         :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1-100)
         :param max_silence: Seconds a connection may stay silent before it is
-                        closed, 0 (default) to never close an idle connection
+                        closed (0 - 3600), 0 (default) to never close an idle connection
         """
         params = getattr(
             self,
@@ -127,7 +127,7 @@ class ModbusTlsServer(ModbusTcpServer):
         :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1 - 100)
         :param max_silence: Seconds a connection may stay silent before it is
-                        closed, 0 (default) to never close an idle connection
+                        closed (0 - 3600), 0 (default) to never close an idle connection
         """
         if not sslctx:
             raise TypeError(
@@ -198,7 +198,7 @@ class ModbusUdpServer(ModbusBaseServer):
         :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1 - 100)
         :param max_silence: Seconds a connection may stay silent before it is
-                        closed, 0 (default) to never close an idle connection
+                        closed (0 - 3600), 0 (default) to never close an idle connection
         """
         # ----------------
         params = CommParams(

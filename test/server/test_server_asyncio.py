@@ -441,7 +441,7 @@ class TestAsyncioServer:
             await self.start_server(do_forever=False, max_connections=limit, **args)
 
     @pytest.mark.parametrize("args", [{}, {"do_tls": True}, {"do_udp": True}])
-    @pytest.mark.parametrize("silence", [0.0, 0.5, 600.0])
+    @pytest.mark.parametrize("silence", [0.0, 0.5, 600.0, 3600.0])
     async def test_async_server_max_silence_param(self, args, silence):
         """Test the silence limit reaches the transport."""
         await self.start_server(do_forever=False, max_silence=silence, **args)
@@ -513,10 +513,11 @@ class TestAsyncioServer:
         assert handler.silence_task is None
 
     @pytest.mark.parametrize("args", [{}, {"do_tls": True}, {"do_udp": True}])
-    async def test_async_server_illegal_max_silence(self, args):
-        """Test a negative silence limit is rejected."""
+    @pytest.mark.parametrize("silence", [-1.0, 3600.1, 999999.0, float("nan")])
+    async def test_async_server_illegal_max_silence(self, args, silence):
+        """Test a silence limit outside the range, NaN included, is rejected."""
         with pytest.raises(ParameterException):
-            await self.start_server(do_forever=False, max_silence=-1.0, **args)
+            await self.start_server(do_forever=False, max_silence=silence, **args)
 
     # -----------------------------------------------------------------------#
     # Test ModbusTlsProtocol

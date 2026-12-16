@@ -24,6 +24,7 @@ from .requesthandler import ServerRequestHandler
 
 
 MAX_CONNECTIONS = 100
+MAX_SILENCE = 3600.0
 
 
 class ModbusBaseServer(ModbusProtocol):
@@ -49,8 +50,10 @@ class ModbusBaseServer(ModbusProtocol):
             raise ParameterException(
                 f"max_connections= must be between 0 and {MAX_CONNECTIONS}."
             )
-        if params.max_silence < 0.0:
-            raise ParameterException("max_silence= cannot be negative.")
+        if not 0.0 <= params.max_silence <= MAX_SILENCE:
+            raise ParameterException(
+                f"max_silence= must be between 0 and {MAX_SILENCE}."
+            )
         super().__init__(
             params,
             True,

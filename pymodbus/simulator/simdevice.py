@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import TypeAlias, cast
 
 from ..constants import ExcCodes
-from ..pdu.device import ModbusDeviceIdentification
+from ..pdu.device import ModbusControlBlock, ModbusDeviceIdentification
 from .simdata import SimData
 from .simutils import DataType, SimUtils
 
@@ -114,12 +114,17 @@ class SimDevice:
     #: .. tip:: use functools.partial to add extra parameters if needed.
     action: SimAction | None = None
 
+    #: Device control block, None uses the builtin control block.
+    mcb: ModbusControlBlock | None = None
+
     def __check_simple(self) -> None:
         """Check simple parameters."""
         if not isinstance(self.id, int) or not 0 <= self.id <= 255:
             raise TypeError("0 <= id < 255")
         if self.identity and not isinstance(self.identity, ModbusDeviceIdentification):
             raise TypeError("identity= must be a ModbusDeviceIdentification")
+        if self.mcb is not None and not isinstance(self.mcb, ModbusControlBlock):
+            raise TypeError("mcb= must be a ModbusControlBlock")
         if self.action and not (
             callable(self.action) and inspect.iscoroutinefunction(self.action)
         ):

@@ -440,7 +440,7 @@ class TestAsyncioServer:
         with pytest.raises(ParameterException):
             await self.start_server(do_forever=False, max_connections=limit, **args)
 
-    @pytest.mark.parametrize("args", [{}, {"do_tls": True}, {"do_udp": True}])
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
     @pytest.mark.parametrize("silence", [0.0, 0.5, 600.0, 3600.0])
     async def test_async_server_max_silence_param(self, args, silence):
         """Test the silence limit reaches the transport."""
@@ -472,6 +472,14 @@ class TestAsyncioServer:
 
         await asyncio.sleep(1.2)
         assert not self.server.active_connections
+
+        # The listener itself must survive and still answer a new client.
+        reader, writer2 = (await self.open_clients(1, do_tls=bool(args)))[0]
+        writer2.write(TEST_DATA)
+        assert await asyncio.wait_for(reader.read(11), timeout=1) == bytes.fromhex(
+            "0100000000050103020011"
+        )
+        writer2.close()
         writer.close()
 
     async def test_async_server_max_silence_restarts_on_a_request(self):
@@ -512,7 +520,16 @@ class TestAsyncioServer:
         assert not self.server.active_connections
         assert handler.silence_task is None
 
-    @pytest.mark.parametrize("args", [{}, {"do_tls": True}, {"do_udp": True}])
+    async def test_async_udp_server_has_no_max_silence(self):
+        """Test the udp server does not take a silence limit.
+
+        One protocol object serves every peer of a udp server, so there is no idle
+        connection to close - closing it would take the whole server down.
+        """
+        with pytest.raises(TypeError):
+            await self.start_server(do_forever=False, do_udp=True, max_silence=1.0)
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
     @pytest.mark.parametrize("silence", [-1.0, 3600.1, 999999.0, float("nan")])
     async def test_async_server_illegal_max_silence(self, args, silence):
         """Test a silence limit outside the range, NaN included, is rejected."""

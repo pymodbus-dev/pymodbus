@@ -204,6 +204,37 @@ class TestRequesthandler:
             assert not call.args[0].isError()
             assert call.args[0].registers == [17, 17]
 
+    async def test_rh_rtu_stray_byte_before_request(self):
+        """A stray byte before a request must not stop the rtu server."""
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.SERIAL,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            SimDevice(0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)),
+            False,
+            False,
+            None,
+            FramerType.RTU,
+            None,
+            None,
+            None,
+        )
+        handler = server.callback_new_connection()
+        handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        handler.data_received(b"\x00")
+        for _ in range(3):
+            handler.data_received(bytes.fromhex("010300000002c40b"))
+        await asyncio.sleep(0.1)
+        assert handler.pdu_send.call_count == 3
+        for call in handler.pdu_send.call_args_list:
+            assert not call.args[0].isError()
+            assert call.args[0].registers == [17, 17]
+
     async def test_rh_callback_exc(
         self,
         requesthandler,

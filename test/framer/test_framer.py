@@ -734,6 +734,28 @@ class TestFramerType:
             ),
             (
                 FramerType.RTU,
+                b"\x06\x00\x02\x01\x02\x00\x00\x01\x03",
+                [  # dummy char in stream, 2 x bad crc
+                    (6, b""),
+                ],
+            ),
+            (
+                FramerType.RTU,
+                b"\x06\x03\x02\x00\x01\x03\x00\x83\x02\x91\x31",
+                [  # bad crc, good CRC starting inside it
+                    (11, b"\x00\x83\x02"),
+                ],
+            ),
+            (
+                FramerType.RTU,
+                b"\x00\x83\x0a\x00\x00\x00\x83\x02\x91\x31",
+                [  # bad crc + good CRC after it
+                    (5, b""),
+                    (5, b"\x00\x83\x02"),
+                ],
+            ),
+            (
+                FramerType.RTU,
                 b"\x00\x83\x02\x91\x31\x00\x83\x02\x91\x31",
                 [  # double good crc
                     (5, b"\x00\x83\x02"),
@@ -893,6 +915,17 @@ class TestFramerType:
         used_len, pdu = framer.handleFrame(other + b"\x00", 2, 0)
         assert used_len == len(other)
         assert not pdu
+
+    def test_rtu_frame_after_stray_byte(self):
+        """Test a stray byte before a frame does not hide the frame."""
+        framer = FramerRTU(True)
+        request = framer.buildFrame(
+            PDUreadHoldingRegisters(True, 1, address=0, count=2)
+        )
+        used_len, pdu = framer.handleFrame(b"\x00" + request, 0, 0)
+        assert used_len == len(request) + 1
+        assert pdu
+        assert pdu.dev_id == 1
 
     @pytest.mark.parametrize("msg", [b":ZZ0300010001FB\r\n", b":0Z0300010001FB\r\n"])
     def test_ascii_non_hex_device_id(self, msg):

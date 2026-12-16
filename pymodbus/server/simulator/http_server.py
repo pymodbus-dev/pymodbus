@@ -10,6 +10,7 @@ import json
 import os
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 
 with contextlib.suppress(ImportError):
@@ -31,6 +32,8 @@ if TYPE_CHECKING:
     from aiohttp import web
 
 MAX_FILTER = 1000
+
+LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 RESPONSE_INACTIVE = -1
 RESPONSE_NORMAL = 0
@@ -95,6 +98,9 @@ class ModbusSimulatorServer:
     - **"<addr>/api/calls"** call (function code / message) handling, HTML with GET, REST-API with post
     - **"<addr>/api/server"** server handling, HTML with GET, REST-API with post
 
+    api requests from another site (Sec-Fetch-Site or Origin header) are rejected,
+    and when bound to a loopback address, so are requests with a non loopback Host header.
+
     Example::
 
         from pymodbus import ModbusSimulatorServer
@@ -114,7 +120,7 @@ class ModbusSimulatorServer:
         self,
         modbus_server: str = "server",
         modbus_device: str = "device",
-        http_host: str = "0.0.0.0",
+        http_host: str = "localhost",
         http_port: int = 8080,
         log_file: str = "server.log",
         json_file: str = "setup.json",
@@ -272,10 +278,21 @@ class ModbusSimulatorServer:
         except (FileNotFoundError, IsADirectoryError) as exc:
             raise web.HTTPNotFound(reason="File not found") from exc
 
+    def check_request(self, request: web.Request) -> None:
+        """Reject cross-site and DNS rebinding requests to the api."""
+        if request.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none"):
+            raise web.HTTPForbidden(reason="Cross-site request rejected")
+        origin = request.headers.get("Origin")
+        if origin is not None and urlsplit(origin).netloc != request.host:
+            raise web.HTTPForbidden(reason="Cross-origin request rejected")
+        if self.http_host in LOOPBACK_HOSTS and request.url.host not in LOOPBACK_HOSTS:
+            raise web.HTTPForbidden(reason="Host not allowed")
+
     async def handle_html(
         self, request: web.Request
     ) -> web.Response:  # pragma: no cover
         """Handle html."""
+        self.check_request(request)
         page_type = request.path.split("/")[-1]
         params = dict(request.query)
         if refresh := params.pop("refresh", None):
@@ -292,6 +309,7 @@ class ModbusSimulatorServer:
 
     async def handle_json(self, request: web.Request) -> web.Response:
         """Handle api registers."""
+        self.check_request(request)
         command = request.path.split("/")[-1]
         params = await request.json()
         try:

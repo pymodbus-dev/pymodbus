@@ -5,6 +5,7 @@ from typing import cast
 import pytest
 
 from pymodbus import ModbusDeviceIdentification
+from pymodbus.pdu import ModbusControlBlock
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simdevice import SimRegs
 from pymodbus.simulator.simutils import SimUtils
@@ -38,6 +39,27 @@ class TestSimDevice:
     simdata1 = SimData(0, datatype=DataType.INT16, values=15)
     simdata2 = SimData(1, datatype=DataType.INT16, values=16)
     simdata3 = SimData(10, datatype=DataType.BITS, values=16)
+
+    def test_simdevice_default_mcb(self):
+        """Default is None, meaning the builtin control block."""
+        assert SimDevice(1, self.simdata1).mcb is None
+        assert SimDevice(1, self.simdata1, mcb=None).mcb is None
+
+    def test_simdevice_custom_mcb(self):
+        """Keep the supplied block and the existing positional arguments."""
+        identity = ModbusDeviceIdentification()
+        control = ModbusControlBlock(identity)
+        device = SimDevice(
+            1, self.simdata1, False, identity, self.my_action, mcb=control
+        )
+        assert device.mcb is control
+        assert device.identity is identity
+        assert device.action == self.my_action
+
+    def test_simdevice_invalid_mcb(self):
+        """Reject an invalid control block at construction."""
+        with pytest.raises(TypeError, match="mcb= must be a ModbusControlBlock"):
+            SimDevice(1, self.simdata1, mcb=cast(ModbusControlBlock, False))
 
     @pytest.mark.parametrize(
         "kwargs",

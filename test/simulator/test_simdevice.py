@@ -547,3 +547,32 @@ class TestSimDevice:
                 SimData(4, values=1, datatype=DataType.REGISTERS),
             ],
         )
+
+    @pytest.mark.parametrize(
+        ("block", "result"),
+        [
+            ([], (0, [0], [DataType.INVALID])),
+            (
+                ([], [], [], []),
+                {
+                    "c": (0, [0], [DataType.INVALID]),
+                    "d": (0, [0], [DataType.INVALID]),
+                    "h": (0, [0], [DataType.INVALID]),
+                    "i": (0, [0], [DataType.INVALID]),
+                },
+            ),
+            (
+                ([], [], [SimData(0, values=7, datatype=DataType.REGISTERS)], []),
+                {
+                    "c": (0, [0], [DataType.INVALID]),
+                    "d": (0, [0], [DataType.INVALID]),
+                    "h": (0, [7, 0], [DataType.REGISTERS, DataType.INVALID]),
+                    "i": (0, [0], [DataType.INVALID]),
+                },
+            ),
+        ],
+    )
+    def test_simdevice_empty_block(self, block, result):
+        """Test empty blocks build to a single invalid entry."""
+        sd = SimDevice(id=1, simdata=block)
+        assert sd.build_device() == result

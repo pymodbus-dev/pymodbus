@@ -192,3 +192,20 @@ class TestSimRuntime:
         assert await rt.async_getValues(1, 200, 16) == [True] + [False] * 15
         assert not await rt.async_setValues(15, 200, [False, True])
         assert await rt.async_getValues(3, 200, 1) == [2]
+
+    @pytest.mark.parametrize(
+        "simdata",
+        [
+            [],
+            ([], [], [SimData(0, values=7, datatype=DataType.REGISTERS)], []),
+        ],
+    )
+    async def test_simruntime_empty_block(self, simdata):
+        """Test addresses in an empty block give an exception response."""
+        rt = SimRuntime(SimDevice(1, simdata=simdata))
+        for func_code in (1, 2, 4):
+            assert await rt.async_getValues(func_code, 0, 1) == ExcCodes.ILLEGAL_ADDRESS
+        if simdata:
+            assert await rt.async_getValues(3, 0, 1) == [7]
+        else:
+            assert await rt.async_getValues(3, 0, 1) == ExcCodes.ILLEGAL_ADDRESS

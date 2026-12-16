@@ -7,6 +7,7 @@ import traceback
 from collections.abc import Callable
 from copy import copy
 from functools import partial
+from time import monotonic
 from typing import TYPE_CHECKING, Any
 
 from ..constants import ExcCodes
@@ -45,6 +46,8 @@ class ServerRequestHandler(TransactionManager):
         )
         self.server = owner
         self.running = False
+        self.last_request = 0.0
+        self.silence_task: asyncio.Task[None] | None = None
         self.control = ModbusControlBlock(identity=owner.control.Identity)
         framer = owner.framer(True, self.control)
         super().__init__(
@@ -57,9 +60,32 @@ class ServerRequestHandler(TransactionManager):
             trace_connect,
         )
 
+    def callback_connected(self) -> None:
+        """Call when connection is made."""
+        super().callback_connected()
+        if self.server.comm_params.max_silence:
+            self.last_request = monotonic()
+            self.silence_task = asyncio.create_task(self.silence_timer())
+            self.silence_task.set_name("server silence timer")
+
+    async def silence_timer(self) -> None:
+        """Close the connection once it has been silent for max_silence."""
+        limit = self.server.comm_params.max_silence
+        while (left := limit - (monotonic() - self.last_request)) > 0.0:
+            await asyncio.sleep(left)
+        Log.info(
+            f"Closing silent connection {self.comm_params.comm_name}, "
+            f"nothing received for {limit} seconds"
+        )
+        self.silence_task = None
+        self.close()
+
     def callback_disconnected(self, exc: Exception | None) -> None:
         """Call when connection is lost."""
         super().callback_disconnected(exc)
+        if self.silence_task:
+            self.silence_task.cancel()
+            self.silence_task = None
         if exc is None:
             Log.debug(
                 "Handler for stream [{}] has been canceled", self.comm_params.comm_name
@@ -74,6 +100,7 @@ class ServerRequestHandler(TransactionManager):
 
     def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
+        self.last_request = monotonic()
         used_len = 0
         tot_len = len(data)
         while True:

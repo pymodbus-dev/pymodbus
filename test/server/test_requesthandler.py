@@ -204,8 +204,9 @@ class TestRequesthandler:
             assert not call.args[0].isError()
             assert call.args[0].registers == [17, 17]
 
-    async def test_rh_rtu_stray_byte_before_request(self):
-        """A stray byte before a request must not stop the rtu server."""
+    @pytest.mark.parametrize("stray", [b"\x00", bytes(range(256)) * 40])
+    async def test_rh_rtu_stray_byte_before_request(self, stray):
+        """Stray bytes before a request must not stop the rtu server."""
         server = ModbusBaseServer(
             CommParams(
                 comm_type=CommType.SERIAL,
@@ -226,7 +227,8 @@ class TestRequesthandler:
         )
         handler = server.callback_new_connection()
         handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
-        handler.data_received(b"\x00")
+        for i in range(0, len(stray), 8):
+            handler.data_received(stray[i : i + 8])
         for _ in range(3):
             handler.data_received(bytes.fromhex("010300000002c40b"))
         await asyncio.sleep(0.1)
@@ -234,6 +236,7 @@ class TestRequesthandler:
         for call in handler.pdu_send.call_args_list:
             assert not call.args[0].isError()
             assert call.args[0].registers == [17, 17]
+        assert not handler.recv_buffer
 
     async def test_rh_callback_exc(
         self,

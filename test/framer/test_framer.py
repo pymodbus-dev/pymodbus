@@ -715,43 +715,45 @@ class TestFramerType:
                 FramerType.RTU,
                 b"\x00\x83\x02\xf0\x91\x31",
                 [  # dummy char in stream, bad crc
-                    (5, b""),
+                    (6, b""),
                 ],
             ),
             (
                 FramerType.RTU,
                 b"\x00\x83\x02\x91\x21\x00\x83\x02\x91\x31",
                 [  # bad crc + good CRC
-                    (5, b""),
+                    (10, b"\x00\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
                 b"\x00\x83\x02\xf0\x91\x31\x00\x83\x02\x91\x31",
                 [  # dummy char in stream, bad crc  + good CRC
-                    (5, b""),
-                ],
-            ),
-            (
-                FramerType.RTU,
-                b"\x06\x00\x02\x01\x02\x00\x00\x01\x03",
-                [  # dummy char in stream, 2 x bad crc
-                    (6, b""),
-                ],
-            ),
-            (
-                FramerType.RTU,
-                b"\x06\x03\x02\x00\x01\x03\x00\x83\x02\x91\x31",
-                [  # bad crc, good CRC starting inside it
                     (11, b"\x00\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00\x83\x0a\x00\x00\x00\x83\x02\x91\x31",
-                [  # bad crc + good CRC after it
-                    (5, b""),
-                    (5, b"\x00\x83\x02"),
+                b"\x00\x83\x91\x31\x00\x83\x02\x91\x31",
+                [  # missing char in stream + good CRC
+                    (9, b"\x00\x83\x02"),
+                ],
+            ),
+            (
+                FramerType.RTU,
+                b"\x00\x83\x02\x91\x21\x00\x00\x00",
+                [  # bad crc + unknown function codes
+                    (8, b""),
+                ],
+            ),
+            (
+                FramerType.RTU,
+                b"\x00" * 10
+                + b"\x01\x03\xfa"
+                + b"\x00\x11" * 125
+                + b"\x00\x00\x00\x83\x02\x91\x31",
+                [  # dummy chars, long frame bad crc + good CRC
+                    (270, b"\x00\x83\x02"),
                 ],
             ),
             (
@@ -922,10 +924,28 @@ class TestFramerType:
         request = framer.buildFrame(
             PDUreadHoldingRegisters(True, 1, address=0, count=2)
         )
+        used_len, pdu = framer.handleFrame(request + b"\x00", 0, 0)
+        assert used_len == len(request)
+        assert pdu
         used_len, pdu = framer.handleFrame(b"\x00" + request, 0, 0)
         assert used_len == len(request) + 1
         assert pdu
         assert pdu.dev_id == 1
+
+    @pytest.mark.parametrize(
+        ("garbage", "crc_checks"),
+        [(b"\xf0\x03" * 5120, 265), (b"\xf0\x03\x00\x00" * 2560, 133)],
+    )
+    def test_rtu_injected_garbage(self, garbage, crc_checks):
+        """Test injected garbage is voided after a bounded number of crc checks."""
+        framer = FramerRTU(True)
+        with mock.patch.object(
+            FramerRTU, "check_CRC", wraps=FramerRTU.check_CRC
+        ) as check_crc:
+            used_len, pdu = framer.handleFrame(garbage, 0, 0)
+        assert used_len == len(garbage)
+        assert not pdu
+        assert check_crc.call_count == crc_checks
 
     @pytest.mark.parametrize("msg", [b":ZZ0300010001FB\r\n", b":0Z0300010001FB\r\n"])
     def test_ascii_non_hex_device_id(self, msg):

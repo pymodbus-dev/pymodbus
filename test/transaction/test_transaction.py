@@ -6,10 +6,11 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.client import ModbusBaseSyncClient
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer import FramerRTU, FramerSocket, FramerType
-from pymodbus.pdu import DecodePDU, PDUexception
+from pymodbus.framer.base import FramerRTU, FramerSocket
+from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import (
     PDUreadCoils,
     PDUreadHoldingRegisters,
@@ -27,7 +28,7 @@ class TestTransaction:
         """Test instantiate class."""
         TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -36,7 +37,7 @@ class TestTransaction:
         )
         TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(True)),
+            FramerRTU(True),
             5,
             True,
             None,
@@ -48,7 +49,7 @@ class TestTransaction:
         """Test next TID."""
         transact = TransactionManager(
             use_clc,
-            FramerSocket(DecodePDU(False)),
+            FramerSocket(False),
             5,
             False,
             None,
@@ -67,7 +68,7 @@ class TestTransaction:
         """Test dummy calls from transport."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -81,7 +82,7 @@ class TestTransaction:
         """Test dummy calls from transport."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -97,7 +98,7 @@ class TestTransaction:
         """Test tracers in disconnect."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -116,7 +117,7 @@ class TestTransaction:
         """Test tracers in disconnect."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -141,7 +142,7 @@ class TestTransaction:
         packet = b"\x00\x03\x00\x7c\x00\x02\x04\x02"
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -174,7 +175,7 @@ class TestTransaction:
         packet = b"\x00\x03\x00\x7c\x00\x02\x04\x02"
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -201,7 +202,7 @@ class TestTransaction:
         )
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             0,
             False,
             None,
@@ -240,7 +241,7 @@ class TestTransaction:
         """Test tracers in disconnect."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -285,7 +286,8 @@ class TestTransaction:
                 await transact.execute(False, request)
             assert exc_info.value.fcode == request.function_code + 0x80
             assert exc_info.value.transaction_id == request.transaction_id
-        elif scenario == 5:  # wait receive,timeout, disconnect
+            transact.connection_lost.assert_called_once()
+        elif scenario == 5:  # Serial timeout, keep the connection open
             transact.comm_params.timeout_connect = 0.1
             transact.comm_params.comm_type = CommType.SERIAL
             transact.count_until_disconnect = -1
@@ -294,6 +296,7 @@ class TestTransaction:
                 await transact.execute(False, request)
             assert exc_info.value.fcode == request.function_code + 0x80
             assert exc_info.value.transaction_id == request.transaction_id
+            transact.connection_lost.assert_not_called()
         elif scenario == 6:  # wait receive,timeout, no_responses pass
             transact.comm_params.timeout_connect = 0.1
             transact.connection_lost = mock.Mock()  # type: ignore[method-assign]
@@ -375,7 +378,7 @@ class TestTransaction:
         )
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             0,
             False,
             None,
@@ -459,7 +462,7 @@ class TestTransaction:
         """
         transact = TransactionManager(
             use_clc,
-            framer(DecodePDU(False)),
+            framer(False),
             0,
             False,
             None,
@@ -497,7 +500,7 @@ class TestTransaction:
         """Test tracers in disconnect."""
         transact = TransactionManager(
             use_clc,
-            FramerSocket(DecodePDU(False)),
+            FramerSocket(False),
             5,
             False,
             None,
@@ -519,7 +522,7 @@ class TestTransaction:
         """Test the transaction execute method."""
         transact = TransactionManager(
             use_clc,
-            FramerSocket(DecodePDU(False)),
+            FramerSocket(False),
             5,
             False,
             None,
@@ -576,7 +579,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -586,7 +589,7 @@ class TestSyncTransaction:
         )
         TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(True)),
+            FramerRTU(True),
             5,
             True,
             None,
@@ -601,7 +604,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -707,7 +710,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -737,7 +740,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -768,7 +771,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -804,7 +807,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -836,7 +839,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -864,7 +867,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -904,7 +907,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,
@@ -935,7 +938,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False),
             5,
             False,
             None,

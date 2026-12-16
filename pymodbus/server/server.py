@@ -6,7 +6,7 @@ import ssl
 from collections.abc import Callable
 
 from ..datastore import ModbusServerContext
-from ..framer import FramerType
+from ..framer.base import FramerType
 from ..pdu import ModbusDeviceIdentification, ModbusPdu
 from ..simulator import SimDevice
 from ..transport import CommParams, CommType
@@ -32,7 +32,6 @@ class ModbusTcpServer(ModbusBaseServer):
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
-        custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
         max_silence: float = 0.0,
     ):
@@ -51,7 +50,6 @@ class ModbusTcpServer(ModbusBaseServer):
         :param trace_packet: Called with bytestream received/to be sent
         :param trace_pdu: Called with PDU received/to be sent
         :param trace_connect: Called when connected/disconnected
-        :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1-100)
         :param max_silence: Seconds a connection may stay silent before it is
                         closed (0 - 3600), 0 (default) to never close an idle connection
@@ -80,7 +78,6 @@ class ModbusTcpServer(ModbusBaseServer):
             trace_packet,
             trace_pdu,
             trace_connect,
-            custom_pdu,
         )
 
 
@@ -104,7 +101,6 @@ class ModbusTlsServer(ModbusTcpServer):
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
-        custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
         max_silence: float = 0.0,
     ):
@@ -124,7 +120,6 @@ class ModbusTlsServer(ModbusTcpServer):
         :param trace_packet: Called with bytestream received/to be sent
         :param trace_pdu: Called with PDU received/to be sent
         :param trace_connect: Called when connected/disconnected
-        :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1 - 100)
         :param max_silence: Seconds a connection may stay silent before it is
                         closed (0 - 3600), 0 (default) to never close an idle connection
@@ -151,7 +146,6 @@ class ModbusTlsServer(ModbusTcpServer):
             trace_packet=trace_packet,
             trace_pdu=trace_pdu,
             trace_connect=trace_connect,
-            custom_pdu=custom_pdu,
             max_connections=max_connections,
             max_silence=max_silence,
         )
@@ -176,7 +170,6 @@ class ModbusUdpServer(ModbusBaseServer):
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
-        custom_pdu: list[type[ModbusPdu]] | None = None,
         max_connections: int = MAX_CONNECTIONS,
         max_silence: float = 0.0,
     ):
@@ -195,7 +188,6 @@ class ModbusUdpServer(ModbusBaseServer):
         :param trace_packet: Called with bytestream received/to be sent
         :param trace_pdu: Called with PDU received/to be sent
         :param trace_connect: Called when connected/disconnected
-        :param custom_pdu: list of ModbusPdu custom classes
         :param max_connections: Maximum number of connections (1 - 100)
         :param max_silence: Seconds a connection may stay silent before it is
                         closed (0 - 3600), 0 (default) to never close an idle connection
@@ -221,7 +213,6 @@ class ModbusUdpServer(ModbusBaseServer):
             trace_packet,
             trace_pdu,
             trace_connect,
-            custom_pdu,
         )
 
 
@@ -251,7 +242,6 @@ class ModbusSerialServer(ModbusBaseServer):
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
-        custom_pdu: list[type[ModbusPdu]] | None = None,
     ):
         """Initialize the socket server.
 
@@ -274,7 +264,6 @@ class ModbusSerialServer(ModbusBaseServer):
         :param trace_packet: Called with bytestream received/to be sent
         :param trace_pdu: Called with PDU received/to be sent
         :param trace_connect: Called when connected/disconnected
-        :param custom_pdu: list of ModbusPdu custom classes
         """
         params = CommParams(
             comm_type=CommType.SERIAL,
@@ -299,5 +288,4 @@ class ModbusSerialServer(ModbusBaseServer):
             trace_packet,
             trace_pdu,
             trace_connect,
-            custom_pdu,
         )

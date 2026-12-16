@@ -4,15 +4,15 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.framer import (
-    FRAMER_NAME_TO_CLASS,
+from pymodbus.framer import FRAMER_NAME_TO_CLASS
+from pymodbus.framer.base import (
     FramerAscii,
     FramerBase,
     FramerRTU,
     FramerSocket,
     FramerType,
 )
-from pymodbus.pdu import DecodePDU, ModbusControlBlock
+from pymodbus.pdu import ModbusControlBlock
 from pymodbus.pdu.data_message import (
     PDUreadHoldingRegisters,
     PDUreadInputRegisters,
@@ -37,7 +37,7 @@ def prepare_is_server():
 @pytest.fixture(name="test_framer")
 async def prepare_test_framer(entry, is_server):
     """Return framer object."""
-    return FRAMER_NAME_TO_CLASS[entry](DecodePDU(is_server))
+    return FRAMER_NAME_TO_CLASS[entry](is_server)
 
 
 class TestFramer:
@@ -45,16 +45,16 @@ class TestFramer:
 
     def test_frame_0(self):
         """Test FramerBase."""
-        base = FramerBase(DecodePDU(True))
-        base.decode(b"")
-        base.encode(b"", 0)
+        base = FramerBase(True)
+        base.intern_decode(b"")
+        base.intern_encode(b"", 0)
 
     @pytest.mark.parametrize(("is_server"), [True, False])
     @pytest.mark.parametrize(("entry"), list(FramerType))
     def test_frame_1(self, test_framer):
         """Test FramerBase."""
-        test_framer.decode(b"")
-        test_framer.encode(b"", 0)
+        test_framer.intern_decode(b"")
+        test_framer.intern_encode(b"", 0)
 
     @pytest.mark.parametrize(
         ("func", "test_compare", "expect"),
@@ -95,7 +95,7 @@ class TestFramer:
     )
     def test_next_transaction_id(self, framer, tids):
         """Test transaction id sequence of each framer."""
-        test_framer = framer(DecodePDU(False))
+        test_framer = framer(False)
         for previous, expected in tids:
             assert test_framer.next_transaction_id(previous) == expected
 
@@ -107,7 +107,7 @@ class TestFramer:
 
     async def test_frame_6(self):
         """Test handleFrame."""
-        test_framer = FramerRTU(DecodePDU(True))
+        test_framer = FramerRTU(True)
         msg = b"\xfe\x04\x00\x03\x00\x01\xd5\xc5"
         used_len, pdu = test_framer.handleFrame(msg, 0, 0)
         assert used_len == len(msg)
@@ -117,15 +117,18 @@ class TestFramer:
         """Test ASCII framer encode uses the configured delimiter."""
         control = ModbusControlBlock()
         control.Delimiter = b"="
-        framer = FramerAscii(DecodePDU(False), control)
-        assert framer.encode(b"\x00\x03\x00\x7c\x00\x02", 0) == b":0003007C00027F\r="
+        framer = FramerAscii(False, control)
+        assert (
+            framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0)
+            == b":0003007C00027F\r="
+        )
 
     def test_frame_8(self):
         """Test ASCII framer decode uses the configured delimiter."""
         control = ModbusControlBlock()
         control.Delimiter = b"="
-        framer = FramerAscii(DecodePDU(True), control)
-        used_len, dev_id, tr_id, payload = framer.decode(b":0003007C00027F\r=")
+        framer = FramerAscii(True, control)
+        used_len, dev_id, tr_id, payload = framer.intern_decode(b":0003007C00027F\r=")
         assert used_len == len(b":0003007C00027F\r=")
         assert dev_id == 0
         assert tr_id == 0
@@ -135,11 +138,10 @@ class TestFramer:
         """Test ASCII framer uses the control block it is given."""
         control = mock.Mock(spec=ModbusControlBlock)
         control.Delimiter = b"="
-        framer = FramerAscii(DecodePDU(True), control)
+        framer = FramerAscii(True, control)
         frame = b":0003007C00027F\r="
-        assert framer.encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame
-        assert framer.decode(frame)[3] == b"\x00\x03\x00\x7c\x00\x02"
-        assert FramerAscii(DecodePDU(True)).end == b"\r\n"
+        assert framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame
+        assert framer.intern_decode(frame)[3] == b"\x00\x03\x00\x7c\x00\x02"
 
 
 class TestFramerType:
@@ -273,9 +275,9 @@ class TestFramerType:
         self, frame, frame_expected, data, dev_id, tr_id, inx1, inx2, inx3
     ):
         """Test encode method."""
-        frame_obj = frame(DecodePDU(False))
+        frame_obj = frame(False)
         expected = frame_expected[inx1 + inx2 + inx3]
-        encoded_data = frame_obj.encode(dev_id.to_bytes(1, "big") + data, tr_id)
+        encoded_data = frame_obj.intern_encode(dev_id.to_bytes(1, "big") + data, tr_id)
         assert encoded_data == expected
 
     @pytest.mark.parametrize(
@@ -586,28 +588,28 @@ class TestFramerType:
         if entry == FramerType.RTU:
             return
         if split == "no":
-            used_len, res_dev_id, res_tid, res_data = test_framer.decode(data)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
         elif split == "half":
             split_len = int(len(data) / 2)
-            used_len, res_dev_id, res_tid, res_data = test_framer.decode(
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
                 data[0:split_len]
             )
             assert not used_len
             assert not res_data
             assert not res_dev_id
             assert not res_tid
-            used_len, res_dev_id, res_tid, res_data = test_framer.decode(data)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
         else:
             last = len(data)
             for i in range(0, last - 1):
-                used_len, res_dev_id, res_tid, res_data = test_framer.decode(
+                used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
                     data[0 : i + 1]
                 )
                 assert not used_len
                 assert not res_data
                 assert not res_dev_id
                 assert not res_tid
-            used_len, res_dev_id, res_tid, res_data = test_framer.decode(data)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
         assert used_len == len(data)
         assert res_data == expected
         assert dev_id == res_dev_id
@@ -743,7 +745,7 @@ class TestFramerType:
     async def test_decode_complicated(self, test_framer, data, exp):
         """Test encode method."""
         for ent in exp:
-            used_len, _, _, res_data = test_framer.decode(data)
+            used_len, _, _, res_data = test_framer.intern_decode(data)
             data = data[used_len:]
             assert used_len == ent[0]
             assert res_data == ent[1]
@@ -796,8 +798,8 @@ class TestFramerType:
     )
     def test_roundtrip(self, test_framer, data, dev_id, res_msg):
         """Test encode."""
-        msg = test_framer.encode(data, 0)
-        res_len, res_dev_id, _, res_data = test_framer.decode(msg)
+        msg = test_framer.intern_encode(data, 0)
+        res_len, res_dev_id, _, res_data = test_framer.intern_decode(msg)
         assert data == res_data
         assert dev_id == res_dev_id
         assert res_len == len(res_msg)
@@ -806,7 +808,7 @@ class TestFramerType:
     def test_framer_decode(self, test_framer):
         """Test dummy decode."""
         msg = b""
-        res_len, _, _, res_data = test_framer.decode(msg)
+        res_len, _, _, res_data = test_framer.intern_decode(msg)
         assert not res_len
         assert not res_data
 
@@ -814,7 +816,7 @@ class TestFramerType:
     async def test_handleFrame_no(self, test_framer):
         """Test handleFrame."""
         msg = b"\x00\x01\x00\x00\x00\x01\xfc\x1b"
-        with mock.patch.object(test_framer, "decode") as mock_process:
+        with mock.patch.object(test_framer, "intern_decode") as mock_process:
             mock_process.side_effect = [(5, 0, 0, None), (0, 0, 0, None)]
             used_len, pdu = test_framer.handleFrame(msg, 0, 0)
             assert used_len == 5
@@ -859,7 +861,7 @@ class TestFramerType:
     )
     def test_rtu_partial_request_waits_for_more_data(self, request_pdu):
         """Test a request cut before its byte count waits for the rest of the frame."""
-        framer = FramerRTU(DecodePDU(True))
+        framer = FramerRTU(True)
         frame = framer.buildFrame(request_pdu)
         for size in range(1, len(frame)):
             used_len, pdu = framer.handleFrame(frame[:size], 0, 0)
@@ -871,7 +873,7 @@ class TestFramerType:
 
     def test_rtu_skip_frame_for_other_device(self):
         """Test a frame for another device does not hide the frame after it."""
-        framer = FramerRTU(DecodePDU(False))
+        framer = FramerRTU(False)
         other = framer.buildFrame(
             PDUreadHoldingRegisters(False, 1, registers=[1000, 1001])
         )
@@ -880,6 +882,7 @@ class TestFramerType:
         )
         used_len, pdu = framer.handleFrame(other + ours, 2, 0)
         assert used_len == len(other + ours)
+        assert pdu
         assert pdu.dev_id == 2
         assert pdu.registers == [2010, 2011]
 
@@ -894,7 +897,7 @@ class TestFramerType:
     @pytest.mark.parametrize("msg", [b":ZZ0300010001FB\r\n", b":0Z0300010001FB\r\n"])
     def test_ascii_non_hex_device_id(self, msg):
         """Test a non hex device id is skipped like any other bad hex."""
-        used_len, pdu = FramerAscii(DecodePDU(True)).handleFrame(msg, 0, 0)
+        used_len, pdu = FramerAscii(True).handleFrame(msg, 0, 0)
         assert used_len == len(msg)
         assert not pdu
 
@@ -927,12 +930,12 @@ class TestFramerType:
         assert result
         assert result.dev_id == dev_id
         assert result.transaction_id == tid
-        expected = test_framer.encode(DecodePDU(False).encode(result), 1)
+        expected = test_framer.intern_encode(result.to_bytes(), 1)
         assert msg == expected
 
     def test_invalid_protocol_id_for_framer_socket(self):
         """Test that ModbusSocketFramer rejects an invalid Protocol ID."""
-        framer = FramerSocket(DecodePDU(False))
+        framer = FramerSocket(False)
 
         # Construct a Modbus TCP header with invalid Protocol ID (nonzero)
         # Transaction ID = 1
@@ -942,7 +945,7 @@ class TestFramerType:
         # Function code = 3
         data = b"\x00\x01\x00\x01\x00\x03\x01\x03\x00"
 
-        msg_len, dev_id, tid, pdu = framer.decode(data)
+        msg_len, dev_id, tid, pdu = framer.intern_decode(data)
 
         assert msg_len == 9
         assert dev_id == 0

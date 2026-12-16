@@ -10,9 +10,10 @@ from typing import Any
 from ..constants import ExcCodes, ModbusStatus
 from ..exceptions import ModbusException
 from .device import DeviceInformationFactory
-from .pdu import DecodePDU, ModbusPdu, StoreGet, StoreSet
+from .pdu import DefinePDU, ModbusPdu, StoreGet, StoreSet
 
 
+@DefinePDU.add
 class PDUreadExceptionStatus(ModbusPdu):
     """ReadExceptionStatus."""
 
@@ -32,10 +33,11 @@ class PDUreadExceptionStatus(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", status={self.status}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request:
+        if is_request:
             return 0 if lx < 2 else 2
         return 0 if lx < 3 else 3
 
@@ -61,6 +63,7 @@ class PDUreadExceptionStatus(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUgetCommEventCounter(ModbusPdu):
     """GetCommEventCounter."""
 
@@ -82,10 +85,11 @@ class PDUgetCommEventCounter(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", count={self.count}, status={self.status}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request:
+        if is_request:
             return 0 if lx < 2 else 2
         return 0 if lx < 6 else 6
 
@@ -111,6 +115,7 @@ class PDUgetCommEventCounter(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUgetCommEventLog(ModbusPdu):
     """GetCommEventLog."""
 
@@ -140,10 +145,11 @@ class PDUgetCommEventLog(ModbusPdu):
             + f", event_count={self.event_count}, events={self.events}"
         )
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request:
+        if is_request:
             return 0 if lx < 2 else 2
         return 0 if lx < 9 or lx < (leff := int(data[2]) + 3) else leff
 
@@ -190,6 +196,7 @@ ID_ON = 0xFF
 ID_OFF = 0x00
 
 
+@DefinePDU.add
 class PDUreportDeviceId(ModbusPdu):
     """ReportDeviceId."""
 
@@ -213,10 +220,11 @@ class PDUreportDeviceId(ModbusPdu):
             super().__str__() + f", status={self.status}, identifier={self.identifier}"
         )
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request:
+        if is_request:
             return 0 if lx < 2 else 2
         return 0 if lx < 4 or lx < (leff := int(data[2]) + 3) else leff
 
@@ -281,6 +289,7 @@ class FileRecord:
         self.record_length //= 2
 
 
+@DefinePDU.add
 class PDUreadFileRecord(ModbusPdu):
     """ReadFileRecord."""
 
@@ -300,8 +309,10 @@ class PDUreadFileRecord(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", records={self.records}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         return 0 if (lx := len(data)) < 6 or lx < (leff := int(data[2]) + 3) else leff
 
     def to_bytes(self) -> bytes:
@@ -363,6 +374,7 @@ class PDUreadFileRecord(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUwriteFileRecord(ModbusPdu):
     """WriteFileRecord."""
 
@@ -382,8 +394,10 @@ class PDUwriteFileRecord(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", records={self.records}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         return 0 if (lx := len(data)) < 6 or lx < (leff := int(data[2]) + 3) else leff
 
     def to_bytes(self) -> bytes:
@@ -430,6 +444,7 @@ class PDUwriteFileRecord(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUreadFifoQueue(ModbusPdu):
     """ReadFifoQueue."""
 
@@ -451,12 +466,13 @@ class PDUreadFifoQueue(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", address={self.address}, values={self.values}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         byte_count = 4
         if (lx := len(data)) < byte_count:
             return 0
-        if self.is_request:
+        if is_request:
             return byte_count
         if lx < 6:
             return 0
@@ -494,12 +510,3 @@ class PDUreadFifoQueue(ModbusPdu):
         self.is_request = False
         self.values = [0, 1, 2, 3]  # server dummy response (should be in datastore)
         return self
-
-
-DecodePDU.add_pdu(PDUreadExceptionStatus)
-DecodePDU.add_pdu(PDUgetCommEventCounter)
-DecodePDU.add_pdu(PDUgetCommEventLog)
-DecodePDU.add_pdu(PDUreportDeviceId)
-DecodePDU.add_pdu(PDUreadFileRecord)
-DecodePDU.add_pdu(PDUwriteFileRecord)
-DecodePDU.add_pdu(PDUreadFifoQueue)

@@ -12,9 +12,9 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.client import ModbusTcpClient, ModbusUdpClient
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer import FramerType
 
 
 def client_threads() -> list[threading.Thread]:
@@ -175,7 +175,6 @@ class TestSyncClientLoop:
             assert client.connect()
             async_client = client._async_client  # pylint: disable=protected-access
             assert async_client
-            assert async_client.ctx.framer.decoder is client.framer.decoder
 
         await asyncio.to_thread(run)
 

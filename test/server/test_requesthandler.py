@@ -5,8 +5,8 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
-from pymodbus.framer import FramerType
 from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
 from pymodbus.pdu.diag_message import PDUchangeAsciiInputDelimiter
@@ -38,7 +38,6 @@ class TestRequesthandler:
             None,
             None,
             None,
-            [],
         )
         conn = server.callback_new_connection()
         conn.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
@@ -190,7 +189,6 @@ class TestRequesthandler:
             None,
             None,
             None,
-            [],
         )
         handler = server.callback_new_connection()
         handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
@@ -256,7 +254,6 @@ class TestRequesthandler:
             None,
             None,
             None,
-            [],
         )
         handler = server.callback_new_connection()
         handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]

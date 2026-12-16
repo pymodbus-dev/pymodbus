@@ -4,10 +4,10 @@ from typing import cast
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.client import ModbusFrameGenerator
-from pymodbus.framer import FramerType
 from pymodbus.pdu import PDUexception
-from pymodbus.pdu.data_message import PDUreadHoldingRegisters, PDUreadInputRegisters
+from pymodbus.pdu.data_message import PDUreadInputRegisters
 
 
 class TestFrameGenerator:
@@ -72,18 +72,6 @@ class TestFrameGenerator:
         assert response.dev_id == 1
         assert response.function_code == 0x84
         assert cast(PDUexception, response).exception_code == 0x0B
-
-    def test_custom_response(self):
-        """Decode a response with the registered class."""
-
-        class CustomResponse(PDUreadHoldingRegisters):
-            """Custom decoder for function code 3."""
-
-        generator = ModbusFrameGenerator()
-        generator.register(CustomResponse)
-        response = generator.parse_response(bytes.fromhex("010304000a000b9bf6"))
-        assert isinstance(response, CustomResponse)
-        assert response.registers == [10, 11]
 
     def test_errors(self):
         """Test keyerror."""

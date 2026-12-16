@@ -10,9 +10,10 @@ from types import TracebackType
 from typing import Any, Self, TypeVar
 
 from ..exceptions import ConnectionException
-from ..framer import FRAMER_NAME_TO_CLASS, FramerBase, FramerType
+from ..framer import FRAMER_NAME_TO_CLASS
+from ..framer.base import FramerBase, FramerType
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusPdu
+from ..pdu import ModbusPdu
 from ..transaction import TransactionManager
 from ..transport import CommParams
 from .mixin import ModbusClientMixin
@@ -76,7 +77,7 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
             raise TypeError("Unknown framer") from exc
         self.ctx = TransactionManager(
             comm_params,
-            xframer(DecodePDU(False)),
+            xframer(False),
             retries,
             False,
             trace_packet,
@@ -99,16 +100,6 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         )
         rc = await self.ctx.connect()
         return rc
-
-    def register(self, custom_pdu_class: type[ModbusPdu]) -> None:
-        """Register a custom response class with the decoder (call **sync**).
-
-        :param custom_pdu_class: class inherited from ModbusPdu.
-
-        Use register() to add non-standard responses (like e.g. a login prompt) and
-        have them interpreted automatically.
-        """
-        DecodePDU.add_pdu(custom_pdu_class)
 
     def close(self) -> None:
         """Close connection."""
@@ -190,7 +181,7 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
 
         # Common variables.
         try:
-            self.framer: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(DecodePDU(False))
+            self.framer: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False)
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
         self.transaction = TransactionManager(
@@ -217,17 +208,6 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
     # ----------------------------------------------------------------------- #
     # Client external interface
     # ----------------------------------------------------------------------- #
-    def register(self, custom_response_class: type[ModbusPdu]) -> None:
-        """Register a custom response class with the decoder.
-
-        :param custom_response_class: (optional) Modbus response class.
-        :raises MessageRegisterException: Check exception text.
-
-        Use register() to add non-standard responses (like e.g. a login prompt) and
-        have them interpreted automatically.
-        """
-        DecodePDU.add_pdu(custom_response_class)
-
     def execute(self, no_response_expected: bool, request: ModbusPdu) -> ModbusPdu:
         """Execute request and get response (call **sync/async**).
 
@@ -291,7 +271,6 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         if not (factory := self._async_client_factory):
             raise TypeError(f"{self.__class__.__name__} has no async counterpart.")
         client = factory()  # pylint: disable=not-callable
-        client.ctx.framer.decoder = self.framer.decoder
         client.set_max_no_responses(self.transaction.max_until_disconnect)
         return client
 

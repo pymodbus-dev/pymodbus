@@ -49,7 +49,7 @@ class ServerRequestHandler(TransactionManager):
         self.last_request = 0.0
         self.silence_task: asyncio.Task[None] | None = None
         self.control = ModbusControlBlock(identity=owner.control.Identity)
-        framer = owner.framer(owner.decoder, self.control)
+        framer = owner.framer(True, self.control)
         super().__init__(
             params,
             framer,

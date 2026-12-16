@@ -17,7 +17,7 @@ from pymodbus import FramerType
 from pymodbus.client.base import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
 from pymodbus.exceptions import ConnectionException, ModbusException
-from pymodbus.pdu import DecodePDU, ModbusControlBlock, ModbusPdu
+from pymodbus.pdu import ModbusControlBlock, ModbusPdu
 from pymodbus.transport import CommParams, CommType
 
 
@@ -148,7 +148,7 @@ class TestMixin:
             client.write_registers(1, (22, 44))
             client.readwrite_registers(address=1, read_count=2, values=[22, 44])
             client.readwrite_registers(address=1, read_count=2, values=(22, 44))
-        encoded = [DecodePDU(False).encode(request) for request in requests]
+        encoded = [request.to_bytes() for request in requests]
         assert len(encoded) == 6
         assert encoded[1::2] == encoded[0::2]
 
@@ -166,9 +166,9 @@ class TestMixin:
         assert requests[0].to_bytes() == b"\x01\x08\x00\x03\x0a\x00"
         assert requests[1].to_bytes() == b"\x01\x08\x00\x03\x41\x00"
         control = ModbusControlBlock()
-        pdu = DecodePDU(True).decode(requests[1].to_bytes())
-        pdu.control = control
-        asyncio.run(pdu.build_response(None, None))
+        requests[1].from_bytes(requests[1].to_bytes())
+        requests[1].control = control
+        asyncio.run(requests[1].build_response(None, None))
         assert control.Delimiter == b"A"
 
     @pytest.mark.parametrize(("word_order"), ["big", "little", None])
@@ -636,7 +636,6 @@ class TestClientBase:
             None,
             None,
         )
-        client.register(pdu_data.PDUreadCoils)
         assert str(client)
         client.set_max_no_responses(110)
         client.close()
@@ -832,18 +831,6 @@ class TestClientBase:
         assert isinstance(client.socket, ssl.SSLSocket)
         assert client.socket.server_hostname == "127.0.0.1"
         client.close()
-
-    def test_tcp_client_register(self):
-        """Test tcp client."""
-
-        class CustomRequest(ModbusPdu):  # pylint: disable=too-few-public-methods
-            """Dummy custom request."""
-
-            function_code = 79
-
-        client = lib_client.ModbusTcpClient("127.0.0.1")
-        client.register(CustomRequest)
-        assert CustomRequest.function_code in DecodePDU(True).pdu_table
 
     def test_sync_block(self):
         """Test sync block."""

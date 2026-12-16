@@ -5,10 +5,9 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.datastore import ModbusDeviceContext, ModbusServerContext
 from pymodbus.exceptions import ParameterException
-from pymodbus.framer import FramerType
-from pymodbus.pdu.data_message import PDUreadHoldingRegisters
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.transport import CommParams, CommType
@@ -36,7 +35,6 @@ class TestBaseServer:
             None,
             None,
             None,
-            [PDUreadHoldingRegisters],
         )
         return server
 
@@ -61,7 +59,6 @@ class TestBaseServer:
             None,
             None,
             None,
-            [PDUreadHoldingRegisters],
         )
 
     async def test_base_framer(self):
@@ -83,7 +80,6 @@ class TestBaseServer:
                 None,
                 None,
                 None,
-                [PDUreadHoldingRegisters],
             )
 
     async def test_base_getValues(self):
@@ -104,7 +100,6 @@ class TestBaseServer:
             None,
             None,
             None,
-            [PDUreadHoldingRegisters],
         )
         result = await bs.async_getValues(0, 0x03, 0)
         assert result == [15]
@@ -129,7 +124,6 @@ class TestBaseServer:
             None,
             None,
             None,
-            [PDUreadHoldingRegisters],
         )
         await bs.async_setValues(1, 0x10, 1, [1])
         result = await bs.async_getValues(1, 0x03, 1)
@@ -186,5 +180,4 @@ class TestBaseServer:
                 None,
                 None,
                 None,
-                [PDUreadHoldingRegisters],
             )

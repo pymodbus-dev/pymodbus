@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Self
 
-from ..framer import FRAMER_NAME_TO_CLASS, FramerBase, FramerType
-from ..pdu import DecodePDU, ModbusPdu
+from ..framer import FRAMER_NAME_TO_CLASS
+from ..framer.base import FramerBase, FramerType
+from ..pdu import ModbusPdu
 from .mixin import ModbusClientMixin
 
 
@@ -31,22 +32,14 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
         """
         super().__init__()
         try:
-            self.framer_client: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(
-                DecodePDU(False)
-            )
-            self.framer_server: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(
-                DecodePDU(True)
-            )
+            self.framer_client: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False)
+            self.framer_server: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(True)
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
         if not 0 <= dev_id <= 255:
             raise TypeError("illegal dev_id")
         self.dev_id = dev_id
         self.tid = start_tid
-
-    def register(self, custom_class: type[ModbusPdu]) -> None:
-        """Register a custom PDU with the frame decoder."""
-        DecodePDU.add_pdu(custom_class)
 
     def execute(
         self, no_response_expected: bool, request: ModbusPdu

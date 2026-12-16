@@ -9,7 +9,7 @@ from time import monotonic
 from typing import Any
 
 from ..exceptions import ConnectionException, ModbusIOException
-from ..framer import FramerBase
+from ..framer.base import FramerBase
 from ..logging import Log
 from ..pdu import ModbusPdu
 from ..transport import CommParams, CommType, ModbusProtocol

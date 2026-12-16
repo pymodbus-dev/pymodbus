@@ -8,7 +8,6 @@ from typing import Any, TypeAlias
 
 from ..constants import MAX_TRANSACTION_ID, ExcCodes
 from ..exceptions import ModbusIOException
-from ..logging import Log
 from .device import ModbusControlBlock
 
 
@@ -18,6 +17,36 @@ StoreGet: TypeAlias = Callable[
 StoreSet: TypeAlias = Callable[
     [int, int, int, Sequence[int] | Sequence[bool]], Awaitable[ExcCodes | None]
 ]
+
+
+class DefinePDU:
+    """Define PDU with function codes."""
+
+    pdu_table: dict[int, type[ModbusPdu]] = {}
+    pdu_sub_table: dict[int, dict[int, type[ModbusPdu]]] = {}
+
+    @classmethod
+    def lookupPduClass(cls, data: bytes) -> type[ModbusPdu] | None:
+        """Use `function_code` to determine the class of the PDU."""
+        if (data_len := len(data)) < 2:
+            return None
+        if (func_code := int(data[1])) > 0x80:
+            return PDUexception
+        if not (pdu := cls.pdu_table.get(func_code, None)):
+            return None
+        if data_len == 2 or (sub_func_code := pdu.decode_sub_function_code(data)) < 0:
+            return pdu
+        return cls.pdu_sub_table[func_code].get(sub_func_code, None)
+
+    @classmethod
+    def add(cls, pdu: type[ModbusPdu]) -> type[ModbusPdu]:
+        """Add pdu class to function table."""
+        cls.pdu_table[pdu.function_code] = pdu
+        if pdu.sub_function_code >= 0:
+            if pdu.function_code not in cls.pdu_sub_table:
+                cls.pdu_sub_table[pdu.function_code] = {}
+            cls.pdu_sub_table[pdu.function_code][pdu.sub_function_code] = pdu
+        return pdu
 
 
 class ModbusPdu:
@@ -83,9 +112,10 @@ class ModbusPdu:
         _ = data
         return -1
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
-        _ = data
+        _ = data, is_request
         return 2
 
     def preamble(self) -> bytes:
@@ -129,8 +159,10 @@ class PDUexception(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", exception_code={self.exception_code}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         if len(data) < 3:
             return 0
         return 3
@@ -146,70 +178,3 @@ class PDUexception(ModbusPdu):
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get from datastore."""
         return self
-
-
-class DecodePDU:
-    """Decode pdu requests/responses (server/client)."""
-
-    pdu_table: dict[int, type[ModbusPdu]] = {}
-    pdu_sub_table: dict[int, dict[int, type[ModbusPdu]]] = {}
-
-    def __init__(self, is_server: bool) -> None:
-        """Initialize function_tables."""
-        self.is_server = is_server
-
-    @classmethod
-    def _lookupPduClass(cls, data: bytes) -> type[ModbusPdu] | None:
-        """Use `function_code` to determine the class of the PDU."""
-        if (data_len := len(data)) < 2:
-            return None
-        if (func_code := int(data[1])) > 0x80:
-            return PDUexception
-        if not (pdu := cls.pdu_table.get(func_code, None)):
-            return None
-        if data_len == 2 or (sub_func_code := pdu.decode_sub_function_code(data)) < 0:
-            return pdu
-        return cls.pdu_sub_table[func_code].get(sub_func_code, None)
-
-    @classmethod
-    def add_pdu(cls, pdu: type[ModbusPdu]) -> None:
-        """Register request/response."""
-        cls.pdu_table[pdu.function_code] = pdu
-        if pdu.sub_function_code >= 0:
-            if pdu.function_code not in cls.pdu_sub_table:
-                cls.pdu_sub_table[pdu.function_code] = {}
-            cls.pdu_sub_table[pdu.function_code][pdu.sub_function_code] = pdu
-
-    def decode(self, data: bytes) -> ModbusPdu:
-        """Decode a frame."""
-        if not data:
-            raise ModbusIOException("Cannot decode empty frame")
-        if not (pdu_class := self._lookupPduClass(data)):
-            function_code = int(data[1]) if len(data) > 1 else 0
-            raise ModbusIOException("Unknown response ", function_code=function_code)
-        if pdu_class == PDUexception:
-            pdu = PDUexception(data[0], data[1], ExcCodes.ILLEGAL_FUNCTION)
-        else:
-            pdu = pdu_class(self.is_server, 0)
-        if len(data) != pdu.calculatePduSize(data):
-            raise ModbusIOException("Unknown response ", function_code=int(data[1]))
-        if txt := pdu.from_bytes(data):
-            Log.debug("cannot decode PDU {} reason: {}", pdu, txt)
-            pdu = PDUexception(0, data[1], ExcCodes.ILLEGAL_VALUE)
-        else:
-            Log.debug("decoded PDU {}", pdu)
-        return pdu
-
-    def calculatePduSize(self, data: bytes) -> int:
-        """Calculate the size of a PDU."""
-        if not (pdu_class := self._lookupPduClass(data)):
-            return 0
-        if pdu_class == PDUexception:
-            pdu = PDUexception(0, 0, 0)
-        else:
-            pdu = pdu_class(self.is_server, 0)
-        return pdu.calculatePduSize(data)
-
-    def encode(self, pdu: ModbusPdu) -> bytes:
-        """Create message from PDU."""
-        return pdu.to_bytes()

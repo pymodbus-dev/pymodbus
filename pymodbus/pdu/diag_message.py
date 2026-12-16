@@ -13,9 +13,10 @@ from ..constants import (
     MoreData,
 )
 from .device import DeviceInformationFactory, ModbusControlBlock
-from .pdu import DecodePDU, ModbusPdu, PDUexception, StoreGet, StoreSet
+from .pdu import DefinePDU, ModbusPdu, PDUexception, StoreGet, StoreSet
 
 
+@DefinePDU.add
 class PDUdiagnostic(ModbusPdu):
     """Diagnostic base."""
 
@@ -43,8 +44,10 @@ class PDUdiagnostic(ModbusPdu):
         """Build representation of pdu."""
         return super().__str__() + f", message={self.message}"
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
+        _ = is_request
         return 0 if len(data) < 6 else 6
 
     @classmethod
@@ -76,22 +79,27 @@ class PDUdiagnostic(ModbusPdu):
         return self
 
 
+@DefinePDU.add
 class PDUreturnQueryData(PDUdiagnostic):
     """ReturnQueryData."""
 
     sub_function_code = 0x0000
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU, the data field has no fixed length."""
+        _ = is_request
         return 0 if (lx := len(data)) < 6 else lx
 
 
+@DefinePDU.add
 class PDUrestartCommunicationsOption(PDUdiagnostic):
     """RestartCommunicationsOption."""
 
     sub_function_code = 0x0001
 
 
+@DefinePDU.add
 class PDUreturnDiagnosticRegister(PDUdiagnostic):
     """ReturnDiagnosticRegister."""
 
@@ -104,6 +112,7 @@ class PDUreturnDiagnosticRegister(PDUdiagnostic):
         self.message = register.to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUchangeAsciiInputDelimiter(PDUdiagnostic):
     """ChangeAsciiInputDelimiter."""
 
@@ -115,6 +124,7 @@ class PDUchangeAsciiInputDelimiter(PDUdiagnostic):
         control.Delimiter = char
 
 
+@DefinePDU.add
 class PDUforceListenOnlyMode(PDUdiagnostic):
     """ForceListenOnlyMode."""
 
@@ -125,6 +135,7 @@ class PDUforceListenOnlyMode(PDUdiagnostic):
         control.ListenOnly = True
 
 
+@DefinePDU.add
 class PDUclearCounters(PDUdiagnostic):
     """ClearCounters."""
 
@@ -135,6 +146,7 @@ class PDUclearCounters(PDUdiagnostic):
         control.reset()
 
 
+@DefinePDU.add
 class PDUreturnBusMessageCount(PDUdiagnostic):
     """ReturnBusMessageCount."""
 
@@ -145,6 +157,7 @@ class PDUreturnBusMessageCount(PDUdiagnostic):
         self.message = int(control.Counter.BusMessage).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUreturnBusCommunicationErrorCount(PDUdiagnostic):
     """ReturnBusCommunicationErrorCount."""
 
@@ -155,6 +168,7 @@ class PDUreturnBusCommunicationErrorCount(PDUdiagnostic):
         self.message = int(control.Counter.BusCommunicationError).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUreturnBusExceptionErrorCount(PDUdiagnostic):
     """ReturnBusExceptionErrorCount."""
 
@@ -165,6 +179,7 @@ class PDUreturnBusExceptionErrorCount(PDUdiagnostic):
         self.message = int(control.Counter.BusExceptionError).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUreturnDeviceMessageCount(PDUdiagnostic):
     """ReturnDeviceMessageCount."""
 
@@ -175,6 +190,7 @@ class PDUreturnDeviceMessageCount(PDUdiagnostic):
         self.message = int(control.Counter.DeviceMessage).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUreturnDeviceNoResponseCount(PDUdiagnostic):
     """ReturnDeviceNoResponseCount."""
 
@@ -185,6 +201,7 @@ class PDUreturnDeviceNoResponseCount(PDUdiagnostic):
         self.message = int(control.Counter.DeviceNoResponse).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUreturnDeviceNAKCount(PDUdiagnostic):
     """ReturnDeviceNAKCount."""
 
@@ -195,6 +212,7 @@ class PDUreturnDeviceNAKCount(PDUdiagnostic):
         self.message = int(control.Counter.DeviceNAK).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUreturnDeviceBusyCount(PDUdiagnostic):
     """ReturnDeviceBusyCount."""
 
@@ -205,6 +223,7 @@ class PDUreturnDeviceBusyCount(PDUdiagnostic):
         self.message = int(control.Counter.DEVICE_BUSY).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUreturnDeviceBusCharacterOverrunCount(PDUdiagnostic):
     """ReturnDeviceBusCharacterOverrunCount."""
 
@@ -215,6 +234,7 @@ class PDUreturnDeviceBusCharacterOverrunCount(PDUdiagnostic):
         self.message = int(control.Counter.BusCharacterOverrun).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUreturnIopOverrunCount(PDUdiagnostic):
     """ReturnIopOverrunCount."""
 
@@ -225,6 +245,7 @@ class PDUreturnIopOverrunCount(PDUdiagnostic):
         self.message = int(control.Counter.BusCharacterOverrun).to_bytes(2, "big")
 
 
+@DefinePDU.add
 class PDUclearOverrunCount(PDUdiagnostic):
     """ClearOverrunCount."""
 
@@ -235,6 +256,7 @@ class PDUclearOverrunCount(PDUdiagnostic):
         control.Counter.BusCharacterOverrun = 0x0000
 
 
+@DefinePDU.add
 class PDUgetClearModbusPlus(PDUdiagnostic):
     """GetClearModbusPlus."""
 
@@ -250,10 +272,11 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
         super().__init__(*args, **kwargs)
         self.getclear = getclear
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request or data[4:6] == CLEAR_STATISTICS:
+        if is_request or data[4:6] == CLEAR_STATISTICS:
             return 0 if lx < 6 else 6
         return 0 if lx < 8 or lx < (leff := 8 + data[7]) else leff
 
@@ -317,6 +340,7 @@ class _OutOfSpaceException(Exception):
         self.oid = oid
 
 
+@DefinePDU.add
 class PDUreadDeviceInformation(ModbusPdu):
     """Base PDU for dispatching Encapsulated Interface Transport messages."""
 
@@ -356,10 +380,11 @@ class PDUreadDeviceInformation(ModbusPdu):
             + f"space_left={self.space_left}, "
         )
 
-    def calculatePduSize(self, data: bytes) -> int:
+    @classmethod
+    def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
         lx = len(data)
-        if self.is_request:
+        if is_request:
             return 0 if lx < 5 else 5
         if lx < (size := 8):
             return 0
@@ -469,24 +494,3 @@ class PDUreadDeviceInformation(ModbusPdu):
             )
         self.is_request = False
         return self
-
-
-DecodePDU.add_pdu(PDUdiagnostic)
-DecodePDU.add_pdu(PDUreturnQueryData)
-DecodePDU.add_pdu(PDUrestartCommunicationsOption)
-DecodePDU.add_pdu(PDUreturnDiagnosticRegister)
-DecodePDU.add_pdu(PDUchangeAsciiInputDelimiter)
-DecodePDU.add_pdu(PDUforceListenOnlyMode)
-DecodePDU.add_pdu(PDUclearCounters)
-DecodePDU.add_pdu(PDUreturnBusMessageCount)
-DecodePDU.add_pdu(PDUreturnBusCommunicationErrorCount)
-DecodePDU.add_pdu(PDUreturnBusExceptionErrorCount)
-DecodePDU.add_pdu(PDUreturnDeviceMessageCount)
-DecodePDU.add_pdu(PDUreturnDeviceNoResponseCount)
-DecodePDU.add_pdu(PDUreturnDeviceNAKCount)
-DecodePDU.add_pdu(PDUreturnDeviceBusyCount)
-DecodePDU.add_pdu(PDUreturnDeviceBusCharacterOverrunCount)
-DecodePDU.add_pdu(PDUreturnIopOverrunCount)
-DecodePDU.add_pdu(PDUclearOverrunCount)
-DecodePDU.add_pdu(PDUgetClearModbusPlus)
-DecodePDU.add_pdu(PDUreadDeviceInformation)

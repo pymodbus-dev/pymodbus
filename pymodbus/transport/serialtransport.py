@@ -8,6 +8,8 @@ import os
 import sys
 from collections.abc import Callable
 
+from ..logging import Log
+
 
 with contextlib.suppress(ImportError):
     import serial
@@ -76,8 +78,12 @@ class SerialTransport(asyncio.Transport):
         else:
             self.async_loop.remove_reader(self.sync_serial.fileno())
             self.async_loop.remove_writer(self.sync_serial.fileno())
-        self.sync_serial.close()
+        sync_serial = self.sync_serial
         self.sync_serial = None  # type: ignore[assignment]
+        try:
+            sync_serial.close()
+        except Exception as close_exc:  # pylint: disable=broad-exception-caught
+            Log.debug("Failed to close serial port: {}", close_exc)
         if exc:
             with contextlib.suppress(Exception):
                 self.intern_protocol.connection_lost(exc)

@@ -19,7 +19,8 @@ The simulator is invoked via the command line entry point. The following paramet
 * ``--modbus_device``: 
     Selects which device registers to load from the ``device_list``.
 * ``--http_host`` / ``--http_port``: 
-    Defines the binding address and port for the Web UI (default port: 8081).
+    Defines the binding address and port for the Web UI (default: localhost, port 8081).
+    Use ``--http_host 0.0.0.0`` to listen on all interfaces.
 * ``--log``: 
     Sets the logging level (choices: critical, error, warning, info, debug).
 * ``--custom_actions_module``: 

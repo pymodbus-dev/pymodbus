@@ -14,6 +14,7 @@ API changes 3.17.0
 - removed dict_property from pymodbus.utilities, the device identification and counters use @property instead.
 - removed framer TLS it is identical to SOCKET. ModbusTlsClient/Server uses TLS with any framer.
 - remove client/server register, please use @DefinePDU.add
+- ModbusSimulatorServer, http_host defaults to "localhost" as documented (was "0.0.0.0"), use http_host="0.0.0.0" to listen on all interfaces.
 
 API changes 3.16.0
 ------------------

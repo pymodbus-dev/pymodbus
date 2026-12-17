@@ -247,10 +247,11 @@ class FramerRTU(FramerBase):
     def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         data_len = len(data)
+        void_len = hunt_end = 0
         for used_len in range(data_len):
-            if data_len - used_len < self.MIN_SIZE:
+            if data_len - used_len < self.MIN_SIZE or 0 < hunt_end < used_len:
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
-                return 0, 0, 0, self.EMPTY
+                return void_len, 0, 0, self.EMPTY
             dev_id = int(data[used_len])
             if not (pdu_class := DefinePDU.lookupPduClass(data[used_len:])):
                 Log.error(
@@ -263,8 +264,10 @@ class FramerRTU(FramerBase):
                         self.is_request, data[used_len:-2]
                     )
                 )
-                or data_len < size + 2
+                or data_len < used_len + size + 2
             ):
+                if void_len:
+                    continue
                 Log.debug(
                     "Frame - not enough bytes to calculate PDU size, wait for more data"
                 )
@@ -274,8 +277,10 @@ class FramerRTU(FramerBase):
             crc_val = (int(crc[0]) << 8) + int(crc[1])
             if not FramerRTU.check_CRC(data[used_len:crc_start], crc_val):
                 Log.debug("Frame CRC check failed, possible garbage")
-                return size + 2, dev_id, 0, self.EMPTY
-            return size + 2, dev_id, 0, data[used_len:crc_start]
+                void_len = data_len
+                hunt_end = hunt_end or used_len + self.MAX_SIZE
+                continue
+            return crc_start + 2, dev_id, 0, data[used_len:crc_start]
         return 0, 0, 0, self.EMPTY
 
     def intern_encode(self, payload: bytes, _tid: int) -> bytes:

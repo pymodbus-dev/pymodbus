@@ -33,7 +33,7 @@ import argparse
 import asyncio
 import logging
 
-from pymodbus import ModbusDeviceIdentification, pymodbus_apply_logging_config
+from pymodbus import pymodbus_apply_logging_config
 from pymodbus.datastore import ModbusServerContext, ModbusSimulatorContext
 from pymodbus.server import StartAsyncTcpServer
 
@@ -161,16 +161,6 @@ def setup_simulator(setup=None, actions=None, cmdline=None):
 
     context = ModbusSimulatorContext(setup, actions)
     args.context = ModbusServerContext(devices=context, single=True)
-    args.identity = ModbusDeviceIdentification(
-        info_name={
-            "VendorName": "Pymodbus",
-            "ProductCode": "PM",
-            "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-            "ProductName": "Pymodbus Server",
-            "ModelName": "Pymodbus Server",
-            "MajorMinorRevision": "test",
-        }
-    )
     return args
 
 

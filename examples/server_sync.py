@@ -72,7 +72,6 @@ def run_sync_server(args) -> None:
         address = ("", args.port) if args.port else None
         StartTcpServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             address=address,  # listen address
             # custom_functions=[],  # allow custom handling
             framer=args.framer,  # The framer strategy to use
@@ -84,7 +83,6 @@ def run_sync_server(args) -> None:
         address = ("127.0.0.1", args.port) if args.port else None
         StartUdpServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             address=address,  # listen address
             # custom_functions=[],  # allow custom handling
             framer=args.framer,  # The framer strategy to use
@@ -97,7 +95,6 @@ def run_sync_server(args) -> None:
         #             PTY,link=/tmp/ttyp0,raw,echo=0,ospeed=9600
         StartSerialServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             # timeout=1,  # waiting time for request to complete
             port=args.port,  # serial port
             # custom_functions=[],  # allow custom handling
@@ -115,7 +112,6 @@ def run_sync_server(args) -> None:
         StartTlsServer(
             context=args.context,  # Data storage
             # port=port,  # on which port
-            identity=args.identity,  # server identify
             # custom_functions=[],  # allow custom handling
             address=address,  # listen address
             framer=args.framer,  # The framer strategy to use

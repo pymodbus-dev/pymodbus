@@ -38,7 +38,6 @@ class ModbusBaseServer(ModbusProtocol):
         context: ModbusServerContext | SimDevice | list[SimDevice],
         ignore_missing_devices: bool,
         broadcast_enable: bool,
-        identity: ModbusDeviceIdentification | None,
         framer: FramerType,
         trace_packet: Callable[[bool, bytes], bytes] | None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None,
@@ -67,14 +66,22 @@ class ModbusBaseServer(ModbusProtocol):
             self.context = context
         else:
             raise ParameterException("context= contains unknown object.")
-        self.control = ModbusControlBlock()
+        identity = ModbusDeviceIdentification(
+            info_name={
+                "VendorName": "Pymodbus",
+                "ProductCode": "PM",
+                "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
+                "ProductName": "Pymodbus Server",
+                "ModelName": "Pymodbus Server",
+                "MajorMinorRevision": "X.XX",
+            }
+        )
+        self.control = ModbusControlBlock(identity=identity)
         self.ignore_missing_devices = ignore_missing_devices
         self.broadcast_enable = broadcast_enable
         self.trace_packet = trace_packet
         self.trace_pdu = trace_pdu
         self.trace_connect = trace_connect
-        if isinstance(identity, ModbusDeviceIdentification):
-            self.control.Identity.update(identity)
         try:
             self.framer = FRAMER_NAME_TO_CLASS[framer]
         except KeyError as exc:

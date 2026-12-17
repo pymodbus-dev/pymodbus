@@ -19,7 +19,7 @@ with contextlib.suppress(ImportError):
 from ...datastore import ModbusServerContext, ModbusSimulatorContext
 from ...datastore.simulator import CellType, Label
 from ...logging import Log
-from ...pdu import DefinePDU, ModbusDeviceIdentification
+from ...pdu import DefinePDU
 from ..server import (
     ModbusSerialServer,
     ModbusTcpServer,
@@ -169,10 +169,6 @@ class ModbusSimulatorServer:
 
         comm = comm_class[server.pop("comm")]
         framer = server.pop("framer")
-        if "identity" in server:
-            server["identity"] = ModbusDeviceIdentification(
-                info_name=server["identity"]
-            )
         self.modbus_server = comm(framer=framer, context=datastore, **server)
         self.serving: asyncio.Future[bool] = asyncio.Future()
         self.log_file = log_file

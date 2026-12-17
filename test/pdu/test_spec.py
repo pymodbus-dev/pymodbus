@@ -261,7 +261,6 @@ class TestSpecTable:
             DEVICE,
             False,
             False,
-            None,
             FramerType.SOCKET,
             None,
             None,

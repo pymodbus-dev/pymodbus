@@ -245,6 +245,8 @@ class PDUreadHoldingRegisters(ModbusPdu):
             return f"Invalid count({self.count})"
         if self.is_request and not 0 <= self.address <= 65535:
             return f"Invalid address({self.address})"
+        if any(not 0 <= reg <= 65535 for reg in self.registers):
+            return f"Invalid registers({self.registers})"
         return None
 
     def __str__(self) -> str:

@@ -8,8 +8,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, cast
 
+from pymodbus import __version__ as pymodbus_version
+
 from ..constants import ExcCodes
-from ..pdu import ModbusControlBlock
+from ..pdu import ModbusControlBlock, ModbusDeviceIdentification
 from .simdevice import SimDevice
 from .simutils import DataType, SimUtils
 
@@ -34,7 +36,20 @@ class SimRuntime:
     def __init__(self, device: SimDevice):
         """Build device memory."""
         self.action = device.action
-        self.mcb = device.mcb or ModbusControlBlock()
+        if not device.mcb:
+            identity = ModbusDeviceIdentification(
+                info_name={
+                    "VendorName": "Pymodbus",
+                    "ProductCode": "PM",
+                    "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
+                    "ProductName": "Pymodbus Server",
+                    "ModelName": "Pymodbus Server",
+                    "MajorMinorRevision": pymodbus_version,
+                }
+            )
+            self.mcb = ModbusControlBlock(identity=identity)
+        else:
+            self.mcb = device.mcb
         self.use_bit_addressing = device.use_bit_addressing
         build = device.build_device()
         self.block: dict[str, tuple[int, int, list[int], list[int]]] = {}

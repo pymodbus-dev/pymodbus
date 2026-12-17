@@ -53,11 +53,10 @@ class TestSimDevice:
         """Keep the supplied block and the existing positional arguments."""
         identity = ModbusDeviceIdentification()
         control = ModbusControlBlock(identity)
-        device = SimDevice(
-            1, self.simdata1, False, identity, self.my_action, mcb=control
-        )
-        assert device.mcb is control
-        assert device.identity is identity
+        device = SimDevice(1, self.simdata1, False, self.my_action, mcb=control)
+        assert device.mcb
+        assert isinstance(device.mcb, ModbusControlBlock)
+        assert device.mcb.identity == identity
         assert device.action == self.my_action
 
     def test_simdevice_invalid_mcb(self):
@@ -72,7 +71,6 @@ class TestSimDevice:
             {"id": 0, "simdata": ([simdata3], [simdata3], [simdata1], [simdata3])},
             {"id": 0, "simdata": simdata2},
             {"id": 0, "simdata": [simdata2, simdata1]},
-            {"id": 0, "simdata": [simdata1], "identity": ModbusDeviceIdentification()},
         ],
     )
     def test_simdevice_instanciate(self, kwargs):

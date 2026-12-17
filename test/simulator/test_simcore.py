@@ -2,6 +2,7 @@
 
 import pytest
 
+from pymodbus import ModbusControlBlock
 from pymodbus.exceptions import NoSuchIdException
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
@@ -21,11 +22,17 @@ class TestSimCore:
             [SimDevice(0, simdata=simdata3)],
             [SimDevice(0, simdata=simdata3), SimDevice(1, simdata=simdata3)],
             SimDevice(0, simdata=([simdata3], [simdata3], [simdata1], [simdata3])),
+            SimDevice(
+                0,
+                simdata=([simdata3], [simdata3], [simdata1], [simdata3]),
+                mcb=ModbusControlBlock(),
+            ),
         ],
     )
     def test_simcore_instanciate(self, devices):
         """Test that l can be objects."""
-        SimCore(devices=devices)
+        x = SimCore(devices=devices)
+        assert x.getMCB(0)
 
     @pytest.mark.parametrize(
         "devices",

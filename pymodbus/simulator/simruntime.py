@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import Any, cast
 
 from ..constants import ExcCodes
+from ..pdu import ModbusControlBlock
 from .simdevice import SimDevice
 from .simutils import DataType, SimUtils
 
@@ -33,6 +34,7 @@ class SimRuntime:
     def __init__(self, device: SimDevice):
         """Build device memory."""
         self.action = device.action
+        self.mcb = device.mcb or ModbusControlBlock()
         self.use_bit_addressing = device.use_bit_addressing
         build = device.build_device()
         self.block: dict[str, tuple[int, int, list[int], list[int]]] = {}
@@ -144,6 +146,10 @@ class SimRuntime:
         return await self.get_reg_block(
             block_id, func_code, address, count, cast(list[int], values)
         )
+
+    def getMCB(self) -> ModbusControlBlock:
+        """Get ModbusControlBlock assigned to device."""
+        return self.mcb
 
     async def async_getValues(
         self, func_code: int, address: int, count: int

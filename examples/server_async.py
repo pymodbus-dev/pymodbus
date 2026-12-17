@@ -48,8 +48,6 @@ except ImportError:
     )
     sys.exit(-1)
 
-from pymodbus import ModbusDeviceIdentification
-from pymodbus import __version__ as pymodbus_version
 from pymodbus.server import (
     StartAsyncSerialServer,
     StartAsyncTcpServer,
@@ -83,22 +81,6 @@ def setup_server(description=None, context=None, cmdline=None):
             args.context = SimDevice(
                 0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)
             )
-
-    # ----------------------------------------------------------------------- #
-    # initialize the server information
-    # ----------------------------------------------------------------------- #
-    # If you don't set this or any fields, they are defaulted to empty strings.
-    # ----------------------------------------------------------------------- #
-    args.identity = ModbusDeviceIdentification(
-        info_name={
-            "VendorName": "Pymodbus",
-            "ProductCode": "PM",
-            "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-            "ProductName": "Pymodbus Server",
-            "ModelName": "Pymodbus Server",
-            "MajorMinorRevision": pymodbus_version,
-        }
-    )
     return args
 
 
@@ -110,7 +92,6 @@ async def run_async_server(args) -> None:
         address = (args.host if args.host else "", args.port if args.port else None)
         await StartAsyncTcpServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             address=address,  # listen address
             # custom_functions=[],  # allow custom handling
             framer=args.framer,  # The framer strategy to use
@@ -125,7 +106,6 @@ async def run_async_server(args) -> None:
         )
         await StartAsyncUdpServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             address=address,  # listen address
             # custom_functions=[],  # allow custom handling
             framer=args.framer,  # The framer strategy to use
@@ -138,7 +118,6 @@ async def run_async_server(args) -> None:
         #             PTY,link=/tmp/ttyp0,raw,echo=0,ospeed=9600
         await StartAsyncSerialServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             # timeout=1,  # waiting time for request to complete
             port=args.port,  # serial port
             # custom_functions=[],  # allow custom handling
@@ -169,7 +148,6 @@ async def run_async_server(args) -> None:
         await StartAsyncTlsServer(
             context=args.context,  # Data storage
             # port=port,  # on which port
-            identity=args.identity,  # server identify
             # custom_functions=[],  # allow custom handling
             address=address,  # listen address
             framer=args.framer,  # The framer strategy to use

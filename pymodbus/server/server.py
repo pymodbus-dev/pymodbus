@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from ..datastore import ModbusServerContext
 from ..framer.base import FramerType
-from ..pdu import ModbusDeviceIdentification, ModbusPdu
+from ..pdu import ModbusPdu
 from ..simulator import SimDevice
 from ..transport import CommParams, CommType
 from .base import MAX_CONNECTIONS, ModbusBaseServer
@@ -25,7 +25,6 @@ class ModbusTcpServer(ModbusBaseServer):
         context: ModbusServerContext | SimDevice | list[SimDevice],
         *,
         framer: FramerType = FramerType.SOCKET,
-        identity: ModbusDeviceIdentification | None = None,
         address: tuple[str, int] = ("", 502),
         ignore_missing_devices: bool = False,
         broadcast_enable: bool = False,
@@ -37,12 +36,8 @@ class ModbusTcpServer(ModbusBaseServer):
     ):
         """Initialize the socket server.
 
-        If the identify structure is not passed in, the ModbusControlBlock
-        uses its own empty structure.
-
         :param context: The ModbusServerContext datastore
         :param framer: The framer strategy to use
-        :param identity: An optional identify structure
         :param address: An optional (interface, port) to bind to.
         :param ignore_missing_devices: True to not send errors on a missing device
         :param broadcast_enable: True to treat dev_id 0 as broadcast address,
@@ -73,7 +68,6 @@ class ModbusTcpServer(ModbusBaseServer):
             context,
             ignore_missing_devices,
             broadcast_enable,
-            identity,
             framer,
             trace_packet,
             trace_pdu,
@@ -93,7 +87,6 @@ class ModbusTlsServer(ModbusTcpServer):
         context: ModbusServerContext | SimDevice | list[SimDevice],
         *,
         framer: FramerType = FramerType.SOCKET,
-        identity: ModbusDeviceIdentification | None = None,
         address: tuple[str, int] = ("", 502),
         sslctx: ssl.SSLContext | None = None,
         ignore_missing_devices: bool = False,
@@ -106,12 +99,8 @@ class ModbusTlsServer(ModbusTcpServer):
     ):
         """Overloaded initializer for the socket server.
 
-        If the identify structure is not passed in, the ModbusControlBlock
-        uses its own empty structure.
-
         :param context: The ModbusServerContext datastore
         :param framer: The framer strategy to use
-        :param identity: An optional identify structure
         :param address: An optional (interface, port) to bind to.
         :param sslctx: The SSLContext to use for TLS
         :param ignore_missing_devices: True to not send errors on a  missing device
@@ -139,7 +128,6 @@ class ModbusTlsServer(ModbusTcpServer):
         super().__init__(
             context,
             framer=framer,
-            identity=identity,
             address=address,
             ignore_missing_devices=ignore_missing_devices,
             broadcast_enable=broadcast_enable,
@@ -163,7 +151,6 @@ class ModbusUdpServer(ModbusBaseServer):
         context: ModbusServerContext | SimDevice | list[SimDevice],
         *,
         framer: FramerType = FramerType.SOCKET,
-        identity: ModbusDeviceIdentification | None = None,
         address: tuple[str, int] = ("", 502),
         ignore_missing_devices: bool = False,
         broadcast_enable: bool = False,
@@ -174,12 +161,8 @@ class ModbusUdpServer(ModbusBaseServer):
     ):
         """Overloaded initializer for the socket server.
 
-        If the identify structure is not passed in, the ModbusControlBlock
-        uses its own empty structure.
-
         :param context: The ModbusServerContext datastore
         :param framer: The framer strategy to use
-        :param identity: An optional identify structure
         :param address: An optional (interface, port) to bind to.
         :param ignore_missing_devices: True to not send errors on a  missing device
         :param broadcast_enable: True to treat dev_id 0 as broadcast address,
@@ -204,7 +187,6 @@ class ModbusUdpServer(ModbusBaseServer):
             context,
             ignore_missing_devices,
             broadcast_enable,
-            identity,
             framer,
             trace_packet,
             trace_pdu,
@@ -224,7 +206,6 @@ class ModbusSerialServer(ModbusBaseServer):
         context: ModbusServerContext | SimDevice | list[SimDevice],
         *,
         framer: FramerType = FramerType.RTU,
-        identity: ModbusDeviceIdentification | None = None,
         port: str = "",
         stopbits: int = 1,
         bytesize: int = 8,
@@ -241,11 +222,8 @@ class ModbusSerialServer(ModbusBaseServer):
     ):
         """Initialize the socket server.
 
-        If the identity structure is not passed in, the ModbusControlBlock
-        uses its own empty structure.
         :param context: The ModbusServerContext datastore
         :param framer: The framer strategy to use, default FramerType.RTU
-        :param identity: An optional identify structure
         :param port: The serial port to attach to
         :param stopbits: Number of stop bits 1 or 2. (Note: 1.5 might work on non-POSIX systems)
         :param bytesize: The bytesize of the serial messages
@@ -279,7 +257,6 @@ class ModbusSerialServer(ModbusBaseServer):
             context,
             ignore_missing_devices,
             broadcast_enable,
-            identity,
             framer,
             trace_packet,
             trace_pdu,

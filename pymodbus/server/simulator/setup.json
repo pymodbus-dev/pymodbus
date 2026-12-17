@@ -5,15 +5,7 @@
             "host": "0.0.0.0",
             "port": 5020,
             "ignore_missing_devices": false,
-            "framer": "socket",
-            "identity": {
-                "VendorName": "pymodbus",
-                "ProductCode": "PM",
-                "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-                "ProductName": "pymodbus Server",
-                "ModelName": "pymodbus Server",
-                "MajorMinorRevision": "3.1.0"
-            }
+            "framer": "socket"
         },
         "server_try_serial": {
             "comm": "serial",
@@ -24,15 +16,7 @@
             "baudrate": 9600,
             "timeout": 3,
             "reconnect_delay": 2,
-            "framer": "rtu",
-            "identity": {
-                "VendorName": "pymodbus",
-                "ProductCode": "PM",
-                "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-                "ProductName": "pymodbus Server",
-                "ModelName": "pymodbus Server",
-                "MajorMinorRevision": "3.1.0"
-            }
+            "framer": "rtu"
         },
         "server_try_tls": {
             "comm": "tls",
@@ -41,30 +25,14 @@
             "certfile": "certificates/pymodbus_tls.crt",
             "keyfile": "certificates/pymodbus_tls.key",
             "ignore_missing_devices": false,
-            "framer": "tls",
-            "identity": {
-                "VendorName": "pymodbus",
-                "ProductCode": "PM",
-                "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-                "ProductName": "pymodbus Server",
-                "ModelName": "pymodbus Server",
-                "MajorMinorRevision": "3.1.0"
-            }
+            "framer": "tls"
         },
         "server_test_try_udp": {
             "comm": "udp",
             "host": "0.0.0.0",
             "port": 5020,
             "ignore_missing_devices": false,
-            "framer": "socket",
-            "identity": {
-                "VendorName": "pymodbus",
-                "ProductCode": "PM",
-                "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-                "ProductName": "pymodbus Server",
-                "ModelName": "pymodbus Server",
-                "MajorMinorRevision": "3.1.0"
-            }
+            "framer": "socket"
         }
     },
     "device_list": {

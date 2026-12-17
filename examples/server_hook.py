@@ -65,7 +65,6 @@ class Manipulator:
         self.server = ModbusTcpServer(
             SimDevice(0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)),
             framer=FramerType.SOCKET,
-            identity=None,
             address=address,
             trace_packet=self.trace_packet,
             trace_pdu=self.trace_pdu,

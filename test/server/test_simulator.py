@@ -110,14 +110,6 @@ class TestSimulator:
             "port": 5020,
             "ignore_missing_devices": False,
             "framer": "socket",
-            "identity": {
-                "VendorName": "pymodbus",
-                "ProductCode": "PM",
-                "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-                "ProductName": "pymodbus Server",
-                "ModelName": "pymodbus Server",
-                "MajorMinorRevision": "3.1.0",
-            },
         },
     }
 

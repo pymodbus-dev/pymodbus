@@ -11,7 +11,7 @@ from unittest import mock
 import pytest
 
 from examples.helper import generate_ssl, get_certificate
-from pymodbus import FramerType, ModbusDeviceIdentification
+from pymodbus import FramerType
 from pymodbus.exceptions import NoSuchIdException, ParameterException
 from pymodbus.server import (
     ModbusBaseServer,
@@ -96,7 +96,6 @@ class TestAsyncioServer:
     loop: asyncio.AbstractEventLoop | None = None
     store: SimDevice | None = None
     context: Any = None
-    identity: ModbusDeviceIdentification | None = None
 
     @pytest.fixture(autouse=True)
     async def _setup_teardown(self):
@@ -104,9 +103,6 @@ class TestAsyncioServer:
         self.loop = asyncio.get_running_loop()
         self.context = SimDevice(
             0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)
-        )
-        self.identity = ModbusDeviceIdentification(
-            info_name={"VendorName": "VendorName"}
         )
         yield
 
@@ -135,22 +131,14 @@ class TestAsyncioServer:
         do_serial=False,
         do_tls=False,
         do_udp=False,
-        do_ident=False,
         serv_addr=SERV_ADDR,
         **kwargs,
     ):
         """Handle setup and control of tcp server."""
-        args: dict[str, Any] = {
-            "context": self.context,
-            "address": SERV_ADDR,
-        }
-        if do_ident:
-            args["identity"] = self.identity
         if do_tls:
             self.server = ModbusTlsServer(
                 self.context,
                 framer=FramerType.SOCKET,
-                identity=self.identity,
                 address=serv_addr,
                 sslctx=generate_ssl(
                     True,
@@ -163,7 +151,6 @@ class TestAsyncioServer:
             self.server = ModbusUdpServer(
                 self.context,
                 framer=FramerType.SOCKET,
-                identity=self.identity,
                 address=serv_addr,
                 **kwargs,
             )
@@ -171,7 +158,6 @@ class TestAsyncioServer:
             self.server = ModbusSerialServer(
                 self.context,
                 framer=FramerType.RTU,
-                identity=self.identity,
                 port="/dev/ttyb",
                 baudrate=19200,
             )
@@ -179,7 +165,6 @@ class TestAsyncioServer:
             self.server = ModbusTcpServer(
                 self.context,
                 framer=FramerType.SOCKET,
-                identity=self.identity,
                 address=serv_addr,
                 **kwargs,
             )
@@ -195,7 +180,7 @@ class TestAsyncioServer:
                 assert self.server.transport
         elif not do_udp:  # pylint: disable=confusing-consecutive-elif
             assert not self.server.transport
-        assert self.server.control.Identity.VendorName == "VendorName"
+        # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"
         await asyncio.sleep(0.1)
 
     async def connect_server(self):
@@ -542,14 +527,14 @@ class TestAsyncioServer:
     async def test_async_start_tls_server_no_loop(self):
         """Test that the modbus tls asyncio server starts correctly."""
         with mock.patch.object(ssl.SSLContext, "load_cert_chain"):
-            await self.start_server(do_tls=True, do_forever=False, do_ident=True)
-            assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+            await self.start_server(do_tls=True, do_forever=False)
+            # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
 
     async def test_async_start_tls_server(self):
         """Test that the modbus tls asyncio server starts correctly."""
         with mock.patch.object(ssl.SSLContext, "load_cert_chain"):
-            await self.start_server(do_tls=True, do_ident=True)
-            assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+            await self.start_server(do_tls=True)
+            # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
 
     async def test_async_tls_server_serve_forever_twice(self):
         """Call on serve_forever() twice should result in a runtime error."""
@@ -560,14 +545,14 @@ class TestAsyncioServer:
 
     async def test_async_start_udp_server_no_loop(self):
         """Test that the modbus udp asyncio server starts correctly."""
-        await self.start_server(do_udp=True, do_forever=False, do_ident=True)
-        assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+        await self.start_server(do_udp=True, do_forever=False)
+        # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
         assert not self.server.transport  # type: ignore[union-attr]
 
     async def test_async_start_udp_server(self):
         """Test that the modbus udp asyncio server starts correctly."""
-        await self.start_server(do_udp=True, do_ident=True)
-        assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+        await self.start_server(do_udp=True)
+        # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
         assert self.server.transport  # type: ignore[union-attr]
 
     async def test_async_udp_server_serve_forever_close(self):
@@ -578,7 +563,7 @@ class TestAsyncioServer:
 
     async def test_async_udp_server_serve_forever_twice(self):
         """Call on serve_forever() twice should result in a runtime error."""
-        await self.start_server(do_udp=True, do_ident=True)
+        await self.start_server(do_udp=True)
         with pytest.raises(RuntimeError):
             await self.server.serve_forever()  # type: ignore[union-attr]
 

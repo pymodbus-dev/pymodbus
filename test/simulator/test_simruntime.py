@@ -2,6 +2,7 @@
 
 import pytest
 
+from pymodbus import ModbusControlBlock
 from pymodbus.constants import ExcCodes
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simruntime import SimRuntime
@@ -62,6 +63,7 @@ class TestSimRuntime:
         """Test that simdata can be objects."""
         SimRuntime(SimDevice(0, self.sd_block))
         SimRuntime(SimDevice(0, self.sd_shared))
+        SimRuntime(SimDevice(0, self.sd_block, mcb=ModbusControlBlock()))
 
     @pytest.mark.parametrize("block", [False, True])
     @pytest.mark.parametrize("fc", range(1, 25))
@@ -164,6 +166,20 @@ class TestSimRuntime:
         assert result2 == [1]
         result3 = await rt.async_setValues(0x03, 15, [1])
         assert isinstance(result3, ExcCodes)
+
+    async def test_simruntime_getMCB(self):
+        """Test that simdata can be objects."""
+        sd = SimDevice(0, simdata=SimData(10, values=15, datatype=DataType.REGISTERS))
+        rt = SimRuntime(sd)
+        result = await rt.async_setValues(0x03, 10, [1])
+        assert not result
+        result2 = await rt.async_getValues(0x03, 10, 1)
+        assert result2 == [1]
+        result3 = await rt.async_setValues(0x03, 15, [1])
+        assert isinstance(result3, ExcCodes)
+        mcb = rt.getMCB()
+        assert mcb
+        assert isinstance(mcb, ModbusControlBlock)
 
     @pytest.mark.parametrize("values", [(1, 2, 3), range(1, 4), [1, 2, 3]])
     async def test_simruntime_setValues_sequence(self, values):

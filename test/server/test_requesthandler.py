@@ -302,7 +302,6 @@ class TestRequesthandler:
         other = server.callback_new_connection()
         assert requesthandler.control is not other.control
         assert requesthandler.framer.control is requesthandler.control
-        assert requesthandler.control.Identity is server.control.Identity
         await requesthandler.handle_request(
             PDUchangeAsciiInputDelimiter(True, 1, message=0x3D00)
         )

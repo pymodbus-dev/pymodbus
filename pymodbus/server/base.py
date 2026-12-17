@@ -13,8 +13,6 @@ from ..framer import FRAMER_NAME_TO_CLASS
 from ..framer.base import FramerType
 from ..logging import Log
 from ..pdu import (
-    ModbusControlBlock,
-    ModbusDeviceIdentification,
     ModbusPdu,
 )
 from ..simulator import SimDevice
@@ -66,17 +64,6 @@ class ModbusBaseServer(ModbusProtocol):
             self.context = context
         else:
             raise ParameterException("context= contains unknown object.")
-        identity = ModbusDeviceIdentification(
-            info_name={
-                "VendorName": "Pymodbus",
-                "ProductCode": "PM",
-                "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-                "ProductName": "Pymodbus Server",
-                "ModelName": "Pymodbus Server",
-                "MajorMinorRevision": "X.XX",
-            }
-        )
-        self.control = ModbusControlBlock(identity=identity)
         self.ignore_missing_devices = ignore_missing_devices
         self.broadcast_enable = broadcast_enable
         self.trace_packet = trace_packet

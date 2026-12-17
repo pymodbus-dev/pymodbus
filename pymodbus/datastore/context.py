@@ -9,6 +9,7 @@ from typing import Any
 from ..constants import ExcCodes
 from ..exceptions import NoSuchIdException
 from ..logging import Log
+from ..pdu import ModbusControlBlock
 from ..simulator.simdevice import SimDevice
 from ..simulator.simutils import DataType
 from .sequential import ModbusSequentialDataBlock
@@ -62,7 +63,9 @@ class ModbusDeviceContext:  # pylint: disable=too-few-public-methods
         self.__build_data(co_simdata)
         self.__build_data(di_simdata)
         self.simdevice = SimDevice(
-            0, simdata=(co_simdata, di_simdata, hr_simdata, ir_simdata)
+            0,
+            simdata=(co_simdata, di_simdata, hr_simdata, ir_simdata),
+            mcb=ModbusControlBlock(),
         )
         Log.warning(
             "ModbusDeviceContext, ModbusSequentialDataBlock, "
@@ -137,6 +140,11 @@ class ModbusServerContext:
         raise NoSuchIdException(
             f"device_id - {device_id} does not exist, or is out of range"
         )
+
+    def getMCB(self, device_id: int) -> ModbusControlBlock:
+        """Get ModbusControlBlock assigned to device."""
+        _ = device_id
+        return ModbusControlBlock()
 
     async def async_getValues(
         self, device_id: int, func_code: int, address: int, count: int = 1

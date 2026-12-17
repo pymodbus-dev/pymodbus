@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import TypeAlias, cast
 
 from ..constants import ExcCodes
-from ..pdu.device import ModbusControlBlock, ModbusDeviceIdentification
+from ..pdu.device import ModbusControlBlock
 from .simdata import SimData
 from .simutils import DataType, SimUtils
 
@@ -85,9 +85,6 @@ class SimDevice:
     #:    read_coils(200*16, count=16) returns [False] * 15 + [True]
     use_bit_addressing: bool | None = None
 
-    #: Set device identity
-    identity: ModbusDeviceIdentification | None = None
-
     #: Function to call when registers are being accessed.
     #:
     #: **Example function:**
@@ -121,8 +118,6 @@ class SimDevice:
         """Check simple parameters."""
         if not isinstance(self.id, int) or not 0 <= self.id <= 255:
             raise TypeError("0 <= id < 255")
-        if self.identity and not isinstance(self.identity, ModbusDeviceIdentification):
-            raise TypeError("identity= must be a ModbusDeviceIdentification")
         if self.mcb is not None and not isinstance(self.mcb, ModbusControlBlock):
             raise TypeError("mcb= must be a ModbusControlBlock")
         if self.action and not (

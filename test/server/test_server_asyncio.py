@@ -22,6 +22,7 @@ from pymodbus.server import (
 )
 from pymodbus.server.requesthandler import ServerRequestHandler
 from pymodbus.simulator import DataType, SimData, SimDevice
+from pymodbus.simulator.simcore import SimCore
 
 
 _logger = logging.getLogger()
@@ -180,7 +181,8 @@ class TestAsyncioServer:
                 assert self.server.transport
         elif not do_udp:  # pylint: disable=confusing-consecutive-elif
             assert not self.server.transport
-        # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"
+        assert isinstance(self.server.context, SimCore)
+        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"
         await asyncio.sleep(0.1)
 
     async def connect_server(self):
@@ -528,13 +530,13 @@ class TestAsyncioServer:
         """Test that the modbus tls asyncio server starts correctly."""
         with mock.patch.object(ssl.SSLContext, "load_cert_chain"):
             await self.start_server(do_tls=True, do_forever=False)
-            # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+            assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
 
     async def test_async_start_tls_server(self):
         """Test that the modbus tls asyncio server starts correctly."""
         with mock.patch.object(ssl.SSLContext, "load_cert_chain"):
             await self.start_server(do_tls=True)
-            # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+            assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
 
     async def test_async_tls_server_serve_forever_twice(self):
         """Call on serve_forever() twice should result in a runtime error."""
@@ -546,13 +548,13 @@ class TestAsyncioServer:
     async def test_async_start_udp_server_no_loop(self):
         """Test that the modbus udp asyncio server starts correctly."""
         await self.start_server(do_udp=True, do_forever=False)
-        # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
         assert not self.server.transport  # type: ignore[union-attr]
 
     async def test_async_start_udp_server(self):
         """Test that the modbus udp asyncio server starts correctly."""
         await self.start_server(do_udp=True)
-        # TBD(identity) assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
         assert self.server.transport  # type: ignore[union-attr]
 
     async def test_async_udp_server_serve_forever_close(self):

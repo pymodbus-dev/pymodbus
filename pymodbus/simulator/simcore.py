@@ -1,6 +1,6 @@
 """Simulator data model implementation.
 
-**REMARK** This class is internal to the server/simulator,.
+**REMARK** This class is internal to the server/simulator.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 from ..constants import ExcCodes
 from ..exceptions import NoSuchIdException
+from ..pdu import ModbusControlBlock
 from .simdevice import SimDevice
 from .simruntime import SimRuntime
 
@@ -40,6 +41,8 @@ class SimCore:
             return self.devices[device_id]
         if 0 in self.devices:
             return self.devices[0]
+        if not device_id:
+            return next(iter(self.devices.values()))
         raise NoSuchIdException(
             f"device_id - {device_id} does not exist, or is out of range"
         )
@@ -50,6 +53,10 @@ class SimCore:
         for dev_id in self.devices:
             dev_ids.append(dev_id)
         return dev_ids
+
+    def getMCB(self, device_id: int) -> ModbusControlBlock:
+        """Get ModbusControlBlock assigned to device."""
+        return self.__get_device(device_id).mcb
 
     async def async_getValues(
         self, device_id: int, func_code: int, address: int, count: int = 1

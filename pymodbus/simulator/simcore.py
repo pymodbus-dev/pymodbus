@@ -41,6 +41,8 @@ class SimCore:
             return self.devices[device_id]
         if 0 in self.devices:
             return self.devices[0]
+        if not device_id:
+            return next(iter(self.devices.values()))
         raise NoSuchIdException(
             f"device_id - {device_id} does not exist, or is out of range"
         )

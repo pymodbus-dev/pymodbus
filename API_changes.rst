@@ -4,6 +4,7 @@ Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 
 API changes 3.17.0
 ------------------
+- SimDevice accepts an optional mcb parameter (default None, the builtin control block) to configure its ModbusControlBlock.
 - the sync client converts automatically to async, this is not a API change, but it is a major change.
 - PDU have been refactored, this is not a API change, but it is a major change.
 - the pymodbus package is checked with strict typing, this is not a API change, but it is a major change.

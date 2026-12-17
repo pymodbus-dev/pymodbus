@@ -4,9 +4,13 @@ from typing import cast
 
 import pytest
 
-from pymodbus import ModbusDeviceIdentification
-from pymodbus.pdu import ModbusControlBlock
-from pymodbus.simulator import DataType, SimData, SimDevice
+from pymodbus import (
+    DataType,
+    ModbusControlBlock,
+    ModbusDeviceIdentification,
+    SimData,
+    SimDevice,
+)
 from pymodbus.simulator.simdevice import SimRegs
 from pymodbus.simulator.simutils import SimUtils
 

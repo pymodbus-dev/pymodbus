@@ -4,14 +4,18 @@ Released under the BSD license
 """
 
 __all__ = [
+    "DataType",
     "DefinePDU",
     "ExcCodes",
     "FramerType",
     "Log",
+    "ModbusControlBlock",
     "ModbusDeviceIdentification",
     "ModbusException",
     "ModbusIOException",
     "ModbusPdu",
+    "SimData",
+    "SimDevice",
     "StoreGet",
     "StoreSet",
     "__version__",
@@ -23,7 +27,15 @@ from .constants import ExcCodes
 from .exceptions import ModbusException, ModbusIOException
 from .framer.base import FramerType
 from .logging import Log, pymodbus_apply_logging_config
-from .pdu import DefinePDU, ModbusDeviceIdentification, ModbusPdu, StoreGet, StoreSet
+from .pdu import (
+    DefinePDU,
+    ModbusControlBlock,
+    ModbusDeviceIdentification,
+    ModbusPdu,
+    StoreGet,
+    StoreSet,
+)
+from .simulator import DataType, SimData, SimDevice
 
 
 __version__ = "4.0.0dev18"

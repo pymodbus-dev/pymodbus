@@ -932,6 +932,22 @@ class TestFramerType:
         assert pdu
         assert pdu.dev_id == 1
 
+    def test_rtu_fixed_size_pdu_after_stray_byte(self):
+        """Test a pdu size that ignores the data length waits for the crc."""
+        framer = FramerRTU(True)
+        data = b"\x00" + framer.buildFrame(
+            PDUreadHoldingRegisters(True, 0, address=0, count=1)
+        )
+        with mock.patch.object(
+            PDUreadHoldingRegisters, "calculatePduSize", return_value=6
+        ):
+            used_len, pdu = framer.handleFrame(data[:-1], 0, 0)
+            assert not used_len
+            assert not pdu
+            used_len, pdu = framer.handleFrame(data, 0, 0)
+        assert used_len == len(data)
+        assert pdu
+
     @pytest.mark.parametrize(
         ("garbage", "crc_checks"),
         [(b"\xf0\x03" * 5120, 265), (b"\xf0\x03\x00\x00" * 2560, 133)],

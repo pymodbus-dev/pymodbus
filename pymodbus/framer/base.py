@@ -264,7 +264,7 @@ class FramerRTU(FramerBase):
                         self.is_request, data[used_len:-2]
                     )
                 )
-                or data_len < size + 2
+                or data_len < used_len + size + 2
             ):
                 if void_len:
                     continue

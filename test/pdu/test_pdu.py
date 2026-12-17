@@ -170,6 +170,27 @@ class TestPdu_alone:
         assert pdu(is_request, 1).from_bytes(frame)
 
     @pytest.mark.parametrize(
+        ("pdu", "kwargs"),
+        [
+            (reg_msg.PDUwriteSingleRegister, {"address": 0, "registers": [65536]}),
+            (reg_msg.PDUwriteSingleRegister, {"address": 0, "registers": [-1]}),
+            (
+                reg_msg.PDUwriteMultipleRegisters,
+                {"address": 0, "registers": [1, 70000]},
+            ),
+            (reg_msg.PDUwriteMultipleRegisters, {"address": 0, "registers": [-1, 1]}),
+            (
+                reg_msg.PDUreadWriteMultipleRegisters,
+                {"address": 0, "count": 1, "write_address": 0, "registers": [70000]},
+            ),
+        ],
+    )
+    def test_to_bytes_register_out_of_range(self, pdu, kwargs):
+        """Test to_bytes raises ModbusIOException, not struct.error, on a register outside 0..65535."""
+        with pytest.raises(ModbusIOException):
+            pdu(True, 1, **kwargs).to_bytes()
+
+    @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
         [
             (reg_msg.PDUreadCoils, False, b"\x01\x01\x01\x01"),

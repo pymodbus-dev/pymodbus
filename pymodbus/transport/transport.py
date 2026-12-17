@@ -103,6 +103,7 @@ class CommParams:
 
     # server
     max_connections: int = 100
+    max_silence: float = 0.0
 
     def copy(self: CommParams) -> CommParams:
         """Create a copy."""

@@ -151,6 +151,29 @@ class TestTransportSerial:
         comm.sync_serial = None  # type: ignore[assignment]
         comm.close()
 
+    async def test_close_failing(self):
+        """Test the protocol is informed, even if pyserial close() fails."""
+        comm = SerialTransport(
+            asyncio.get_running_loop(),
+            mock.Mock(),
+            "dummy",
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        sync_serial = comm.sync_serial
+        sync_serial.close = mock.Mock(  # type: ignore[method-assign]
+            side_effect=RuntimeError("blocking call")
+        )
+        comm.poll_task = mock.Mock()
+        exc = serial.SerialException("test")
+        comm.close(exc=exc)
+        sync_serial.close.assert_called_once()
+        comm.intern_protocol.connection_lost.assert_called_once_with(exc)  # type: ignore[attr-defined]
+        assert comm.sync_serial is None
+
     @pytest.mark.skipif(os.name == "nt", reason="Windows not supported")
     async def test_polling(self):
         """Test polling."""

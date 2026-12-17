@@ -5,7 +5,7 @@ import logging
 import ssl
 from asyncio import CancelledError, Task
 from contextlib import suppress
-from typing import Any
+from typing import Any, cast
 from unittest import mock
 
 import pytest
@@ -20,6 +20,7 @@ from pymodbus.server import (
     ModbusTlsServer,
     ModbusUdpServer,
 )
+from pymodbus.server.requesthandler import ServerRequestHandler
 from pymodbus.simulator import DataType, SimData, SimDevice
 
 
@@ -438,6 +439,102 @@ class TestAsyncioServer:
         """Test the connection limit is checked."""
         with pytest.raises(ParameterException):
             await self.start_server(do_forever=False, max_connections=limit, **args)
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
+    @pytest.mark.parametrize("silence", [0.0, 0.5, 600.0, 3600.0])
+    async def test_async_server_max_silence_param(self, args, silence):
+        """Test the silence limit reaches the transport."""
+        await self.start_server(do_forever=False, max_silence=silence, **args)
+        assert self.server
+        assert self.server.comm_params.max_silence == silence
+
+    async def test_async_server_max_silence_default_is_off(self):
+        """Test a server without max_silence does not time connections out."""
+        await self.start_server()
+        assert self.server
+        assert not self.server.comm_params.max_silence
+        _, writer = (await self.open_clients(1))[0]
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
+        assert handler.silence_task is None
+        await asyncio.sleep(0.3)
+        assert len(self.server.active_connections) == 1
+        writer.close()
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
+    async def test_async_server_max_silence_closes_idle_connection(self, args):
+        """Test a connection that never sends anything is closed."""
+        await self.start_server(max_silence=1.0, **args)
+        assert self.server
+        _, writer = (await self.open_clients(1, do_tls=bool(args)))[0]
+        assert len(self.server.active_connections) == 1
+
+        await asyncio.sleep(1.2)
+        assert not self.server.active_connections
+
+        # The listener itself must survive and still answer a new client.
+        reader, writer2 = (await self.open_clients(1, do_tls=bool(args)))[0]
+        writer2.write(TEST_DATA)
+        assert await asyncio.wait_for(reader.read(11), timeout=1) == bytes.fromhex(
+            "0100000000050103020011"
+        )
+        writer2.close()
+        writer.close()
+
+    async def test_async_server_max_silence_restarts_on_a_request(self):
+        """Test a request postpones the close by another max_silence."""
+        response = bytes.fromhex("0100000000050103020011")
+        await self.start_server(max_silence=1.0)
+        assert self.server
+        reader, writer = (await self.open_clients(1))[0]
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
+        first = handler.last_request
+
+        await asyncio.sleep(0.6)
+        writer.write(TEST_DATA)
+        assert await asyncio.wait_for(reader.read(11), timeout=1) == response
+        assert handler.last_request > first
+        # Without the restart the connection would be gone by now.
+        await asyncio.sleep(0.6)
+        assert len(self.server.active_connections) == 1
+
+        await asyncio.sleep(1.2)
+        assert not self.server.active_connections
+        writer.close()
+
+    async def test_async_server_max_silence_cancelled_when_client_leaves(self):
+        """Test the timer is dropped when the client closes first."""
+        await self.start_server(max_silence=5.0)
+        assert self.server
+        _, writer = (await self.open_clients(1))[0]
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
+        assert handler.silence_task
+
+        writer.close()
+        await asyncio.sleep(0.2)
+        assert not self.server.active_connections
+        assert handler.silence_task is None
+
+    async def test_async_udp_server_has_no_max_silence(self):
+        """Test the udp server does not take a silence limit.
+
+        One protocol object serves every peer of a udp server, so there is no idle
+        connection to close - closing it would take the whole server down.
+        """
+        with pytest.raises(TypeError):
+            await self.start_server(do_forever=False, do_udp=True, max_silence=1.0)
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
+    @pytest.mark.parametrize("silence", [-1.0, 3600.1, 999999.0, float("nan")])
+    async def test_async_server_illegal_max_silence(self, args, silence):
+        """Test a silence limit outside the range, NaN included, is rejected."""
+        with pytest.raises(ParameterException):
+            await self.start_server(do_forever=False, max_silence=silence, **args)
 
     # -----------------------------------------------------------------------#
     # Test ModbusTlsProtocol

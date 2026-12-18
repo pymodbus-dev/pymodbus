@@ -6,6 +6,7 @@ from unittest import mock
 import pytest
 
 from pymodbus import FramerType
+from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
 from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
@@ -261,6 +262,36 @@ class TestRequesthandler:
         await requesthandler.handle_request(requesthandler.last_pdu)
         requesthandler.server.ignore_missing_devices = True
         await requesthandler.handle_request(requesthandler.last_pdu)
+
+    async def test_rh_unknown_device_exception_response(self):
+        """Test unknown device id is answered with GATEWAY_NO_RESPONSE."""
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.TCP,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            SimDevice(1, SimData(0, datatype=DataType.REGISTERS, values=[11] * 9)),
+            False,
+            False,
+            FramerType.SOCKET,
+            None,
+            None,
+            None,
+        )
+        conn = server.callback_new_connection()
+        conn.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        assert len(data := bytes.fromhex("000100000006090300000001")) == (
+            conn.callback_data(data, None)
+        )
+        await asyncio.sleep(0.1)
+        response = conn.pdu_send.call_args.args[0]
+        assert isinstance(response, PDUexception)
+        assert response.exception_code == ExcCodes.GATEWAY_NO_RESPONSE
+        assert response.dev_id == 9
 
     async def test_rh_broadcast_same_request_to_all_devices(self):
         """Test each device gets the broadcast request as it was received."""

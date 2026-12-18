@@ -86,6 +86,12 @@ class TestSimCore:
         with pytest.raises(NoSuchIdException):
             await core.async_setValues(device_id=4, func_code=6, address=1, values=[1])
 
+    def test_simcore_getmcb_missing_device(self):
+        """Test unknown device id without device 0 gets a default control block."""
+        core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
+        assert isinstance(core.getMCB(4), ModbusControlBlock)
+        assert core.getMCB(4) is not core.getMCB(1)
+
     async def test_simcore_get_defined_device(self):
         """Test a defined device id is served when device 0 also exists."""
         core = SimCore(

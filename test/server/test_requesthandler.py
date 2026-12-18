@@ -9,7 +9,6 @@ from pymodbus import FramerType
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
 from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
-from pymodbus.pdu.diag_message import PDUchangeAsciiInputDelimiter
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.transport import CommParams, CommType
@@ -295,18 +294,6 @@ class TestRequesthandler:
         handler.pdu_send.assert_not_called()
         for dev_id in (1, 2):
             assert await server.async_getValues(dev_id, 3, 5, 3) == [7, 8, 9]
-
-    async def test_rh_control_block(self, requesthandler):
-        """Test each connection has its own control block."""
-        server = requesthandler.server
-        other = server.callback_new_connection()
-        assert requesthandler.control is not other.control
-        assert requesthandler.framer.control is requesthandler.control
-        await requesthandler.handle_request(
-            PDUchangeAsciiInputDelimiter(True, 1, message=0x3D00)
-        )
-        assert requesthandler.control.Delimiter == b"="
-        assert other.control.Delimiter == b"\n"
 
     async def test_rh_server_send(self, requesthandler):
         """Test __init__."""

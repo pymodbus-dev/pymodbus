@@ -62,7 +62,7 @@ class TestFrameGenerator:
     def test_configured_ascii_delimiter(self):
         """Use the delimiter configured in the control block of the framer."""
         generator = ModbusFrameGenerator(framer=FramerType.ASCII, dev_id=1)
-        generator.framer_client.control.Delimiter = b"="
+        generator.framer_client.get_mcb(1).Delimiter = b"="
         assert generator.read_input_registers(0, count=2)[0] == b":010400000002F9\r="
         assert generator.parse_response(b":010304000A000BE3\r=").registers == [10, 11]
 

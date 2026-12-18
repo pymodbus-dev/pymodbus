@@ -69,8 +69,8 @@ class Decoder:
         print(f"Decoding Message {value!r}")
         print("=" * 80)
         decoders = [
-            self.framer(True),
-            self.framer(False),
+            self.framer(True, None),
+            self.framer(False, None),
         ]
         for decoder in decoders:
             print(f"{decoder.__class__.__name__}")

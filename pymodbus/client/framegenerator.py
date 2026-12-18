@@ -32,8 +32,8 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
         """
         super().__init__()
         try:
-            self.framer_client: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False)
-            self.framer_server: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(True)
+            self.framer_client: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False, None)
+            self.framer_server: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(True, None)
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
         if not 0 <= dev_id <= 255:

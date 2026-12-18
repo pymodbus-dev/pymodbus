@@ -55,8 +55,15 @@ class SimCore:
         return dev_ids
 
     def getMCB(self, device_id: int) -> ModbusControlBlock:
-        """Get ModbusControlBlock assigned to device."""
-        return self.__get_device(device_id).mcb
+        """Get ModbusControlBlock assigned to device.
+
+        A device that does not exist gets a default control block, the request
+        is answered/ignored later by the datastore access.
+        """
+        try:
+            return self.__get_device(device_id).mcb
+        except NoSuchIdException:
+            return ModbusControlBlock()
 
     async def async_getValues(
         self, device_id: int, func_code: int, address: int, count: int = 1

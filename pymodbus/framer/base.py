@@ -8,6 +8,7 @@ According to the selected type of modbus frame a prefix/suffix is added/removed
 from __future__ import annotations
 
 from binascii import a2b_hex, b2a_hex
+from collections.abc import Callable
 from enum import Enum
 
 from ..constants import ExcCodes
@@ -34,10 +35,14 @@ class FramerBase:
     def __init__(
         self,
         is_request: bool,
-        control: ModbusControlBlock | None = None,
+        get_mcb: Callable[[int], ModbusControlBlock] | None,
     ) -> None:
         """Initialize a ADU (framer) instance."""
-        self.control = control or ModbusControlBlock()
+        if get_mcb:
+            self.get_mcb = get_mcb
+        else:
+            self.mcb = ModbusControlBlock()
+            self.get_mcb = lambda x: self.mcb
         self.is_request = is_request
 
     def intern_decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
@@ -203,11 +208,7 @@ class FramerRTU(FramerBase):
        - only 1 request allowed (master controlled protocol)
        - the client (master) may retransmit but in larger time intervals
 
-    this means decoding is always exactly 1 frame (request)
-
-    this means decoding is always exactly 1 frame request, however some requests
-    will be for unknown devices, which must be ignored together with the
-    response from the unknown device.
+    this means decoding is always exactly 1 frame request.
 
     Recovery from bad cabling and unstable USB etc is important,
     the following scenarios is possible:
@@ -216,9 +217,7 @@ class FramerRTU(FramerBase):
         - garble data in frame (wrong CRC)
         - garble data after frame (extra data after correct frame)
 
-    decoding assumes the frame is sound, and if not enters a hunting mode.
-
-    .. Danger:: framerRTU only offer limited support for running the server in parallel with other devices.
+    .. Danger:: framerRTU do NOT offer support for running the server in parallel with other devices.
 
     """
 
@@ -342,7 +341,6 @@ class FramerAscii(FramerBase):
         """Decode ADU."""
         used_len = 0
         data_len = len(data)
-        end_marker = b"\r" + self.control.Delimiter
         while True:
             if data_len - used_len < self.MIN_SIZE:
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
@@ -354,6 +352,13 @@ class FramerAscii(FramerBase):
                     return data_len, 0, 0, self.EMPTY
                 used_len += i
                 continue
+            try:
+                dev_id = int.from_bytes(a2b_hex(buffer[1:3]))
+            except ValueError:
+                Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
+                used_len += 3
+                continue
+            end_marker = b"\r" + self.get_mcb(dev_id).Delimiter
             if (end := buffer.find(end_marker)) == -1:
                 Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
                 return used_len, 0, 0, self.EMPTY
@@ -377,12 +382,13 @@ class FramerAscii(FramerBase):
     def intern_encode(self, payload: bytes, _tid: int) -> bytes:
         """Encode ADU."""
         checksum = self.compute_LRC(payload)
+        dev_id = int(payload[0]) if payload else 0
         frame = (
             self.START
             + b2a_hex(payload)
             + f"{checksum:02x}".encode()
             + b"\r"
-            + self.control.Delimiter
+            + self.get_mcb(dev_id).Delimiter
         ).upper()
         return frame
 

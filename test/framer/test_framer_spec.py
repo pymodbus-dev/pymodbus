@@ -125,7 +125,7 @@ def _params() -> list:
 
 def _framer(name: str, direction: str):
     """Framer for the receiving side: a server decodes requests."""
-    return FRAMER_CLASS[name](direction == "req")
+    return FRAMER_CLASS[name](direction == "req", None)
 
 
 class TestFramerSpec:

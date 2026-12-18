@@ -77,7 +77,7 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
             raise TypeError("Unknown framer") from exc
         self.ctx = TransactionManager(
             comm_params,
-            xframer(False),
+            xframer(False, None),
             retries,
             False,
             trace_packet,
@@ -181,7 +181,7 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
 
         # Common variables.
         try:
-            self.framer: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False)
+            self.framer: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False, None)
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
         self.transaction = TransactionManager(

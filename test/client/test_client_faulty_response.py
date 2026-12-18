@@ -14,7 +14,7 @@ class TestFaultyResponses:
     @pytest.fixture(name="framer")
     def fixture_framer(self):
         """Prepare framer."""
-        return FramerSocket(False)
+        return FramerSocket(False, None)
 
     def test_ok_frame(self, framer):
         """Test ok frame."""
@@ -25,7 +25,7 @@ class TestFaultyResponses:
     def test_1917_frame(self):
         """Test invalid frame in issue 1917."""
         recv = b"\x01\x86\x02\x00\x01"
-        framer = FramerRTU(False)
+        framer = FramerRTU(False, None)
         used_len, pdu = framer.handleFrame(recv, 0, 0)
         assert not pdu
         assert used_len

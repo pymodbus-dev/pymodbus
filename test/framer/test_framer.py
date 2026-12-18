@@ -37,7 +37,7 @@ def prepare_is_server():
 @pytest.fixture(name="test_framer")
 async def prepare_test_framer(entry, is_server):
     """Return framer object."""
-    return FRAMER_NAME_TO_CLASS[entry](is_server)
+    return FRAMER_NAME_TO_CLASS[entry](is_server, None)
 
 
 class TestFramer:
@@ -45,7 +45,7 @@ class TestFramer:
 
     def test_frame_0(self):
         """Test FramerBase."""
-        base = FramerBase(True)
+        base = FramerBase(True, None)
         base.intern_decode(b"")
         base.intern_encode(b"", 0)
 
@@ -95,7 +95,7 @@ class TestFramer:
     )
     def test_next_transaction_id(self, framer, tids):
         """Test transaction id sequence of each framer."""
-        test_framer = framer(False)
+        test_framer = framer(False, None)
         for previous, expected in tids:
             assert test_framer.next_transaction_id(previous) == expected
 
@@ -107,7 +107,7 @@ class TestFramer:
 
     async def test_frame_6(self):
         """Test handleFrame."""
-        test_framer = FramerRTU(True)
+        test_framer = FramerRTU(True, None)
         msg = b"\xfe\x04\x00\x03\x00\x01\xd5\xc5"
         used_len, pdu = test_framer.handleFrame(msg, 0, 0)
         assert used_len == len(msg)
@@ -117,7 +117,7 @@ class TestFramer:
         """Test ASCII framer encode uses the configured delimiter."""
         control = ModbusControlBlock()
         control.Delimiter = b"="
-        framer = FramerAscii(False, control)
+        framer = FramerAscii(False, lambda x: control)
         assert (
             framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0)
             == b":0003007C00027F\r="
@@ -127,7 +127,7 @@ class TestFramer:
         """Test ASCII framer decode uses the configured delimiter."""
         control = ModbusControlBlock()
         control.Delimiter = b"="
-        framer = FramerAscii(True, control)
+        framer = FramerAscii(True, lambda x: control)
         used_len, dev_id, tr_id, payload = framer.intern_decode(b":0003007C00027F\r=")
         assert used_len == len(b":0003007C00027F\r=")
         assert dev_id == 0
@@ -138,7 +138,7 @@ class TestFramer:
         """Test ASCII framer uses the control block it is given."""
         control = mock.Mock(spec=ModbusControlBlock)
         control.Delimiter = b"="
-        framer = FramerAscii(True, control)
+        framer = FramerAscii(True, lambda x: control)
         frame = b":0003007C00027F\r="
         assert framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame
         assert framer.intern_decode(frame)[3] == b"\x00\x03\x00\x7c\x00\x02"
@@ -275,7 +275,7 @@ class TestFramerType:
         self, frame, frame_expected, data, dev_id, tr_id, inx1, inx2, inx3
     ):
         """Test encode method."""
-        frame_obj = frame(False)
+        frame_obj = frame(False, None)
         expected = frame_expected[inx1 + inx2 + inx3]
         encoded_data = frame_obj.intern_encode(dev_id.to_bytes(1, "big") + data, tr_id)
         assert encoded_data == expected
@@ -885,7 +885,7 @@ class TestFramerType:
     )
     def test_rtu_partial_request_waits_for_more_data(self, request_pdu):
         """Test a request cut before its byte count waits for the rest of the frame."""
-        framer = FramerRTU(True)
+        framer = FramerRTU(True, None)
         frame = framer.buildFrame(request_pdu)
         for size in range(1, len(frame)):
             used_len, pdu = framer.handleFrame(frame[:size], 0, 0)
@@ -897,7 +897,7 @@ class TestFramerType:
 
     def test_rtu_skip_frame_for_other_device(self):
         """Test a frame for another device does not hide the frame after it."""
-        framer = FramerRTU(False)
+        framer = FramerRTU(False, None)
         other = framer.buildFrame(
             PDUreadHoldingRegisters(False, 1, registers=[1000, 1001])
         )
@@ -920,7 +920,7 @@ class TestFramerType:
 
     def test_rtu_frame_after_stray_byte(self):
         """Test a stray byte before a frame does not hide the frame."""
-        framer = FramerRTU(True)
+        framer = FramerRTU(True, None)
         request = framer.buildFrame(
             PDUreadHoldingRegisters(True, 1, address=0, count=2)
         )
@@ -934,7 +934,7 @@ class TestFramerType:
 
     def test_rtu_fixed_size_pdu_after_stray_byte(self):
         """Test a pdu size that ignores the data length waits for the crc."""
-        framer = FramerRTU(True)
+        framer = FramerRTU(True, None)
         data = b"\x00" + framer.buildFrame(
             PDUreadHoldingRegisters(True, 0, address=0, count=1)
         )
@@ -954,7 +954,7 @@ class TestFramerType:
     )
     def test_rtu_injected_garbage(self, garbage, crc_checks):
         """Test injected garbage is voided after a bounded number of crc checks."""
-        framer = FramerRTU(True)
+        framer = FramerRTU(True, None)
         with mock.patch.object(
             FramerRTU, "check_CRC", wraps=FramerRTU.check_CRC
         ) as check_crc:
@@ -966,7 +966,7 @@ class TestFramerType:
     @pytest.mark.parametrize("msg", [b":ZZ0300010001FB\r\n", b":0Z0300010001FB\r\n"])
     def test_ascii_non_hex_device_id(self, msg):
         """Test a non hex device id is skipped like any other bad hex."""
-        used_len, pdu = FramerAscii(True).handleFrame(msg, 0, 0)
+        used_len, pdu = FramerAscii(True, None).handleFrame(msg, 0, 0)
         assert used_len == len(msg)
         assert not pdu
 
@@ -1004,18 +1004,9 @@ class TestFramerType:
 
     def test_invalid_protocol_id_for_framer_socket(self):
         """Test that ModbusSocketFramer rejects an invalid Protocol ID."""
-        framer = FramerSocket(False)
-
-        # Construct a Modbus TCP header with invalid Protocol ID (nonzero)
-        # Transaction ID = 1
-        # Protocol ID   = 1 (invalid, expected 0)
-        # Length        = 3
-        # Unit          = 1
-        # Function code = 3
+        framer = FramerSocket(False, None)
         data = b"\x00\x01\x00\x01\x00\x03\x01\x03\x00"
-
         msg_len, dev_id, tid, pdu = framer.intern_decode(data)
-
         assert msg_len == 9
         assert dev_id == 0
         assert tid == 0

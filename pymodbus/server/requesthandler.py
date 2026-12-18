@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
 from ..logging import Log
-from ..pdu import ModbusControlBlock, ModbusPdu, PDUexception
+from ..pdu import ModbusPdu, PDUexception
 from ..transaction import TransactionManager
 from ..transport import CommParams
 
@@ -48,8 +48,7 @@ class ServerRequestHandler(TransactionManager):
         self.running = False
         self.last_request = 0.0
         self.silence_task: asyncio.Task[None] | None = None
-        self.control = ModbusControlBlock(identity=owner.context.getMCB(0).Identity)
-        framer = owner.framer(True, self.control)
+        framer = owner.framer(True, self.server.context.getMCB)
         super().__init__(
             params,
             framer,
@@ -135,7 +134,7 @@ class ServerRequestHandler(TransactionManager):
         self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None
     ) -> None:
         """Handle request."""
-        pdu.control = self.control
+        pdu.control = self.server.context.getMCB(pdu.dev_id)
         try:
             get_v = self.server.context.async_getValues
             set_v = self.server.context.async_setValues

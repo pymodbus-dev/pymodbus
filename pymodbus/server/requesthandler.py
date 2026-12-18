@@ -134,8 +134,8 @@ class ServerRequestHandler(TransactionManager):
         self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None
     ) -> None:
         """Handle request."""
-        pdu.control = self.server.context.getMCB(pdu.dev_id)
         try:
+            pdu.control = self.server.context.getMCB(pdu.dev_id)
             get_v = self.server.context.async_getValues
             set_v = self.server.context.async_setValues
             if self.server.broadcast_enable and not pdu.dev_id:

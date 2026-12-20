@@ -165,7 +165,7 @@ anything.
 The line :mod:`await client.connect()` connects to the device (or comm port), if this cannot connect successfully within
 the timeout it throws an exception. If connected successfully reconnecting later is handled automatically
 
-The line :mod:`await client.write_coil(1, [True], device_id=1)` is an example of a write request, set address 1 to True on device 1.
+The line :mod:`await client.write_coil(1, True, device_id=1)` is an example of a write request, set address 1 to True on device 1.
 
 The line :mod:`result = await client.read_coils(2, count=3, device_id=1)` is an example of a read request, get the value of address 2, 3 and 4 (count = 3) from device 1.
 
@@ -211,7 +211,7 @@ address a single device with id not 0 is against the protocol.
 If an application is expecting multiple responses to a broadcast request, it must call :mod:`client.execute` and deal with the responses.
 
 If no response is expected to a request, the :mod:`no_response_expected=True` argument can be used
-in the normal API calls, this will cause the call to return immediately with :mod:`ExceptionResponse(0xff)`.
+in the normal API calls, this will cause the call to return immediately with :mod:`None`.
 
 
 Client response handling
@@ -237,7 +237,7 @@ There are a few situation where an unexpected response from a device can cause a
 
 And in case of read retrieve the data depending on type of request
 
-- :mod:`rr.bits` is set for coils / input_register requests
+- :mod:`rr.bits` is set for coils / discrete_inputs requests
 - :mod:`rr.registers` is set for other requests
 
 Remark if using :mod:`no_response_expected=True` rr will always be None.

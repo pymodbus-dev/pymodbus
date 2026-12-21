@@ -100,8 +100,10 @@ class FramerBase:
                 )
                 continue
             function_code = int(frame_data[1]) if len(frame_data) > 1 else 0
-            if not (pdu_class := DefinePDU.lookupPduClass(frame_data)) or (
-                len(frame_data)
+            if (
+                not (pdu_class := DefinePDU.lookupPduClass(frame_data))
+                or (self.is_request and pdu_class == PDUexception)
+                or len(frame_data)
                 != pdu_class.calculatePduSize(self.is_request, frame_data)
             ):
                 raise ModbusIOException(

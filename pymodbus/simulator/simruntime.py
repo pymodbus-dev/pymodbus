@@ -12,6 +12,7 @@ from pymodbus import __version__ as pymodbus_version
 
 from ..constants import ExcCodes
 from ..pdu import ModbusControlBlock, ModbusDeviceIdentification
+from .simdata import SimData
 from .simdevice import SimDevice
 from .simutils import DataType, SimUtils
 
@@ -53,6 +54,7 @@ class SimRuntime:
         self.use_bit_addressing = device.use_bit_addressing
         build = device.build_device()
         self.block: dict[str, tuple[int, int, list[int], list[int]]] = {}
+        self.readonly_bits: dict[str, list[range]] = {}
         if not isinstance(build, dict):
             self.block["x"] = (
                 build[0],
@@ -63,6 +65,15 @@ class SimRuntime:
             return
         for i in ("c", "d", "h", "i"):
             self.block[i] = (build[i][0], len(build[i][1]), build[i][1], build[i][2])
+        # The flags are per register, but coils are readonly one by one.
+        for i, simdata in enumerate(
+            cast(tuple[list[SimData], ...], device.simdata)[:2]
+        ):
+            self.readonly_bits["cd"[i]] = [
+                range(entry.address, entry.address + len(entry.build_registers(True)))
+                for entry in simdata
+                if entry.readonly
+            ]
 
     async def __check_block(
         self,
@@ -106,6 +117,11 @@ class SimRuntime:
         bit_offset = address % 16 if self.use_bit_addressing else 0
         reg_count = (bit_offset + count + 15) // 16
         if offset < 0 or offset + reg_count > register_count:
+            return ExcCodes.ILLEGAL_ADDRESS
+        if values and any(
+            address < bits.stop and bits.start < address + count
+            for bits in self.readonly_bits.get(block_id, [])
+        ):
             return ExcCodes.ILLEGAL_ADDRESS
         if result := await self.__check_block(
             func_code, block_id, address, reg_count, offset, values

@@ -200,6 +200,37 @@ class TestSimRuntime:
         expect = [*before[:4], True, False, True, *before[7:]]
         assert await rt.async_getValues(1, 0, 16) == expect
 
+    @pytest.mark.parametrize(
+        ("addr", "values", "allowed"),
+        [
+            (3, [False], True),
+            (4, [False], False),
+            (7, [False], False),
+            (8, [False], True),
+            (0, [False] * 4, True),
+            (0, [False] * 5, False),
+            (7, [False] * 2, False),
+            (0, [False] * 20, False),
+            (8, [False] * 12, True),
+        ],
+    )
+    async def test_simruntime_readonly_bits(self, addr, values, allowed):
+        """Test readonly coils cannot be written, also not next to writable coils."""
+        coils = [
+            SimData(0, count=4, values=True, datatype=DataType.BITS),
+            SimData(4, count=4, values=True, readonly=True, datatype=DataType.BITS),
+            SimData(8, count=12, values=True, datatype=DataType.BITS),
+        ]
+        rt = SimRuntime(SimDevice(1, simdata=(coils, [], [], [])))
+        result = await rt.async_setValues(15, addr, values)
+        expect = [True] * 20
+        if allowed:
+            assert result is None
+            expect[addr : addr + len(values)] = values
+        else:
+            assert result == ExcCodes.ILLEGAL_ADDRESS
+        assert await rt.async_getValues(1, 0, 20) == expect
+
     async def test_simruntime_shared_bits_register_addressing(self):
         """Test coil address = register address when use_bit_addressing=False."""
         rt = SimRuntime(

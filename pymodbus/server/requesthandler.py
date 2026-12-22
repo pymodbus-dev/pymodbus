@@ -171,13 +171,15 @@ class ServerRequestHandler(TransactionManager):
     async def execute_pdu(self, pdu: ModbusPdu) -> ModbusPdu | None:
         """Execute request on its device, None means the device does not answer."""
         pdu.control = self.server.context.getMCB(pdu.dev_id)
-        was_listen_only = pdu.control.ListenOnly
-        if was_listen_only and not isinstance(pdu, PDUrestartCommunicationsOption):
+        restart = isinstance(pdu, PDUrestartCommunicationsOption)
+        if (listen_only := pdu.control.ListenOnly) and not restart:
             return None
         response = await pdu.build_response(
             self.server.context.async_getValues, self.server.context.async_setValues
         )
-        if was_listen_only or isinstance(pdu, PDUforceListenOnlyMode):
+        # a restart runs on a listen only device to clear the flag, but the
+        # device still does not answer it
+        if listen_only or isinstance(pdu, PDUforceListenOnlyMode):
             return None
         return response
 

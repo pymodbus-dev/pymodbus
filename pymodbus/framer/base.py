@@ -153,6 +153,9 @@ class FramerSocket(FramerBase):
             Log.error("Invalid Modbus protocol id: {}", pid)
             return data_len, 0, 0, self.EMPTY
         msg_len = int.from_bytes(data[4:6], "big") + 6
+        if not self.MIN_SIZE <= msg_len <= self.MAX_SIZE:
+            Log.error("Invalid Modbus length: {}", msg_len - 6)
+            return data_len, 0, 0, self.EMPTY
         dev_id = int(data[6])
         if data_len < msg_len:
             Log.debug("Short frame: {} wait for more data", data, ":hex")

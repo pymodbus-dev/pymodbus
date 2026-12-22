@@ -103,7 +103,7 @@ class ModbusPdu:
         x_type = "request" if self.is_request else "response"
         return (
             f"{self.__class__.__name__}-{x_type} "
-            f"(dev_id={self.dev_id}, function_code={self.function_code}, transaction_id={self.transaction_id}"
+            f"(dev_id={self.dev_id}, function_code={self.function_code}, transaction_id={self.transaction_id})"
         )
 
     @classmethod

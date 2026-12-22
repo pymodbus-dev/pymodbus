@@ -168,6 +168,40 @@ class TestTransaction:
             transact.trace_pdu.assert_called_once_with(False, pdu)
             assert transact.response_future.result() == pdu
 
+    @pytest.mark.parametrize("joined", [False, True])
+    async def test_transaction_skips_other_function_code(self, use_clc, joined):
+        """A response with another function code is skipped, the next one is used."""
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.comm_params.timeout_connect = 0.2
+        transport = mock.Mock()
+        transact.connection_made(transport)
+        late = PDUreadHoldingRegisters(False, 1, registers=[99])
+        response = PDUreadCoils(False, 1, bits=[True] * 8)
+        data = [
+            transact.framer.buildFrame(late),
+            transact.framer.buildFrame(response),
+        ]
+        if joined:
+            data = [b"".join(data)]
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        task = asyncio.create_task(transact.execute(False, request))
+        await asyncio.sleep(0.05)
+        for packet in data:
+            transact.data_received(packet)
+        resp = await task
+        assert isinstance(resp, PDUreadCoils)
+        assert resp.bits == response.bits
+        assert not transact.recv_buffer
+        transport.write.assert_called_once()
+
     @pytest.mark.parametrize("test", [True, False])
     async def test_transaction_data_2(self, use_clc, test):
         """Test tracers in disconnect."""
@@ -766,7 +800,8 @@ class TestSyncTransaction:
         assert response.bits == resp.bits
         assert transact.count_until_disconnect == transact.max_until_disconnect
 
-    def test_sync_execute_skips_other_function_code(self, use_clc):
+    @pytest.mark.parametrize("joined", [False, True])
+    def test_sync_execute_skips_other_function_code(self, use_clc, joined):
         """A response with another function code is skipped, like async."""
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
@@ -790,12 +825,13 @@ class TestSyncTransaction:
             1,
             bits=[True, False, True, True, False, False, False, False],
         )
-        transact.sync_client.recv = mock.Mock(
-            side_effect=[
-                transact.framer.buildFrame(late),
-                transact.framer.buildFrame(response),
-            ]
-        )
+        data = [
+            transact.framer.buildFrame(late),
+            transact.framer.buildFrame(response),
+        ]
+        if joined:
+            data = [b"".join(data)]
+        transact.sync_client.recv = mock.Mock(side_effect=[*data, b""])
         request = PDUreadCoils(True, 1, address=117, count=5)
         resp = transact.sync_execute(False, request)
         assert isinstance(resp, PDUreadCoils)

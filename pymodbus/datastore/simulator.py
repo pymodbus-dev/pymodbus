@@ -12,6 +12,7 @@ from typing import Any
 
 from ..constants import ExcCodes
 from ..logging import Log
+from ..pdu import ModbusControlBlock
 
 
 WORD_SIZE = 16
@@ -502,6 +503,8 @@ class ModbusSimulatorContext:
             ]
         }
     """
+
+    mcb: ModbusControlBlock | None = None
 
     # --------------------------------------------
     # External interfaces

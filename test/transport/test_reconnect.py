@@ -99,5 +99,7 @@ class TestTransportReconnect:
         server.loop = asyncio.get_running_loop()
         await server.listen()
         server.connection_lost(RuntimeError("Listener disconnected lost"))
-        assert server.reconnect_task
+        assert (relisten_task := server.reconnect_task)
         server.close()
+        await asyncio.sleep(0)
+        assert relisten_task.done()

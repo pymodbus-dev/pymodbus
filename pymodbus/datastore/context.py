@@ -105,6 +105,7 @@ class ModbusServerContext:
         if not devices:
             raise TypeError("devices= cannot be None")
         self.old_simulator = False
+        self._mcb: dict[int, ModbusControlBlock] = {}
         self._devices: dict[int, ModbusDeviceContext | ModbusSimulatorContext]
         self.simdevices: list[SimDevice] = []
         if isinstance(devices, dict):
@@ -143,8 +144,10 @@ class ModbusServerContext:
 
     def getMCB(self, device_id: int) -> ModbusControlBlock:
         """Get ModbusControlBlock assigned to device."""
-        _ = device_id
-        return ModbusControlBlock()
+        device = self.__get_device(device_id)
+        if (simdevice := getattr(device, "simdevice", None)) is not None:
+            return simdevice.mcb
+        return self._mcb.setdefault(id(device), ModbusControlBlock())
 
     async def async_getValues(
         self, device_id: int, func_code: int, address: int, count: int = 1

@@ -1027,6 +1027,16 @@ class TestFramerType:
         assert tid == 0
         assert pdu == framer.EMPTY
 
+    @pytest.mark.parametrize(
+        ("length", "used_len"),
+        [(0, 9), (1, 9), (258, 0), (259, 9), (0xFFFF, 9)],
+    )
+    def test_invalid_length_for_framer_socket(self, length, used_len):
+        """Test that ModbusSocketFramer rejects a length that does not fit a frame."""
+        framer = FramerSocket(False, None)
+        data = b"\x00\x01\x00\x00" + length.to_bytes(2, "big") + b"\x01\x03\x00"
+        assert framer.intern_decode(data) == (used_len, 0, 0, framer.EMPTY)
+
     @pytest.mark.parametrize(("entry"), [FramerType.ASCII])
     @pytest.mark.parametrize(("is_server"), [False, True])
     @pytest.mark.parametrize(

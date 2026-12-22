@@ -189,8 +189,11 @@ class SerialTransport(asyncio.Transport):
             await asyncio.sleep(self._poll_wait_time)
             while self.intern_write_buffer:
                 self.intern_write_ready()
-            if self.sync_serial.in_waiting:
-                self.intern_read_ready()
+            try:
+                if self.sync_serial and self.sync_serial.in_waiting:
+                    self.intern_read_ready()
+            except serial.SerialException as exc:
+                self.close(exc=exc)
 
 
 async def create_serial_connection(

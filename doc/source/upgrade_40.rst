@@ -23,6 +23,7 @@ ModbusSequentialDataBlock
 This datastore makes sequential registers, corresponding to old style devices.
 
 Example:
+
 .. code-block::
 
     dev = ModbusDeviceContext(
@@ -39,24 +40,25 @@ Example:
 
 Device_id = 0 is at "catch-all", that handles all devices not defined.
 
-This is very easily converted to SimData/SimDevice
+This is very easily converted to SimData/SimDevice, where coils and discrete inputs are DataType.BITS.
+SimData uses the address of the request, so 0x01 in ModbusSequentialDataBlock becomes 0.
 
 .. code-block::
 
     from pymodbus.simulator import SimData, SimDevice, DataType
 
     devices = [SimDevice(1, simdata=(
-                        SimData(0x01, values=15, datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS)
+                        [SimData(0, values=True, datatype=DataType.BITS)],
+                        [SimData(0, values=True, datatype=DataType.BITS)],
+                        [SimData(0, values=17, datatype=DataType.REGISTERS)],
+                        [SimData(0, values=18, datatype=DataType.REGISTERS)]
                     )
                 ),
-                SimDevice(1, simdata=(
-                        SimData(0x01, values=15, datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS)
+                SimDevice(0, simdata=(
+                        [SimData(0, values=True, datatype=DataType.BITS)],
+                        [SimData(0, values=True, datatype=DataType.BITS)],
+                        [SimData(0, values=17, datatype=DataType.REGISTERS)],
+                        [SimData(0, values=18, datatype=DataType.REGISTERS)]
                     )
                 )
     ]
@@ -69,11 +71,12 @@ ModbusSparseDataBlock
 This datastore makes registers, with missing registers.
 
 Example:
+
 .. code-block::
 
     dev = ModbusDeviceContext(
                 co=ModbusSparseDataBlock([1, 2, 3]),
-                di=ModbusSequentialDataBlock({
+                di=ModbusSparseDataBlock({
                     1: 6720,
                     30: 130
                 }),
@@ -95,19 +98,21 @@ This is very easily converted to SimData/SimDevice
     from pymodbus.simulator import SimData, SimDevice, DataType
 
     devices = [SimDevice(1, simdata=(
-                        SimData(1, values=[1,2,3], datatype=DataType.REGISTERS),
-                        [SimData(1, values=6720, datatype=DataType.REGISTERS),
-                         SimData(30, values=130, datatype=DataType.REGISTERS)
+                        [SimData(0, values=[True] * 3, datatype=DataType.BITS)],
+                        [SimData(1, values=True, datatype=DataType.BITS),
+                         SimData(30, values=True, datatype=DataType.BITS)
                         ],
-                        SimData(0x01, values=[4,5,6], datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[7,8,9], datatype=DataType.REGISTERS)
+                        [SimData(0, values=[4,5,6], datatype=DataType.REGISTERS)],
+                        [SimData(0, values=[7,8,9], datatype=DataType.REGISTERS)]
                     )
                 ),
-                SimDevice(1, simdata=(
-                        SimData(0x01, values=15, datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS),
-                        SimData(0x01, values=[17], datatype=DataType.REGISTERS)
+                SimDevice(0, simdata=(
+                        [SimData(0, values=[True] * 3, datatype=DataType.BITS)],
+                        [SimData(1, values=True, datatype=DataType.BITS),
+                         SimData(30, values=True, datatype=DataType.BITS)
+                        ],
+                        [SimData(0, values=[4,5,6], datatype=DataType.REGISTERS)],
+                        [SimData(0, values=[7,8,9], datatype=DataType.REGISTERS)]
                     )
                 )
     ]

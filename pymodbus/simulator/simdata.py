@@ -36,12 +36,12 @@ class SimData:
         SimData(
             address=100,
             count=5,
-            values=12345678
+            values=12345678,
             datatype=DataType.INT32
         )
         SimData(
             address=100,
-            values=[1, 2, 3, 4, 5]
+            values=[1, 2, 3, 4, 5],
             datatype=DataType.INT32
         )
 
@@ -53,7 +53,7 @@ class SimData:
         SimData(
             address=0,
             count=1000,
-            values=0x1234
+            values=0x1234,
             datatype=DataType.REGISTERS
         )
 
@@ -75,12 +75,12 @@ class SimData:
         SimData(
             address=100,
             count=16,
-            values=True
+            values=True,
             datatype=DataType.BITS
         )
         SimData(
             address=100,
-            values=[True] * 16
+            values=[True] * 16,
             datatype=DataType.BITS
         )
         SimData(
@@ -101,7 +101,7 @@ class SimData:
     In shared mode (coil and discrete inputs requests):
         - address refers to the register, containing individual bits,
           Individual bits within the register cannot be addressed,
-          unless "use_bit_as_address" is set on the device.
+          unless "use_bit_addressing" is set on the device.
 
     In non-shared mode (coil and discrete inputs requests)
         - address refers to the bit.

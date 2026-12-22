@@ -500,7 +500,8 @@ class ModbusProtocol(asyncio.BaseProtocol):
                     self.reconnect_delay_current * 1000,
                 )
                 await asyncio.sleep(self.reconnect_delay_current)
-                if await self.connect():
+                connected = self.transport and not self.transport.is_closing()
+                if connected or await self.connect():
                     break
                 self.reconnect_delay_current = min(
                     2 * self.reconnect_delay_current,

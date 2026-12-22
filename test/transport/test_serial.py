@@ -231,6 +231,33 @@ class TestTransportSerial:
         comm.sync_serial.read.side_effect = serial.SerialException("test")
         await comm.polling_task()
 
+    @pytest.mark.parametrize("failing", ["in_waiting", "write"])
+    async def test_poll_task_port_gone(self, failing):
+        """Test the protocol is informed, when the port is gone while polling."""
+        comm = SerialTransport(
+            asyncio.get_running_loop(),
+            mock.Mock(),
+            "dummy",
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        exc = serial.SerialException("ClearCommError failed")
+        comm.sync_serial = mock.MagicMock()
+        if failing == "in_waiting":
+            type(comm.sync_serial).in_waiting = mock.PropertyMock(side_effect=exc)
+        else:
+            comm.sync_serial.write.side_effect = exc
+            comm.intern_write_buffer.append(b"abcd")
+        comm.force_poll = True
+        comm.setup()
+        assert comm.poll_task
+        with contextlib.suppress(asyncio.CancelledError):
+            await asyncio.wait_for(comm.poll_task, 1)
+        comm.intern_protocol.connection_lost.assert_called_once_with(exc)  # type: ignore[attr-defined]
+
     @pytest.mark.skipif(os.name == "nt", reason="Windows not supported")
     async def test_write_exception(self):
         """Test write exception."""

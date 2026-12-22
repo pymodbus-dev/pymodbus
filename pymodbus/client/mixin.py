@@ -935,13 +935,7 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         if not regs_per_value:
             byte_list = cls._registers_to_bytes(registers, word_order)
             if data_type == cls.DATATYPE.STRING:
-                trailing_nulls_begin = len(byte_list)
-                while (
-                    trailing_nulls_begin > 0 and not byte_list[trailing_nulls_begin - 1]
-                ):
-                    trailing_nulls_begin -= 1
-                byte_list = byte_list[:trailing_nulls_begin]
-                return byte_list.decode(string_encoding)
+                return byte_list.decode(string_encoding).rstrip("\0")
             return unpack_bitstring(byte_list)
         if (registers_count := len(registers)) % regs_per_value:
             raise ModbusException(

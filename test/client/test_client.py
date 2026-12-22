@@ -193,6 +193,18 @@ class TestMixin:
                 [0x6162, 0x6364, 0x8000],
                 "cp437",
             ),
+            (
+                ModbusClientMixin.DATATYPE.STRING,
+                "abc",
+                [0x6100, 0x6200, 0x6300],
+                "utf-16-le",
+            ),
+            (
+                ModbusClientMixin.DATATYPE.STRING,
+                "abc",
+                [0x0061, 0x0062, 0x0063],
+                "utf-16-be",
+            ),
             (ModbusClientMixin.DATATYPE.STRING, "a", [0x6100], None),
             (ModbusClientMixin.DATATYPE.UINT16, 27123, [0x69F3], None),
             (ModbusClientMixin.DATATYPE.INT16, -27123, [0x960D], None),

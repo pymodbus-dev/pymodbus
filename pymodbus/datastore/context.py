@@ -145,8 +145,8 @@ class ModbusServerContext:
     def getMCB(self, device_id: int) -> ModbusControlBlock:
         """Get ModbusControlBlock assigned to device."""
         device = self.__get_device(device_id)
-        if (simdevice := getattr(device, "simdevice", None)) is not None:
-            return simdevice.mcb
+        if isinstance(device, ModbusDeviceContext) and device.simdevice.mcb is not None:
+            return device.simdevice.mcb
         return self._mcb.setdefault(id(device), ModbusControlBlock())
 
     async def async_getValues(

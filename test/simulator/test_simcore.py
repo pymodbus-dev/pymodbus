@@ -92,6 +92,11 @@ class TestSimCore:
         with pytest.raises(NoSuchIdException):
             core.getMCB(4)
 
+    def test_simcore_getmcb_device_0_not_defined(self):
+        """Test the first device serves device 0 when it is not defined."""
+        core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
+        assert core.getMCB(0) is core.getMCB(1)
+
     async def test_simcore_get_defined_device(self):
         """Test a defined device id is served when device 0 also exists."""
         core = SimCore(

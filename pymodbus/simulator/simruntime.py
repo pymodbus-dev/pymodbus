@@ -71,11 +71,12 @@ class SimRuntime:
         address: int,
         count: int,
         offset: int,
+        reg_count: int,
         values: list[int] | list[bool] | None,
     ) -> ExcCodes | None:
         """Check block request."""
         start_address, _, registers, flags = self.block[block_id]
-        for i in range(count):
+        for i in range(reg_count):
             addr = offset + i
             if flags[addr] & SimUtils.RunTimeFlag_TYPE == DataType.INVALID:
                 return ExcCodes.ILLEGAL_ADDRESS
@@ -108,7 +109,7 @@ class SimRuntime:
         if offset < 0 or offset + reg_count > register_count:
             return ExcCodes.ILLEGAL_ADDRESS
         if result := await self.__check_block(
-            func_code, block_id, address, reg_count, offset, values
+            func_code, block_id, address, count, offset, reg_count, values
         ):
             return result
         list_bools = SimUtils.registersToBits(registers[offset : offset + reg_count])
@@ -133,7 +134,7 @@ class SimRuntime:
         if offset < 0 or offset + count > register_count:
             return ExcCodes.ILLEGAL_ADDRESS
         if result := await self.__check_block(
-            func_code, block_id, address, count, offset, values
+            func_code, block_id, address, count, offset, count, values
         ):
             return result
         if values:

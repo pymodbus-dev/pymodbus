@@ -40,7 +40,7 @@ Example:
 
 Device_id = 0 is at "catch-all", that handles all devices not defined.
 
-This is very easily converted to SimData/SimDevice, where coils and discrete inputs are DataType.BITS.
+This is very easily converted to SimData/SimDevice.
 SimData uses the address of the request, so 0x01 in ModbusSequentialDataBlock becomes 0.
 
 .. code-block::

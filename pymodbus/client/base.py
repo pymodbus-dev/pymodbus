@@ -128,7 +128,7 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         .. tip::
             When a request is successful the count is reset.
         """
-        self.ctx.max_until_disconnect = max_count
+        self.ctx.set_max_no_responses(max_count)
 
     async def __aenter__(self) -> Self:
         """Implement the client with enter block.
@@ -238,7 +238,7 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         .. tip::
             When a request is successful the count is reset.
         """
-        self.transaction.max_until_disconnect = max_count
+        self.transaction.set_max_no_responses(max_count)
         if self._async_client:
             self._async_client.set_max_no_responses(max_count)
 

@@ -3,7 +3,9 @@
 import asyncio
 import contextlib
 import os
+import select
 import sys
+import time
 from functools import partial
 from unittest import mock
 
@@ -369,3 +371,30 @@ class TestTransportSerial:
                     None,
                     None,
                 )
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows not supported")
+async def test_read_ready_does_not_wait():
+    """A short frame must be delivered without waiting for more data."""
+    device, port = os.openpty()
+    protocol = mock.Mock()
+    comm = SerialTransport(
+        asyncio.get_running_loop(),
+        protocol,
+        os.ttyname(port),
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    os.write(device, b"abcd")
+    select.select([port], [], [], 1)
+    start = time.monotonic()
+    comm.intern_read_ready()
+    elapsed = time.monotonic() - start
+    comm.close()
+    os.close(device)
+    os.close(port)
+    protocol.data_received.assert_called_once_with(b"abcd")
+    assert elapsed < 0.5

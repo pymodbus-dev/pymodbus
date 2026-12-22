@@ -74,6 +74,21 @@ class TestTransportReconnect:
         assert not client.reconnect_task
         client.close()
 
+    @pytest.mark.parametrize(("closing", "attempts"), [(False, 2), (True, 3)])
+    async def test_connect_while_waiting_to_reconnect(self, client, closing, attempts):
+        """Test the reconnect keeps a connection made in the meantime, if it is open."""
+        transport = mock.Mock()
+        transport.is_closing.return_value = closing
+        client.call_create = mock.AsyncMock(return_value=(transport, mock.Mock()))
+        await client.connect()
+        client.connection_made(mock.Mock())
+        client.connection_lost(RuntimeError("Connection lost"))
+        await client.connect()
+        await asyncio.sleep(client.reconnect_delay_current * 1.8)
+        assert client.call_create.call_count == attempts
+        assert not client.reconnect_task
+        client.close()
+
     @pytest.mark.parametrize(
         ("use_comm_type", "use_host"),
         [

@@ -55,6 +55,9 @@ class ModbusPdu:
     function_code: int = -1
     sub_function_code: int = -1
     MAX_COUNT: int = 10000
+    #: True for the requests a device in listen only mode still runs, the
+    #: restart that ends the silence is the only one the spec allows.
+    runs_while_listen_only: bool = False
 
     def __init__(
         self,

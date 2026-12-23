@@ -14,10 +14,6 @@ from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
 from ..logging import Log
 from ..pdu import ModbusPdu, PDUexception
-from ..pdu.diag_message import (
-    PDUforceListenOnlyMode,
-    PDUrestartCommunicationsOption,
-)
 from ..transaction import TransactionManager
 from ..transport import CommParams
 
@@ -170,18 +166,25 @@ class ServerRequestHandler(TransactionManager):
 
     async def execute_pdu(self, pdu: ModbusPdu) -> ModbusPdu | None:
         """Execute request on its device, None means the device does not answer."""
-        pdu.control = self.server.context.getMCB(pdu.dev_id)
-        restart = isinstance(pdu, PDUrestartCommunicationsOption)
-        if (listen_only := pdu.control.ListenOnly) and not restart:
+        if not self.runs_now(pdu):
             return None
+        control = self.server.context.getMCB(pdu.dev_id)
+        pdu.control = control
+        was_silent = control.ListenOnly
         response = await pdu.build_response(
             self.server.context.async_getValues, self.server.context.async_setValues
         )
-        # a restart runs on a listen only device to clear the flag, but the
-        # device still does not answer it
-        if listen_only or isinstance(pdu, PDUforceListenOnlyMode):
+        # the device answers nothing while it is silent: neither the request
+        # that put it there nor the restart that took it out
+        if was_silent or control.ListenOnly:
             return None
         return response
+
+    def runs_now(self, pdu: ModbusPdu) -> bool:
+        """Say whether a request runs on a device that is in listen only mode."""
+        if pdu.runs_while_listen_only:
+            return True
+        return not self.is_listen_only(pdu.dev_id)
 
     def is_listen_only(self, dev_id: int) -> bool:
         """Check if the device is in listen only mode."""

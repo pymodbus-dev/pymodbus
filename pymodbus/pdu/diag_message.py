@@ -97,6 +97,7 @@ class PDUrestartCommunicationsOption(PDUdiagnostic):
     """RestartCommunicationsOption."""
 
     sub_function_code = 0x0001
+    runs_while_listen_only = True
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""

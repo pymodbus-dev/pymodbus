@@ -304,8 +304,8 @@ class TestRequesthandler:
             (FramerType.RTU, "010300000002c40b", "01830440f3"),
         ],
     )
-    async def test_rh_response_not_encoded(self, framer, request_hex, response_hex):
-        """A response that cannot be encoded is answered with DEVICE_FAILURE."""
+    async def test_rh_illegal_register_value(self, framer, request_hex, response_hex):
+        """A register with an illegal value is answered with DEVICE_FAILURE."""
 
         async def below_zero(_func_code, _start, _address, _count, registers, _values):
             """Update the register with a signed value for each received request."""

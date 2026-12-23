@@ -163,18 +163,7 @@ class ServerRequestHandler(TransactionManager):
             response = PDUexception(0, pdu.function_code, ExcCodes.DEVICE_FAILURE)
         response.transaction_id = pdu.transaction_id
         response.dev_id = pdu.dev_id
-        try:
-            self.server_send(response, addr)
-        except Exception as exc:  # pylint: disable=broad-except
-            # e.g. a register was set to a value outside 0..65535
-            Log.error("Unable to send response: {}; {}", exc, traceback.format_exc())
-            response = PDUexception(
-                pdu.dev_id,
-                pdu.function_code,
-                ExcCodes.DEVICE_FAILURE,
-                transaction_id=pdu.transaction_id,
-            )
-            self.server_send(response, addr)
+        self.server_send(response, addr)
 
     def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:
         """Send message."""

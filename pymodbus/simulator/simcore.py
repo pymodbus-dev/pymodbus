@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
+import struct
 from collections.abc import Sequence
 
 from ..constants import ExcCodes
-from ..exceptions import NoSuchIdException
+from ..exceptions import NoSuchIdException, ParameterException
 from ..pdu import ModbusControlBlock
 from .simdevice import SimDevice
 from .simruntime import SimRuntime
@@ -47,6 +48,15 @@ class SimCore:
             f"device_id - {device_id} does not exist, or is out of range"
         )
 
+    def __check_values(self, values: Sequence[int] | Sequence[bool]) -> None:
+        """Check that all values fit in a register."""
+        try:
+            struct.pack(f">{len(values)}H", *values)
+        except struct.error as exc:
+            raise ParameterException(
+                f"values {values} are not all integers 0..65535"
+            ) from exc
+
     def device_ids(self) -> list[int]:
         """Return list of device ids."""
         dev_ids: list[int] = []
@@ -62,9 +72,13 @@ class SimCore:
         self, device_id: int, func_code: int, address: int, count: int = 1
     ) -> list[int] | list[bool] | ExcCodes:
         """Get `count` values from datastore."""
-        return await self.__get_device(device_id).async_getValues(
+        values = await self.__get_device(device_id).async_getValues(
             func_code, address, count
         )
+        if isinstance(values, list):
+            # the action of a device can store any value.
+            self.__check_values(values)
+        return values
 
     async def async_setValues(
         self,
@@ -74,6 +88,7 @@ class SimCore:
         values: Sequence[int] | Sequence[bool],
     ) -> ExcCodes | None:
         """Set the datastore with the supplied values."""
+        self.__check_values(values)
         return await self.__get_device(device_id).async_setValues(
             func_code, address, values
         )

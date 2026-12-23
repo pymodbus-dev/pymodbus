@@ -3,7 +3,7 @@
 import pytest
 
 from pymodbus import ModbusControlBlock
-from pymodbus.exceptions import NoSuchIdException
+from pymodbus.exceptions import NoSuchIdException, ParameterException
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
 
@@ -68,6 +68,34 @@ class TestSimCore:
         """Test that simdata can be objects."""
         core = SimCore(devices=SimDevice(0, simdata=self.simdata2))
         await core.async_setValues(**kwargs)
+
+    @pytest.mark.parametrize("values", [[-5], [65536], [1, 1.5], ["1"]])
+    async def test_simcore_set_illegal_values(self, values):
+        """Test that values which do not fit in a register are not stored."""
+        core = SimCore(
+            SimDevice(1, SimData(0, datatype=DataType.REGISTERS, values=[17] * 9))
+        )
+        with pytest.raises(ParameterException):
+            await core.async_setValues(1, 16, 0, values)
+        assert await core.async_getValues(1, 3, 0, 2) == [17, 17]
+
+    async def test_simcore_get_illegal_values(self):
+        """Test that a value stored by an action is checked too."""
+
+        async def below_zero(_func_code, _start, _address, _count, registers, _values):
+            """Store a signed value."""
+            registers[0] = -5
+
+        core = SimCore(
+            SimDevice(
+                1,
+                SimData(0, datatype=DataType.REGISTERS, values=[17] * 9),
+                action=below_zero,
+            )
+        )
+        with pytest.raises(ParameterException):
+            await core.async_getValues(1, 3, 0, 2)
+        assert await core.async_getValues(1, 3, 1, 2) == [17, 17]
 
     def test_simcore_device_ids(self):
         """Test that simdata can be objects."""

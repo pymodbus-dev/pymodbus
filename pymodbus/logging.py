@@ -109,8 +109,8 @@ class Log:
         """Prepare and return last frames, for automatic debugging."""
         log_text = ""
         for data_type, data, old_data in cls.frame_dump:
-            cls.last_log_text = ""  # dump every frame, also repeated ones
-            log_text += f"\n>>>>> {cls.build_frame_log_line(data_type, data, old_data)}"
+            if line := cls.build_frame_log_line(data_type, data, old_data):
+                log_text += f"\n>>>>> {line}"
         cls.frame_dump = []
         return log_text
 

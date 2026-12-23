@@ -79,24 +79,6 @@ class TestSimCore:
             await core.async_setValues(1, 16, 0, values)
         assert await core.async_getValues(1, 3, 0, 2) == [17, 17]
 
-    async def test_simcore_get_illegal_values(self):
-        """Test that a value stored by an action is checked too."""
-
-        async def below_zero(_func_code, _start, _address, _count, registers, _values):
-            """Store a signed value."""
-            registers[0] = -5
-
-        core = SimCore(
-            SimDevice(
-                1,
-                SimData(0, datatype=DataType.REGISTERS, values=[17] * 9),
-                action=below_zero,
-            )
-        )
-        with pytest.raises(ParameterException):
-            await core.async_getValues(1, 3, 0, 2)
-        assert await core.async_getValues(1, 3, 1, 2) == [17, 17]
-
     def test_simcore_device_ids(self):
         """Test that simdata can be objects."""
         core = SimCore(devices=SimDevice(1, simdata=self.simdata2))

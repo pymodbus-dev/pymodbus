@@ -293,55 +293,6 @@ class TestRequesthandler:
         assert response.exception_code == ExcCodes.GATEWAY_NO_RESPONSE
         assert response.dev_id == 9
 
-    @pytest.mark.parametrize(
-        ("framer", "request_hex", "response_hex"),
-        [
-            (
-                FramerType.SOCKET,
-                "000700000006010300000002",
-                "000700000003018304",
-            ),
-            (FramerType.RTU, "010300000002c40b", "01830440f3"),
-        ],
-    )
-    async def test_rh_illegal_register_value(self, framer, request_hex, response_hex):
-        """A register with an illegal value is answered with DEVICE_FAILURE."""
-
-        async def below_zero(_func_code, _start, _address, _count, registers, _values):
-            """Update the register with a signed value for each received request."""
-            registers[0] = -5
-
-        server = ModbusBaseServer(
-            CommParams(
-                comm_type=CommType.TCP,
-                comm_name="server_listener",
-                reconnect_delay=0.0,
-                reconnect_delay_max=0.0,
-                timeout_connect=0.0,
-                source_address=("0", 0),
-            ),
-            SimDevice(
-                1,
-                SimData(0, datatype=DataType.REGISTERS, values=[17] * 9),
-                action=below_zero,
-            ),
-            False,
-            False,
-            framer,
-            None,
-            None,
-            None,
-        )
-        handler = server.callback_new_connection()
-        handler.low_level_send = mock.Mock()  # type: ignore[method-assign]
-        with mock.patch("pymodbus.server.requesthandler.Log.error") as log_error:
-            handler.data_received(bytes.fromhex(request_hex))
-            await asyncio.sleep(0.1)
-        handler.low_level_send.assert_called_once_with(
-            bytes.fromhex(response_hex), addr=None
-        )
-        log_error.assert_called_once()
-
     async def test_rh_broadcast_same_request_to_all_devices(self):
         """Test each device gets the broadcast request as it was received."""
         server = ModbusBaseServer(

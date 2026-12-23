@@ -159,6 +159,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             dev_id=request.dev_id,
         )
 
+    def set_max_no_responses(self, max_count: int) -> None:
+        """Set limit for aborted requests, requests already aborted still count."""
+        self.count_until_disconnect += max_count - self.max_until_disconnect
+        self.max_until_disconnect = max_count
+
     def _no_response(self, request: ModbusPdu) -> ModbusIOException:
         """Count a request that got no response, and build the exception to raise."""
         if self.count_until_disconnect < 0:

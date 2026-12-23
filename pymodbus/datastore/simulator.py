@@ -504,7 +504,8 @@ class ModbusSimulatorContext:
         }
     """
 
-    mcb: ModbusControlBlock | None = None
+    #: Control block of this device, listen only and the counters live here.
+    mcb: ModbusControlBlock
 
     # --------------------------------------------
     # External interfaces
@@ -517,6 +518,7 @@ class ModbusSimulatorContext:
         custom_actions: dict[str, Callable[..., Any]] | None,
     ) -> None:
         """Initialize."""
+        self.mcb = ModbusControlBlock()
         self.registers: list[Cell] = []
         self.fc_offset: dict[int, int] = {}
         self.register_count = 0
@@ -536,6 +538,10 @@ class ModbusSimulatorContext:
     # --------------------------------------------
     # Simulator server interface
     # --------------------------------------------
+    def getMCB(self) -> ModbusControlBlock:
+        """Return the control block of this device."""
+        return self.mcb
+
     def get_text_register(self, register: int) -> tuple[str, TextCell]:
         """Get raw register."""
         reg = self.registers[register]

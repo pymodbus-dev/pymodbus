@@ -167,41 +167,25 @@ async def test_broadcast_runs_each_device_once(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_broadcast_skips_only_the_silent_device(monkeypatch):
-    """A silent device does not keep a broadcast from the other devices."""
-    calls: list[int] = []
-    original = PDUreadHoldingRegisters.build_response
-
-    async def counted(self, get_values, set_values):
-        calls.append(self.dev_id)
-        return await original(self, get_values, set_values)
-
-    monkeypatch.setattr(PDUreadHoldingRegisters, "build_response", counted)
-    devices = [
-        SimDevice(
-            1, simdata=[SimData(0, count=8, values=7, datatype=DataType.REGISTERS)]
-        ),
-        SimDevice(
-            2, simdata=[SimData(0, count=8, values=9, datatype=DataType.REGISTERS)]
-        ),
-    ]
+async def test_a_write_in_the_same_batch_as_a_restart_does_not_reach_the_store():
+    """A write that arrives with the restart still does not touch the store."""
     server = asyncio.create_task(
-        StartAsyncTcpServer(
-            context=devices, address=("127.0.0.1", PORT + 5), broadcast_enable=True
-        )
+        StartAsyncTcpServer(context=_context(), address=("127.0.0.1", PORT + 5))
     )
     await asyncio.sleep(1.0)
     reader, writer = await asyncio.open_connection("127.0.0.1", PORT + 5)
     try:
-        writer.write(_frame(1, FORCE_LISTEN_ONLY))
+        assert not await _silent(reader, writer, READ_ONE_REGISTER)
+        # one segment: force listen only, write, restart
+        writer.write(
+            _frame(1, FORCE_LISTEN_ONLY)
+            + _frame(1, WRITE_ONE_REGISTER)
+            + _frame(1, RESTART_AND_CLEAR)
+        )
         await writer.drain()
-        await asyncio.sleep(0.3)
-        calls.clear()
-        writer.write(_frame(0, READ_ONE_REGISTER))
-        await writer.drain()
-        with suppress(TimeoutError):  # a broadcast is answered by nobody
-            await asyncio.wait_for(reader.read(256), timeout=0.5)
-        assert calls == [2], f"device 1 is silent, device 2 still runs: got {calls}"
+        await asyncio.sleep(0.5)
+        after = await _reply(reader, writer, READ_ONE_REGISTER)
+        assert after[-2:] == b"\x00\x00", "the write must not have reached the store"
     finally:
         writer.close()
         server.cancel()

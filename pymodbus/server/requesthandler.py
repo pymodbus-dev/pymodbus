@@ -119,9 +119,7 @@ class ServerRequestHandler(TransactionManager):
                 if not self.is_listen_only(exc.dev_id):
                     self.server_send(response, addr)
             used_len += new_len
-            # a device in listen only mode runs nothing but a restart, so the
-            # request is dropped here, before it reaches the datastore
-            if self.last_pdu and self.may_handle(self.last_pdu):
+            if self.last_pdu:
                 self.loop.call_soon(
                     partial(self.handle_later, self.last_pdu, self.last_addr)
                 )
@@ -168,35 +166,19 @@ class ServerRequestHandler(TransactionManager):
 
     async def execute_pdu(self, pdu: ModbusPdu) -> ModbusPdu | None:
         """Execute request on its device, None means the device does not answer."""
-        if not self.runs_now(pdu):
-            return None
         control = self.server.context.getMCB(pdu.dev_id)
         pdu.control = control
         was_silent = control.ListenOnly
         response = await pdu.build_response(
             self.server.context.async_getValues, self.server.context.async_setValues
         )
-        # the device answers nothing while it is silent: neither the request
-        # that put it there nor the restart that took it out
+        # the block decides the answer: a device that was or is silent answers
+        # nothing, neither the request that put it there nor the restart that
+        # took it out. A write never reaches the store, because the request
+        # itself asks the block first (ModbusPdu.store_write_allowed).
         if was_silent or control.ListenOnly:
             return None
         return response
-
-    def may_handle(self, pdu: ModbusPdu) -> bool:
-        """Say whether the request is handled at all.
-
-        A broadcast is handled here and gated per device in execute_pdu, so a
-        silent device does not keep the request from the other devices.
-        """
-        if self.server.broadcast_enable and not pdu.dev_id:
-            return True
-        return self.runs_now(pdu)
-
-    def runs_now(self, pdu: ModbusPdu) -> bool:
-        """Say whether a request runs on a device that is in listen only mode."""
-        if pdu.runs_while_listen_only:
-            return True
-        return not self.is_listen_only(pdu.dev_id)
 
     def is_listen_only(self, dev_id: int) -> bool:
         """Check if the device is in listen only mode."""

@@ -1,5 +1,5 @@
-Authors
-=======
+Authors in version 1
+====================
 All these versions would not be possible without volunteers!
 
 This is a complete list for the first major version and the initial version.

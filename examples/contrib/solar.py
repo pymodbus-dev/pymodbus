@@ -19,8 +19,8 @@ from pymodbus import pymodbus_apply_logging_config
 # --------------------------------------------------------------------------- #
 from pymodbus.client import ModbusTcpClient
 from pymodbus.exceptions import ModbusException
-from pymodbus.pdu import ExceptionResponse
-from pymodbus import FramerType
+from pymodbus.pdu import PDUreadExceptionStatus
+from pymodbus import FramerType, DataType
 
 
 HOST = "modbusServer.lan"
@@ -96,18 +96,19 @@ def solar_calls(client: ModbusTcpClient) -> None:
             _logger.error(f"Error")
             error = True
             continue
-        if isinstance(rr, ExceptionResponse):
+        if isinstance(rr, PDUreadExceptionStatus):
             _logger.error(f"Response exception: {rr!s}")
             error = True
             continue
 
-        value = client.convert_from_registers(rr.registers, data_type) * factor
+        value = client.convert_from_registers(rr.registers, data_type)
+        value *= factor
         if factor < 1:
             value = round(value, int(log10(factor) * -1))
         _logger.info(f"*** READ *** {comment} = {value} {unit}")
 
 
-def get_data_type(format: str) -> Enum:
+def get_data_type(format: str) -> DataType:
     """Return the ModbusTcpClient.DATATYPE according to the format"""
     for data_type in ModbusTcpClient.DATATYPE:
         if data_type.value[0] == format:

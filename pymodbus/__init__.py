@@ -38,5 +38,5 @@ from .pdu import (
 from .simulator import DataType, SimData, SimDevice
 
 
-__version__ = "4.0.0dev18"
+__version__ = "4.0.0dev19"
 __version_full__ = f"[pymodbus, version {__version__}]"

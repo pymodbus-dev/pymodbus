@@ -1,5 +1,5 @@
-Authors
-=======
+Authors in version 2
+====================
 All these versions would not be possible without volunteers!
 
 This is a complete list for the major version that accompanied python2.

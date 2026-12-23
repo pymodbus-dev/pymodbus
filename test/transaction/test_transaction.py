@@ -8,8 +8,9 @@ import pytest
 
 from pymodbus import FramerType
 from pymodbus.client import ModbusBaseSyncClient
+from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer.base import FramerRTU, FramerSocket
+from pymodbus.framer.base import FramerAscii, FramerRTU, FramerSocket
 from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import (
     PDUreadCoils,
@@ -937,6 +938,37 @@ class TestSyncTransaction:
         transact.sync_client.recv = mock.Mock(return_value=resp_bytes)
         resp = transact.sync_execute(False, request)
         assert not resp.isError()
+
+    @pytest.mark.parametrize("framer", [FramerRTU, FramerAscii])
+    @pytest.mark.parametrize(
+        "response",
+        [
+            PDUreadCoils(False, 2, bits=[True] * 8),
+            PDUexception(2, 1, ExcCodes.ILLEGAL_ADDRESS),
+        ],
+    )
+    def test_sync_execute_request_id0(self, use_clc, framer, response):
+        """Test a request to device id 0 accepts the response of any device."""
+        client = self.dummy_client(use_clc)
+        transact = TransactionManager(
+            use_clc,
+            framer(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+            sync_client=client,
+        )
+        transact.sync_client.connect = mock.Mock(return_value=True)
+        transact.sync_client.send = mock.Mock()
+        transact.sync_client.recv = mock.Mock(
+            return_value=transact.framer.buildFrame(response)
+        )
+        transact.transport = 1  # type: ignore[assignment]
+        resp = transact.sync_execute(False, PDUreadCoils(True, 0, address=1, count=8))
+        assert resp.dev_id == 2
+        assert str(resp) == str(response)
 
     def test_transaction_sync_get_response(self, use_clc):
         """Test id 0 in sync."""

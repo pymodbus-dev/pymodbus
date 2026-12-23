@@ -121,7 +121,7 @@ class ServerRequestHandler(TransactionManager):
             used_len += new_len
             # a device in listen only mode runs nothing but a restart, so the
             # request is dropped here, before it reaches the datastore
-            if self.last_pdu and self.runs_now(self.last_pdu):
+            if self.last_pdu and self.may_handle(self.last_pdu):
                 self.loop.call_soon(
                     partial(self.handle_later, self.last_pdu, self.last_addr)
                 )
@@ -181,6 +181,16 @@ class ServerRequestHandler(TransactionManager):
         if was_silent or control.ListenOnly:
             return None
         return response
+
+    def may_handle(self, pdu: ModbusPdu) -> bool:
+        """Say whether the request is handled at all.
+
+        A broadcast is handled here and gated per device in execute_pdu, so a
+        silent device does not keep the request from the other devices.
+        """
+        if self.server.broadcast_enable and not pdu.dev_id:
+            return True
+        return self.runs_now(pdu)
 
     def runs_now(self, pdu: ModbusPdu) -> bool:
         """Say whether a request runs on a device that is in listen only mode."""

@@ -200,7 +200,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                         request.dev_id, request.transaction_id
                     )
                     self.count_until_disconnect = self.max_until_disconnect
-                    if response.dev_id != request.dev_id:
+                    if request.dev_id and response.dev_id != request.dev_id:
                         raise self._io_exception_from_request(
                             f"ERROR: request uses device id={request.dev_id} but received {response.dev_id}.",
                             request,

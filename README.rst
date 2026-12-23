@@ -247,7 +247,7 @@ For those of you who just want to get started quickly, here you go::
     client = ModbusTcpClient('MyDevice.lan')
     client.connect()
     client.write_coil(1, True)
-    result = client.read_coils(1,1)
+    result = client.read_coils(1, count=1)
     print(result.bits[0])
     client.close()
 

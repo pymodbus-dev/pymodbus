@@ -109,6 +109,7 @@ class Log:
         """Prepare and return last frames, for automatic debugging."""
         log_text = ""
         for data_type, data, old_data in cls.frame_dump:
+            cls.last_log_text = ""  # dump every frame, also repeated ones
             log_text += f"\n>>>>> {cls.build_frame_log_line(data_type, data, old_data)}"
         cls.frame_dump = []
         return log_text
@@ -125,9 +126,8 @@ class Log:
             return
 
         cls.frame_dump = []
-        cls._logger.debug(
-            cls.build_frame_log_line(data_type, data, old_data), stacklevel=2
-        )
+        if log_text := cls.build_frame_log_line(data_type, data, old_data):
+            cls._logger.debug(log_text, stacklevel=2)
 
     @classmethod
     def build_msg(cls, txt: str, *args: Any) -> str | None:

@@ -130,6 +130,43 @@ async def test_a_write_is_not_applied_while_listen_only():
 
 
 @pytest.mark.asyncio
+async def test_broadcast_runs_each_device_once(monkeypatch):
+    """A broadcast with a device 0 in the store runs each device once."""
+    calls: list[int] = []
+    original = PDUreadHoldingRegisters.build_response
+
+    async def counted(self, get_values, set_values):
+        calls.append(self.dev_id)
+        return await original(self, get_values, set_values)
+
+    monkeypatch.setattr(PDUreadHoldingRegisters, "build_response", counted)
+    devices = [
+        SimDevice(
+            0, simdata=[SimData(0, count=8, values=7, datatype=DataType.REGISTERS)]
+        ),
+        SimDevice(
+            1, simdata=[SimData(0, count=8, values=9, datatype=DataType.REGISTERS)]
+        ),
+    ]
+    server = asyncio.create_task(
+        StartAsyncTcpServer(
+            context=devices, address=("127.0.0.1", PORT + 4), broadcast_enable=True
+        )
+    )
+    await asyncio.sleep(1.0)
+    reader, writer = await asyncio.open_connection("127.0.0.1", PORT + 4)
+    try:
+        writer.write(_frame(0, READ_ONE_REGISTER))
+        await writer.drain()
+        with suppress(TimeoutError):  # a broadcast is answered by nobody
+            await asyncio.wait_for(reader.read(256), timeout=0.5)
+        assert sorted(calls) == [0, 1], f"each device once, got {calls}"
+    finally:
+        writer.close()
+        server.cancel()
+
+
+@pytest.mark.asyncio
 async def test_unknown_device_is_answered_because_it_cannot_be_silent():
     """An unknown device id has no control block, so its error reply goes out."""
     server = asyncio.create_task(

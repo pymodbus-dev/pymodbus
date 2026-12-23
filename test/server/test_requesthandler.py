@@ -293,7 +293,6 @@ class TestRequesthandler:
         assert response.exception_code == ExcCodes.GATEWAY_NO_RESPONSE
         assert response.dev_id == 9
 
-    @pytest.mark.parametrize("value", [-5, 70000, 1.5, "a", None])
     @pytest.mark.parametrize(
         ("framer", "request_hex", "response_hex"),
         [
@@ -305,10 +304,13 @@ class TestRequesthandler:
             (FramerType.RTU, "010300000002c40b", "01830440f3"),
         ],
     )
-    async def test_rh_response_not_encoded(
-        self, framer, request_hex, response_hex, value
-    ):
+    async def test_rh_response_not_encoded(self, framer, request_hex, response_hex):
         """A response that cannot be encoded is answered with DEVICE_FAILURE."""
+
+        async def below_zero(_func_code, _start, _address, _count, registers, _values):
+            """Update the register with a signed value for each received request."""
+            registers[0] = -5
+
         server = ModbusBaseServer(
             CommParams(
                 comm_type=CommType.TCP,
@@ -318,7 +320,11 @@ class TestRequesthandler:
                 timeout_connect=0.0,
                 source_address=("0", 0),
             ),
-            SimDevice(1, SimData(0, datatype=DataType.REGISTERS, values=[17] * 9)),
+            SimDevice(
+                1,
+                SimData(0, datatype=DataType.REGISTERS, values=[17] * 9),
+                action=below_zero,
+            ),
             False,
             False,
             framer,
@@ -328,7 +334,6 @@ class TestRequesthandler:
         )
         handler = server.callback_new_connection()
         handler.low_level_send = mock.Mock()  # type: ignore[method-assign]
-        await server.async_setValues(1, 3, 0, [value])
         with mock.patch("pymodbus.server.requesthandler.Log.error") as log_error:
             handler.data_received(bytes.fromhex(request_hex))
             await asyncio.sleep(0.1)

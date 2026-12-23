@@ -50,7 +50,7 @@ class PDUreadCoils(ModbusPdu):
         """Build representation of pdu."""
         return (
             super().__str__()
-            + f"address={self.address}, count={self.count}, bits={self.bits}"
+            + f", address={self.address}, count={self.count}, bits={self.bits}"
         )
 
     @classmethod
@@ -255,7 +255,7 @@ class PDUreadHoldingRegisters(ModbusPdu):
         """Build representation of pdu."""
         return (
             super().__str__()
-            + f"address={self.address}, count={self.count}, registers={self.registers}"
+            + f", address={self.address}, count={self.count}, registers={self.registers}"
         )
 
     @classmethod
@@ -464,10 +464,7 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
 
     def __str__(self) -> str:
         """Build representation of pdu."""
-        return (
-            super().__str__()
-            + f"address={self.address}, count={self.count}, write_address={self.write_address}, registers={self.registers}"
-        )
+        return super().__str__() + f", write_address={self.write_address}"
 
     @classmethod
     def calculatePduSize(cls, is_request: bool, data: bytes) -> int:

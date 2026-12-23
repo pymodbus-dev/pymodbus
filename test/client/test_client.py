@@ -16,7 +16,7 @@ from examples.helper import generate_ssl, get_certificate
 from pymodbus import FramerType
 from pymodbus.client.base import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
-from pymodbus.exceptions import ConnectionException, ModbusException
+from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOException
 from pymodbus.pdu import ModbusControlBlock, ModbusPdu
 from pymodbus.transport import CommParams, CommType
 
@@ -192,6 +192,18 @@ class TestMixin:
                 "abcdÇ",
                 [0x6162, 0x6364, 0x8000],
                 "cp437",
+            ),
+            (
+                ModbusClientMixin.DATATYPE.STRING,
+                "abc",
+                [0x6100, 0x6200, 0x6300],
+                "utf-16-le",
+            ),
+            (
+                ModbusClientMixin.DATATYPE.STRING,
+                "abc",
+                [0x0061, 0x0062, 0x0063],
+                "utf-16-be",
             ),
             (ModbusClientMixin.DATATYPE.STRING, "a", [0x6100], None),
             (ModbusClientMixin.DATATYPE.UINT16, 27123, [0x69F3], None),
@@ -639,6 +651,27 @@ class TestClientBase:
         assert str(client)
         client.set_max_no_responses(110)
         client.close()
+
+    @pytest.mark.parametrize(
+        ("aborted", "max_count", "expect"),
+        [(0, 0, 2), (0, 1, 3), (0, 7, 9), (2, 3, 3), (2, 0, 1)],
+    )
+    async def test_client_set_max_no_responses(self, aborted, max_count, expect):
+        """Test new limit is used at once, and requests already aborted still count."""
+        client = lib_client.AsyncModbusTcpClient("127.0.0.1", retries=0, timeout=0.001)
+        client.ctx.connection_made(mock.AsyncMock())
+        client.ctx.low_level_send = mock.Mock()
+        client.ctx.connection_lost = mock.Mock()  # type: ignore[method-assign]
+        for _ in range(aborted):
+            with pytest.raises(ModbusIOException):
+                await client.read_coils(117, count=5)
+        client.set_max_no_responses(max_count)
+        requests = 0
+        while not client.ctx.connection_lost.called and requests <= expect:
+            requests += 1
+            with pytest.raises(ModbusIOException):
+                await client.read_coils(117, count=5)
+        assert requests == expect
 
     async def test_client_connection_made(self):
         """Test protocol made connection."""

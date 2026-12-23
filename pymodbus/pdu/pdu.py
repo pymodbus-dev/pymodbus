@@ -72,9 +72,9 @@ class ModbusPdu:
         self.count: int
         self.control: ModbusControlBlock | None = None
         if not 0 <= self.dev_id <= 255:
-            self.raiseExp("Invalid device id({dev_id})")
+            self.raiseExp(f"Invalid device id({self.dev_id})")
         if not 0 <= self.transaction_id <= MAX_TRANSACTION_ID:
-            self.raiseExp("Invalid device id({dev_id})")
+            self.raiseExp(f"Invalid transaction id({self.transaction_id})")
 
     def raiseExp(self, error: str) -> None:
         """Raise exception, with known data."""
@@ -103,7 +103,7 @@ class ModbusPdu:
         x_type = "request" if self.is_request else "response"
         return (
             f"{self.__class__.__name__}-{x_type} "
-            f"(dev_id={self.dev_id}, function_code={self.function_code}, transaction_id={self.transaction_id}"
+            f"(dev_id={self.dev_id}, function_code={self.function_code}, transaction_id={self.transaction_id})"
         )
 
     @classmethod

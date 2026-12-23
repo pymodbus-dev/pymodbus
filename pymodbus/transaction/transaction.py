@@ -87,6 +87,29 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         """Do dummy trace."""
         _ = connect
 
+    def _next_pdu(
+        self, data: bytes, dev_id: int, tid: int
+    ) -> tuple[int, ModbusPdu | None]:
+        """Return next PDU, responses with another function code are skipped."""
+        used_len = 0
+        while used_len < len(data):
+            frame_len, pdu = self.framer.handleFrame(
+                self.trace_packet(False, data[used_len:]), dev_id, tid
+            )
+            used_len += frame_len
+            if not pdu:
+                break
+            response = self.trace_pdu(False, pdu)
+            if (
+                not self.request_function_code
+                or (pdu.function_code & 0x7F) == self.request_function_code
+            ):
+                return used_len, response
+            Log.error(
+                f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
+            )
+        return used_len, None
+
     def sync_get_response(self, dev_id: int, tid: int) -> ModbusPdu:
         """Receive until PDU is correct or timeout."""
         databuffer = b""
@@ -117,21 +140,10 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     continue
 
             databuffer += data
-            used_len, pdu = self.framer.handleFrame(
-                self.trace_packet(False, databuffer), dev_id, tid
-            )
+            used_len, pdu = self._next_pdu(databuffer, dev_id, tid)
             databuffer = databuffer[used_len:]
             if pdu:
-                response = self.trace_pdu(False, pdu)
-                if (
-                    self.request_function_code
-                    and (pdu.function_code & 0x7F) != self.request_function_code
-                ):
-                    Log.error(
-                        f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
-                    )
-                else:
-                    return response
+                return pdu
             if monotonic() >= deadline:
                 raise asyncio.exceptions.TimeoutError()
 
@@ -146,6 +158,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             transaction_id=request.transaction_id,
             dev_id=request.dev_id,
         )
+
+    def set_max_no_responses(self, max_count: int) -> None:
+        """Set limit for aborted requests, requests already aborted still count."""
+        self.count_until_disconnect += max_count - self.max_until_disconnect
+        self.max_until_disconnect = max_count
 
     def _no_response(self, request: ModbusPdu) -> ModbusIOException:
         """Count a request that got no response, and build the exception to raise."""
@@ -183,7 +200,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                         request.dev_id, request.transaction_id
                     )
                     self.count_until_disconnect = self.max_until_disconnect
-                    if response.dev_id != request.dev_id:
+                    if request.dev_id and response.dev_id != request.dev_id:
                         raise self._io_exception_from_request(
                             f"ERROR: request uses device id={request.dev_id} but received {response.dev_id}.",
                             request,
@@ -295,13 +312,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
         self.last_pdu = self.last_addr = None
-        used_len, pdu = self.framer.handleFrame(
-            self.trace_packet(False, data),
-            self.request_dev_id,
-            self.request_transaction_id,
+        used_len, pdu = self._next_pdu(
+            data, self.request_dev_id, self.request_transaction_id
         )
         if pdu:
-            self.last_pdu = self.trace_pdu(False, pdu)
+            self.last_pdu = pdu
             self.last_addr = addr
             if not self.is_server:
                 if (
@@ -311,13 +326,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 ):
                     Log.warning(
                         "ERROR: received pdu without a corresponding request, IGNORING"
-                    )
-                elif (
-                    self.request_function_code
-                    and (pdu.function_code & 0x7F) != self.request_function_code
-                ):
-                    Log.error(
-                        f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
                     )
                 else:
                     self.response_future.set_result(self.last_pdu)

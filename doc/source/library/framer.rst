@@ -24,11 +24,3 @@ pymodbus\.framer\.FramerSocket module
     :members:
     :undoc-members:
     :show-inheritance:
-
-pymodbus\.framer\.FramerTLS module
-----------------------------------------
-
-.. automodule:: pymodbus.framer.FramerTLS
-    :members:
-    :undoc-members:
-    :show-inheritance:

@@ -6,16 +6,16 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.client import ModbusBaseSyncClient
+from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer import FramerRTU, FramerSocket, FramerType
-from pymodbus.pdu import DecodePDU, ExceptionResponse
-from pymodbus.pdu.bit_message import ReadCoilsRequest, ReadCoilsResponse
-from pymodbus.pdu.register_message import (
-    ReadHoldingRegistersRequest,
-    ReadHoldingRegistersResponse,
-    ReadInputRegistersRequest,
-    ReadInputRegistersResponse,
+from pymodbus.framer.base import FramerAscii, FramerRTU, FramerSocket
+from pymodbus.pdu import PDUexception
+from pymodbus.pdu.data_message import (
+    PDUreadCoils,
+    PDUreadHoldingRegisters,
+    PDUreadInputRegisters,
 )
 from pymodbus.transaction import TransactionManager
 from pymodbus.transport import CommType
@@ -29,7 +29,7 @@ class TestTransaction:
         """Test instantiate class."""
         TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -38,7 +38,7 @@ class TestTransaction:
         )
         TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(True)),
+            FramerRTU(True, None),
             5,
             True,
             None,
@@ -50,7 +50,7 @@ class TestTransaction:
         """Test next TID."""
         transact = TransactionManager(
             use_clc,
-            FramerSocket(DecodePDU(False)),
+            FramerSocket(False, None),
             5,
             False,
             None,
@@ -69,7 +69,7 @@ class TestTransaction:
         """Test dummy calls from transport."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -83,7 +83,7 @@ class TestTransaction:
         """Test dummy calls from transport."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -92,14 +92,14 @@ class TestTransaction:
         )
         transact.is_sync = True
         transact.comm_params.handle_local_echo = True
-        transact.pdu_send(ExceptionResponse(0xFF), (0, 0))
-        assert transact.sent_buffer == b"\x01\xff\x00a\xf0"
+        transact.pdu_send(PDUexception(0x10, 0x01, 7), (0, 0))
+        assert transact.sent_buffer == b"\x10\x81\x07\x51\x97"
 
     async def test_transaction_connect(self, use_clc):
         """Test tracers in disconnect."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -118,7 +118,7 @@ class TestTransaction:
         """Test tracers in disconnect."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -138,12 +138,12 @@ class TestTransaction:
     )
     async def test_transaction_data(self, use_clc, test, is_server):
         """Test tracers in disconnect."""
-        pdu = ExceptionResponse(0xFF)
+        pdu = PDUexception(0, 0xFF, 0)
         pdu.dev_id = 0
         packet = b"\x00\x03\x00\x7c\x00\x02\x04\x02"
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -169,14 +169,48 @@ class TestTransaction:
             transact.trace_pdu.assert_called_once_with(False, pdu)
             assert transact.response_future.result() == pdu
 
+    @pytest.mark.parametrize("joined", [False, True])
+    async def test_transaction_skips_other_function_code(self, use_clc, joined):
+        """A response with another function code is skipped, the next one is used."""
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.comm_params.timeout_connect = 0.2
+        transport = mock.Mock()
+        transact.connection_made(transport)
+        late = PDUreadHoldingRegisters(False, 1, registers=[99])
+        response = PDUreadCoils(False, 1, bits=[True] * 8)
+        data = [
+            transact.framer.buildFrame(late),
+            transact.framer.buildFrame(response),
+        ]
+        if joined:
+            data = [b"".join(data)]
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        task = asyncio.create_task(transact.execute(False, request))
+        await asyncio.sleep(0.05)
+        for packet in data:
+            transact.data_received(packet)
+        resp = await task
+        assert isinstance(resp, PDUreadCoils)
+        assert resp.bits == response.bits
+        assert not transact.recv_buffer
+        transport.write.assert_called_once()
+
     @pytest.mark.parametrize("test", [True, False])
     async def test_transaction_data_2(self, use_clc, test):
         """Test tracers in disconnect."""
-        pdu = ExceptionResponse(0xFF)
+        pdu = PDUexception(0, 0xFF, 0)
         packet = b"\x00\x03\x00\x7c\x00\x02\x04\x02"
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -190,18 +224,20 @@ class TestTransaction:
             pdu.dev_id = 17
         else:
             pdu.dev_id = 0
-            transact.response_future.set_result((1, pdu))
+            transact.response_future.set_result(pdu)
         transact.callback_data(packet)
 
     async def test_transaction_discard(self, use_clc):
         """Test next request does not get the response of a cancelled request."""
-        req_org = ReadHoldingRegistersRequest(dev_id=1, count=4)
-        resp_org = ReadHoldingRegistersResponse(dev_id=1, registers=[1, 2, 3, 4])
-        resp_fc = ReadInputRegistersResponse(dev_id=1, registers=[1, 2, 3, 4, 5])
-        resp_id = ReadHoldingRegistersResponse(dev_id=2, registers=[1, 2, 3, 4, 5])
+        req_org = PDUreadHoldingRegisters(True, 1, address=10, count=4)
+        resp_org = PDUreadHoldingRegisters(False, 1, address=10, registers=[1, 2, 3, 4])
+        resp_fc = PDUreadInputRegisters(False, 1, address=10, registers=[1, 2, 3, 4, 5])
+        resp_id = PDUreadHoldingRegisters(
+            False, 2, address=10, registers=[1, 2, 3, 4, 5]
+        )
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             0,
             False,
             None,
@@ -213,8 +249,11 @@ class TestTransaction:
         transport = mock.Mock()
         transact.connection_made(transport)
         resp = asyncio.create_task(transact.execute(False, req_org))
-        while transport.write.call_count < 1:
+        count = 0
+        while transport.write.call_count < 1 and count < 20:
             await asyncio.sleep(0.1)
+            count += 1
+        assert count < 20
         transact.data_received(transact.framer.buildFrame(resp_id))
         await asyncio.sleep(0.1)
         transact.data_received(transact.framer.buildFrame(resp_org))
@@ -222,8 +261,11 @@ class TestTransaction:
         assert (await resp).registers == resp_org.registers
 
         resp = asyncio.create_task(transact.execute(False, req_org))
-        while transport.write.call_count < 2:
+        count = 0
+        while transport.write.call_count < 2 and count < 20:
             await asyncio.sleep(0.1)
+            count += 1
+        assert count < 20
         transact.data_received(transact.framer.buildFrame(resp_fc))
         await asyncio.sleep(0.1)
         transact.data_received(transact.framer.buildFrame(resp_org))
@@ -234,7 +276,7 @@ class TestTransaction:
         """Test tracers in disconnect."""
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -242,8 +284,8 @@ class TestTransaction:
             None,
         )
         transact.send = mock.Mock()  # type: ignore[method-assign]
-        request = ReadCoilsRequest(address=117, count=5, dev_id=1)
-        response = ReadCoilsResponse(bits=[True, False, True, True, False], dev_id=1)
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        response = PDUreadCoils(False, 1, bits=[True, False, True, True, False])
         transact.retries = 0
         transact.connection_made(mock.AsyncMock())
         transact.transport.write = mock.Mock()  # type: ignore[method-assign, attr-defined]
@@ -279,7 +321,8 @@ class TestTransaction:
                 await transact.execute(False, request)
             assert exc_info.value.fcode == request.function_code + 0x80
             assert exc_info.value.transaction_id == request.transaction_id
-        elif scenario == 5:  # wait receive,timeout, disconnect
+            transact.connection_lost.assert_called_once()
+        elif scenario == 5:  # Serial timeout, keep the connection open
             transact.comm_params.timeout_connect = 0.1
             transact.comm_params.comm_type = CommType.SERIAL
             transact.count_until_disconnect = -1
@@ -288,6 +331,7 @@ class TestTransaction:
                 await transact.execute(False, request)
             assert exc_info.value.fcode == request.function_code + 0x80
             assert exc_info.value.transaction_id == request.transaction_id
+            transact.connection_lost.assert_not_called()
         elif scenario == 6:  # wait receive,timeout, no_responses pass
             transact.comm_params.timeout_connect = 0.1
             transact.connection_lost = mock.Mock()  # type: ignore[method-assign]
@@ -355,17 +399,21 @@ class TestTransaction:
     )
     async def test_transaction_execute_cancel(self, use_clc, cases):
         """Test next request does not get the response of a cancelled request."""
-        req_org = ReadHoldingRegistersRequest(dev_id=1, count=4)
-        resp_org = ReadHoldingRegistersResponse(dev_id=1, registers=[1, 2, 3, 4])
-        req_org2 = ReadHoldingRegistersRequest(dev_id=1, count=5)
-        resp_org2 = ReadHoldingRegistersResponse(dev_id=1, registers=[1, 2, 3, 4, 5])
-        req_fc = ReadInputRegistersRequest(dev_id=1, count=5)
-        resp_fc = ReadInputRegistersResponse(dev_id=1, registers=[1, 2, 3, 4, 5])
-        req_id = ReadHoldingRegistersRequest(dev_id=2, count=5)
-        resp_id = ReadHoldingRegistersResponse(dev_id=2, registers=[1, 2, 3, 4, 5])
+        req_org = PDUreadHoldingRegisters(True, 1, address=10, count=4)
+        resp_org = PDUreadHoldingRegisters(False, 1, address=10, registers=[1, 2, 3, 4])
+        req_org2 = PDUreadHoldingRegisters(False, 1, address=10, count=5)
+        resp_org2 = PDUreadHoldingRegisters(
+            False, 1, address=10, registers=[1, 2, 3, 4, 5]
+        )
+        req_fc = PDUreadInputRegisters(True, 1, address=10, count=5)
+        resp_fc = PDUreadInputRegisters(False, 1, address=10, registers=[1, 2, 3, 4, 5])
+        req_id = PDUreadHoldingRegisters(True, 2, address=10, count=5)
+        resp_id = PDUreadHoldingRegisters(
+            False, 2, address=10, registers=[1, 2, 3, 4, 5]
+        )
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             0,
             False,
             None,
@@ -429,13 +477,13 @@ class TestTransaction:
     @pytest.mark.parametrize(
         ("framer", "dev_id", "request_type", "response_type"),
         [
-            (FramerRTU, 2, ReadHoldingRegistersRequest, ReadHoldingRegistersResponse),
-            (FramerRTU, 1, ReadInputRegistersRequest, ReadInputRegistersResponse),
+            (FramerRTU, 2, PDUreadHoldingRegisters, PDUreadHoldingRegisters),
+            (FramerRTU, 1, PDUreadInputRegisters, PDUreadInputRegisters),
             (
                 FramerSocket,
                 1,
-                ReadHoldingRegistersRequest,
-                ReadHoldingRegistersResponse,
+                PDUreadHoldingRegisters,
+                PDUreadHoldingRegisters,
             ),
         ],
     )
@@ -449,7 +497,7 @@ class TestTransaction:
         """
         transact = TransactionManager(
             use_clc,
-            framer(DecodePDU(False)),
+            framer(False, None),
             0,
             False,
             None,
@@ -460,23 +508,25 @@ class TestTransaction:
         transact.connection_made(transport)
         transact.comm_params.timeout_connect = 5
         resp = asyncio.create_task(
-            transact.execute(False, ReadHoldingRegistersRequest(dev_id=1, count=4))
+            transact.execute(
+                False, PDUreadHoldingRegisters(True, 1, address=10, count=4)
+            )
         )
         await asyncio.sleep(0.1)
         resp.cancel()
         with pytest.raises(asyncio.CancelledError):
             await resp
         resp = asyncio.create_task(
-            transact.execute(False, request_type(dev_id=dev_id, count=5))
+            transact.execute(False, request_type(False, dev_id, address=10, count=5))
         )
         await asyncio.sleep(0.1)
         assert transport.write.call_count == 2
-        late = ReadHoldingRegistersResponse(
-            dev_id=1, transaction_id=1, registers=[1, 2, 3, 4]
+        late = PDUreadHoldingRegisters(
+            False, 1, address=10, transaction_id=1, registers=[1, 2, 3, 4]
         )
         transact.data_received(transact.framer.buildFrame(late))
         response = response_type(
-            dev_id=dev_id, transaction_id=2, registers=[1, 2, 3, 4, 5]
+            False, dev_id, transaction_id=2, registers=[1, 2, 3, 4, 5]
         )
         transact.data_received(transact.framer.buildFrame(response))
         assert (await resp).registers == response.registers
@@ -485,7 +535,7 @@ class TestTransaction:
         """Test tracers in disconnect."""
         transact = TransactionManager(
             use_clc,
-            FramerSocket(DecodePDU(False)),
+            FramerSocket(False, None),
             5,
             False,
             None,
@@ -493,21 +543,21 @@ class TestTransaction:
             None,
         )
         transact.send = mock.Mock()  # type: ignore[method-assign]
-        response = ReadCoilsResponse(bits=[True, False, True, True, False], dev_id=0)
+        response = PDUreadCoils(False, 0, bits=[True, False, True, True, False])
         transact.retries = 0
         transact.connection_made(mock.AsyncMock())
 
-        data = b"\x00\x00\x00\x00\x00\x06\x00\x01\x01\x02\x00\x04"
+        data = b"\x00\x00\x00\x00\x00\x06\x00\x01\x03\x02\x00\x04"
         transact.data_received(data)
         response = await transact.response_future
-        assert isinstance(response, ReadCoilsResponse)
+        assert isinstance(response, PDUreadCoils)
 
     @pytest.mark.parametrize("no_resp", [False, True])
     async def test_client_protocol_execute_outside(self, use_clc, no_resp):
         """Test the transaction execute method."""
         transact = TransactionManager(
             use_clc,
-            FramerSocket(DecodePDU(False)),
+            FramerSocket(False, None),
             5,
             False,
             None,
@@ -516,7 +566,7 @@ class TestTransaction:
         )
         transact.send = mock.Mock()  # type: ignore[method-assign]
         transact.comm_params.timeout_connect = 0.1
-        request = ReadCoilsRequest(address=117, count=5, dev_id=1)
+        request = PDUreadCoils(True, 1, address=117, count=5)
         transact.retries = 0
         transact.connection_made(mock.AsyncMock())
         transact.transport.write = mock.Mock()  # type: ignore[attr-defined]
@@ -564,7 +614,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -574,7 +624,7 @@ class TestSyncTransaction:
         )
         TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(True)),
+            FramerRTU(True, None),
             5,
             True,
             None,
@@ -589,7 +639,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -599,9 +649,11 @@ class TestSyncTransaction:
         )
         transact.send = mock.Mock()  # type: ignore[method-assign]
         transact.sync_client.connect = mock.Mock(return_value=True)
-        request = ReadCoilsRequest(address=117, count=5, dev_id=1)
-        response = ReadCoilsResponse(
-            bits=[True, False, True, True, False, False, False, False], dev_id=1
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        response = PDUreadCoils(
+            False,
+            1,
+            bits=[True, False, True, True, False, False, False, False],
         )
         transact.retries = 0
         if scenario == 0:  # transport not ok and no connect
@@ -693,7 +745,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -703,9 +755,11 @@ class TestSyncTransaction:
         )
         transact.sync_client.connect = mock.Mock(return_value=True)
         transact.sync_client.send = mock.Mock()
-        request = ReadCoilsRequest(address=117, count=5, dev_id=1)
-        response = ReadCoilsResponse(
-            bits=[True, False, True, True, False, False, False, False], dev_id=1
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        response = PDUreadCoils(
+            False,
+            1,
+            bits=[True, False, True, True, False, False, False, False],
         )
         transact.retries = 0
         transact.transport = 1  # type: ignore[assignment]
@@ -721,7 +775,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -730,9 +784,11 @@ class TestSyncTransaction:
             sync_client=client,
         )
         transact.sync_client.connect = mock.Mock(return_value=True)
-        request = ReadCoilsRequest(address=117, count=5, dev_id=1)
-        response = ReadCoilsResponse(
-            bits=[True, False, True, True, False, False, False, False], dev_id=1
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        response = PDUreadCoils(
+            False,
+            1,
+            bits=[True, False, True, True, False, False, False, False],
         )
         transact.retries = 0
         transact.transport = 1  # type: ignore[assignment]
@@ -745,13 +801,13 @@ class TestSyncTransaction:
         assert response.bits == resp.bits
         assert transact.count_until_disconnect == transact.max_until_disconnect
 
-    @pytest.mark.parametrize("no_resp", [False, True])
-    def test_sync_client_protocol_execute_outside(self, use_clc, no_resp):
-        """Test the transaction execute method."""
+    @pytest.mark.parametrize("joined", [False, True])
+    def test_sync_execute_skips_other_function_code(self, use_clc, joined):
+        """A response with another function code is skipped, like async."""
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -760,9 +816,48 @@ class TestSyncTransaction:
             sync_client=client,
         )
         transact.sync_client.connect = mock.Mock(return_value=True)
-        request = ReadCoilsRequest(address=117, count=5, dev_id=1)
-        response = ReadCoilsResponse(
-            bits=[True, False, True, True, False, False, False, False], dev_id=1
+        transact.sync_client.send = mock.Mock()
+        transact.retries = 0
+        transact.transport = 1  # type: ignore[assignment]
+        transact.comm_params.timeout_connect = 0.2
+        late = PDUreadHoldingRegisters(False, 1, registers=[99])
+        response = PDUreadCoils(
+            False,
+            1,
+            bits=[True, False, True, True, False, False, False, False],
+        )
+        data = [
+            transact.framer.buildFrame(late),
+            transact.framer.buildFrame(response),
+        ]
+        if joined:
+            data = [b"".join(data)]
+        transact.sync_client.recv = mock.Mock(side_effect=[*data, b""])
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        resp = transact.sync_execute(False, request)
+        assert isinstance(resp, PDUreadCoils)
+        assert response.bits == resp.bits
+
+    @pytest.mark.parametrize("no_resp", [False, True])
+    def test_sync_client_protocol_execute_outside(self, use_clc, no_resp):
+        """Test the transaction execute method."""
+        client = self.dummy_client(use_clc)
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(False, None),
+            5,
+            False,
+            None,
+            None,
+            None,
+            sync_client=client,
+        )
+        transact.sync_client.connect = mock.Mock(return_value=True)
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        response = PDUreadCoils(
+            False,
+            1,
+            bits=[True, False, True, True, False, False, False, False],
         )
         transact.retries = 0
         transact.transport = 1  # type: ignore[assignment]
@@ -774,14 +869,14 @@ class TestSyncTransaction:
             assert not result
         else:
             assert not result.isError()
-            assert isinstance(response, ReadCoilsResponse)
+            assert isinstance(response, PDUreadCoils)
 
     def test_sync_client_protocol_execute_no_pdu(self, use_clc):
         """Test the transaction execute method."""
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -790,9 +885,11 @@ class TestSyncTransaction:
             sync_client=client,
         )
         transact.sync_client.connect = mock.Mock(return_value=True)
-        request = ReadCoilsRequest(address=117, count=5, dev_id=1)
-        response = ReadCoilsResponse(
-            bits=[True, False, True, True, False, False, False, False], dev_id=1
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        response = PDUreadCoils(
+            False,
+            1,
+            bits=[True, False, True, True, False, False, False, False],
         )
         transact.retries = 0
         transact.transport = 1  # type: ignore[assignment]
@@ -807,7 +904,7 @@ class TestSyncTransaction:
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -819,31 +916,66 @@ class TestSyncTransaction:
         transact.sync_client.send = mock.Mock()
         transact.retries = 0
         transact.transport = 1  # type: ignore[assignment]
-        response = ReadCoilsResponse(
-            bits=[True, False, True, True, False, False, False, False], dev_id=2
+        response = PDUreadCoils(
+            False,
+            2,
+            bits=[True, False, True, True, False, False, False, False],
         )
         resp_bytes = transact.framer.buildFrame(response)
         transact.sync_client.recv = mock.Mock()
         transact.sync_client.recv.side_effect = [resp_bytes, None]
         transact.sync_client.send = mock.Mock()
         transact.comm_params.timeout_connect = 0.2
-        request = ReadCoilsRequest(address=117, count=5, dev_id=1)
+        request = PDUreadCoils(True, 1, address=117, count=5)
         with pytest.raises(ModbusIOException):
             transact.sync_execute(False, request)
-        response = ReadCoilsResponse(
-            bits=[True, False, True, True, False, False, False, False], dev_id=1
+        response = PDUreadCoils(
+            False,
+            1,
+            bits=[True, False, True, True, False, False, False, False],
         )
         resp_bytes = transact.framer.buildFrame(response)
         transact.sync_client.recv = mock.Mock(return_value=resp_bytes)
         resp = transact.sync_execute(False, request)
         assert not resp.isError()
 
+    @pytest.mark.parametrize("framer", [FramerRTU, FramerAscii])
+    @pytest.mark.parametrize(
+        "response",
+        [
+            PDUreadCoils(False, 2, bits=[True] * 8),
+            PDUexception(2, 1, ExcCodes.ILLEGAL_ADDRESS),
+        ],
+    )
+    def test_sync_execute_request_id0(self, use_clc, framer, response):
+        """Test a request to device id 0 accepts the response of any device."""
+        client = self.dummy_client(use_clc)
+        transact = TransactionManager(
+            use_clc,
+            framer(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+            sync_client=client,
+        )
+        transact.sync_client.connect = mock.Mock(return_value=True)
+        transact.sync_client.send = mock.Mock()
+        transact.sync_client.recv = mock.Mock(
+            return_value=transact.framer.buildFrame(response)
+        )
+        transact.transport = 1  # type: ignore[assignment]
+        resp = transact.sync_execute(False, PDUreadCoils(True, 0, address=1, count=8))
+        assert resp.dev_id == 2
+        assert str(resp) == str(response)
+
     def test_transaction_sync_get_response(self, use_clc):
         """Test id 0 in sync."""
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,
@@ -853,30 +985,28 @@ class TestSyncTransaction:
         )
         client.recv = mock.Mock()  # type: ignore[method-assign]
         request = transact.framer.buildFrame(
-            ReadCoilsRequest(address=117, count=5, dev_id=1)
+            PDUreadCoils(True, 1, address=117, count=5)
         )
-        response = transact.framer.buildFrame(
-            ReadCoilsResponse(bits=[True] * 8, dev_id=1)
-        )
+        response = transact.framer.buildFrame(PDUreadCoils(False, 1, bits=[True] * 8))
         transact.sent_buffer = request
         client.recv.side_effect = [request, response]
         pdu = transact.sync_get_response(1, 0)
-        assert isinstance(pdu, ReadCoilsResponse)
+        assert isinstance(pdu, PDUreadCoils)
         transact.sent_buffer = request
         client.recv.side_effect = [request[:3], request[3:], response]
         pdu = transact.sync_get_response(1, 0)
-        assert isinstance(pdu, ReadCoilsResponse)
+        assert isinstance(pdu, PDUreadCoils)
         transact.sent_buffer = request
         client.recv.side_effect = [response]
         pdu = transact.sync_get_response(1, 0)
-        assert isinstance(pdu, ReadCoilsResponse)
+        assert isinstance(pdu, PDUreadCoils)
 
     def test_transaction_sync_get_response_garbage_timeout(self, use_clc):
         """Test continuous invalid input cannot bypass the response timeout."""
         client = self.dummy_client(use_clc)
         transact = TransactionManager(
             use_clc,
-            FramerRTU(DecodePDU(False)),
+            FramerRTU(False, None),
             5,
             False,
             None,

@@ -52,7 +52,6 @@ import pymodbus.client as modbusClient
 import pymodbus.server as modbusServer
 from pymodbus import (
     FramerType,
-    ModbusDeviceIdentification,
     ModbusException,
     pymodbus_apply_logging_config,
 )
@@ -151,22 +150,17 @@ class ServerTester:  # pylint: disable=too-few-public-methods
         self.context = SimDevice(
             0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)
         )
-        self.identity = ModbusDeviceIdentification(
-            info_name={"VendorName": "VendorName"}
-        )
         self.server: modbusServer.ModbusTcpServer | modbusServer.ModbusSerialServer
         if comm == CommType.TCP:
             self.server = modbusServer.ModbusTcpServer(
                 self.context,
                 framer=FramerType.SOCKET,
-                identity=self.identity,
                 address=(NULLMODEM_HOST, self.TEST_PORT),
             )
         else:  # if comm == CommType.SERIAL:
             self.server = modbusServer.ModbusSerialServer(
                 self.context,
                 framer=FramerType.SOCKET,
-                identity=self.identity,
                 port=f"{NULLMODEM_HOST}:{self.TEST_PORT}",
             )
         client_params = self.server.comm_params.copy()

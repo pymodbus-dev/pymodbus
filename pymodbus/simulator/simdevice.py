@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import TypeAlias, cast
 
 from ..constants import ExcCodes
-from ..pdu.device import ModbusDeviceIdentification
+from ..pdu.device import ModbusControlBlock
 from .simdata import SimData
 from .simutils import DataType, SimUtils
 
@@ -76,17 +76,14 @@ class SimDevice:
     #: effictive address is register_address * 16 + bit_offset.
     #:
     #: Example:
-    #:    SimData(200, value=True, datatype=DataType.BITS)
+    #:    SimData(200, values=[True] + [False] * 15, datatype=DataType.BITS)
     #: with use_bit_addressing=False:
     #:    read_coils(200) returns [True] + [False] * 7
     #:    read_coils(200, count=16) returns [True] + [False] * 15
     #: with use_bit_addressing=True:
-    #:    read_coils(200*16+15) returns [True] + [False] * 7
-    #:    read_coils(200*16, count=16) returns [False] * 15 + [True]
+    #:    read_coils(200*16) returns [True] + [False] * 7
+    #:    read_coils(200*16, count=16) returns [True] + [False] * 15
     use_bit_addressing: bool | None = None
-
-    #: Set device identity
-    identity: ModbusDeviceIdentification | None = None
 
     #: Function to call when registers are being accessed.
     #:
@@ -114,18 +111,21 @@ class SimDevice:
     #: .. tip:: use functools.partial to add extra parameters if needed.
     action: SimAction | None = None
 
-    def __check_simple(self):
+    #: Device control block, None uses the builtin control block.
+    mcb: ModbusControlBlock | None = None
+
+    def __check_simple(self) -> None:
         """Check simple parameters."""
         if not isinstance(self.id, int) or not 0 <= self.id <= 255:
             raise TypeError("0 <= id < 255")
-        if self.identity and not isinstance(self.identity, ModbusDeviceIdentification):
-            raise TypeError("identity= must be a ModbusDeviceIdentification")
+        if self.mcb is not None and not isinstance(self.mcb, ModbusControlBlock):
+            raise TypeError("mcb= must be a ModbusControlBlock")
         if self.action and not (
             callable(self.action) and inspect.iscoroutinefunction(self.action)
         ):
             raise TypeError("action= must be a async function")
 
-    def __check_simple2(self):
+    def __check_simple2(self) -> None:
         """Check simple parameters."""
         if isinstance(self.simdata, tuple):
             if self.use_bit_addressing is None:
@@ -145,7 +145,7 @@ class SimDevice:
                 if not isinstance(entry, SimData):
                     raise TypeError(f"simdata=list[{inx}] is not a SimData entry")
 
-    def __check_simple_blocks(self):
+    def __check_simple_blocks(self) -> None:
         """Check simple parameters."""
         if not (isinstance(self.simdata, tuple) and len(self.simdata) == 4):
             raise TypeError(
@@ -165,8 +165,10 @@ class SimDevice:
                         f"simdata[{inx}]=tuple[{TUPLE_NAMES[i]}] -> list[{inx}] not DataType.BITS, not allowed"
                     )
 
-    def __check_block(self, block: list[SimData], use_bits, name: str):
+    def __check_block(self, block: list[SimData], use_bits: bool, name: str) -> None:
         """Check block content."""
+        if not block:
+            return
         x_block = sorted(block, key=lambda x: x.address)
         last_address = x_block[0].address - 1
         for entry in x_block:
@@ -180,10 +182,9 @@ class SimDevice:
         """Check block entries."""
         if entry.address <= last_address:
             raise TypeError(f"SimData address {entry.address} is overlapping!")
-        blocks_regs = entry.build_registers(use_bits) * entry.count
-        return last_address + len(blocks_regs)
+        return entry.address + len(entry.build_registers(use_bits)) - 1
 
-    def __check_parameters(self):
+    def __check_parameters(self) -> None:
         """Check all parameters."""
         self.__check_simple()
         self.__check_simple2()
@@ -196,7 +197,7 @@ class SimDevice:
             )
             self.__check_block(x_simdata, False, "list")
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Define a device."""
         self.__check_parameters()
 
@@ -206,22 +207,22 @@ class SimDevice:
         flag_list: list[int],
         reg_list: list[int],
         use_bits: bool,
-    ):
+    ) -> None:
         """Build registers for single SimData."""
         flag_normal = simdata.build_flags()
         blocks_regs = simdata.build_registers(use_bits)
-        for _ in range(simdata.count):
-            first = True
-            for register in blocks_regs:
-                if first:
-                    flag_list.append(flag_normal)
-                    first = False
-                else:
-                    flag_list.append(flag_normal & ~SimUtils.RunTimeFlag_TYPE)
-                reg_list.append(register)
+        one_count = len(blocks_regs) // simdata.count
+        for inx, register in enumerate(blocks_regs):
+            if inx % one_count:
+                flag_list.append(flag_normal & ~SimUtils.RunTimeFlag_TYPE)
+            else:
+                flag_list.append(flag_normal)
+            reg_list.append(register)
 
     def __create_block(self, simdata: list[SimData]) -> SimRegs:
         """Create registers for device."""
+        if not simdata:
+            return (0, [0], [DataType.INVALID])
         flag_list: list[int] = []
         reg_list: list[int] = []
         start_address = simdata[0].address
@@ -238,6 +239,8 @@ class SimDevice:
 
     def __create_block_bits(self, simdata: list[SimData]) -> SimRegs:
         """Create registers for device."""
+        if not simdata:
+            return (0, [0], [DataType.INVALID])
         bit_list: list[bool] = []
         start_address = simdata[0].address
         if offset := start_address % 16:

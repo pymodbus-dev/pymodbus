@@ -71,7 +71,7 @@ class SimUtils:
     RunTimeFlag_TYPE = 2**4 - 1  # Isolate number of registers
     RunTimeFlag_READONLY = 2**4  # only read is allowed
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Ensure that class is not instantiated."""
         raise RuntimeError("SimUtils may not be instantiated.")
 

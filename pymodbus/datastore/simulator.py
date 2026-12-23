@@ -6,7 +6,7 @@ import dataclasses
 import enum
 import random
 import struct
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -211,8 +211,8 @@ class Setup:
         start: int,
         stop: int,
         value: int | float | str,
-        action,
-        action_parameters,
+        action: int,
+        action_parameters: dict[str, Any] | None,
     ) -> None:
         """Handle type int16."""
         if celltype == CellType.STRING:
@@ -238,7 +238,14 @@ class Setup:
                 else:
                     reg.type = CellType.NEXT
 
-    def handle_type_string(self, start, stop, value, action, action_parameters):
+    def handle_type_string(
+        self,
+        start: int,
+        stop: int,
+        value: Any,
+        action: int,
+        action_parameters: dict[str, Any] | None,
+    ) -> None:
         """Handle type string."""
         regs = stop - start
         reg_len = regs * 2
@@ -258,7 +265,7 @@ class Setup:
         self.runtime.registers[start].action = action
         self.runtime.registers[start].action_parameters = action_parameters
 
-    def handle_setup_section(self):
+    def handle_setup_section(self) -> None:
         """Load setup section."""
         layout = Label.try_get(Label.setup, self.config)
         self.runtime.fc_offset = dict.fromkeys(range(25), 0)
@@ -296,7 +303,7 @@ class Setup:
             entry[Label.action] = action
         del self.config[Label.setup]
 
-    def handle_invalid_address(self):
+    def handle_invalid_address(self) -> None:
         """Handle invalid address."""
         for entry in Label.try_get(Label.invalid, self.config):
             if isinstance(entry, int):
@@ -310,7 +317,7 @@ class Setup:
                 reg.type = CellType.INVALID
         del self.config[Label.invalid]
 
-    def handle_write_allowed(self):
+    def handle_write_allowed(self) -> None:
         """Handle write allowed."""
         for entry in Label.try_get(Label.write, self.config):
             if isinstance(entry, int):
@@ -327,7 +334,7 @@ class Setup:
                 reg.access = True
         del self.config[Label.write]
 
-    def handle_types(self):
+    def handle_types(self) -> None:
         """Handle the different types."""
         for section, type_entry in self.config_types.items():
             if (layout := Label.try_get_default(section, self.config, None)) is None:
@@ -353,7 +360,7 @@ class Setup:
                 )
             del self.config[section]
 
-    def handle_repeat(self):
+    def handle_repeat(self) -> None:
         """Handle repeat."""
         for entry in Label.try_get(Label.repeat, self.config):
             addr = Label.try_get(Label.addr, entry)
@@ -372,7 +379,11 @@ class Setup:
                 )
         del self.config[Label.repeat]
 
-    def setup(self, config, custom_actions) -> None:
+    def setup(
+        self,
+        config: dict[str, Any],
+        custom_actions: dict[str, Callable[..., Any]] | None,
+    ) -> None:
         """Load layout from dict with json structure."""
         actions = {
             Label.increment: self.runtime.action_increment,
@@ -498,7 +509,9 @@ class ModbusSimulatorContext:
     start_time = int(datetime.now().timestamp())
 
     def __init__(
-        self, config: dict[str, Any], custom_actions: dict[str, Callable] | None
+        self,
+        config: dict[str, Any],
+        custom_actions: dict[str, Callable[..., Any]] | None,
     ) -> None:
         """Initialize."""
         self.registers: list[Cell] = []
@@ -507,7 +520,7 @@ class ModbusSimulatorContext:
         self.type_exception = False
         self.action_name_to_id: dict[str, int] = {}
         self.action_id_to_name: list[str] = []
-        self.action_methods: list[Callable] = []
+        self.action_methods: list[Callable[..., Any]] = []
         if config:
             Setup(self).setup(config, custom_actions)
         Log.warning(
@@ -520,7 +533,7 @@ class ModbusSimulatorContext:
     # --------------------------------------------
     # Simulator server interface
     # --------------------------------------------
-    def get_text_register(self, register):
+    def get_text_register(self, register: int) -> tuple[str, TextCell]:
         """Get raw register."""
         reg = self.registers[register]
         text_cell = TextCell()
@@ -570,7 +583,7 @@ class ModbusSimulatorContext:
     _write_func_code = (5, 6, 15, 16, 22, 23)
     _bits_func_code = (1, 2, 5, 15)
 
-    def loop_validate(self, address, end_address, fx_write):
+    def loop_validate(self, address: int, end_address: int, fx_write: bool) -> bool:
         """Validate entry in loop.
 
         :meta private:
@@ -605,7 +618,7 @@ class ModbusSimulatorContext:
 
         return True
 
-    def validate(self, func_code, address, count=1):
+    def validate(self, func_code: int, address: int, count: int = 1) -> bool:
         """Check to see if the request is in range.
 
         :meta private:
@@ -623,7 +636,7 @@ class ModbusSimulatorContext:
         return self.loop_validate(real_address, real_address + count, fx_write)
 
     async def async_OLD_getValues(
-        self, func_code, address, count=1
+        self, func_code: int, address: int, count: int = 1
     ) -> list[int] | list[bool] | ExcCodes:
         """Return the requested values of the datastore.
 
@@ -660,7 +673,9 @@ class ModbusSimulatorContext:
                 bit_index = 0
         return result
 
-    async def async_OLD_setValues(self, func_code, address, values) -> ExcCodes | None:
+    async def async_OLD_setValues(
+        self, func_code: int, address: int, values: Sequence[int] | Sequence[bool]
+    ) -> ExcCodes | None:
         """Set the requested values of the datastore.
 
         :meta private:
@@ -752,7 +767,9 @@ class ModbusSimulatorContext:
             registers[inx + i].value = value
 
     @classmethod
-    def action_timestamp(cls, registers, inx, **_parameters):
+    def action_timestamp(
+        cls, registers: list[Cell], inx: int, **_parameters: Any
+    ) -> None:
         """Set current time.
 
         :meta private:
@@ -767,7 +784,9 @@ class ModbusSimulatorContext:
         registers[inx + 6].value = system_time.second
 
     @classmethod
-    def action_reset(cls, _registers, _inx, **_parameters):
+    def action_reset(
+        cls, _registers: list[Cell], _inx: int, **_parameters: Any
+    ) -> None:
         """Reboot server.
 
         :meta private:
@@ -775,7 +794,7 @@ class ModbusSimulatorContext:
         raise RuntimeError("RESET server")
 
     @classmethod
-    def action_uptime(cls, registers, inx, **_parameters):
+    def action_uptime(cls, registers: list[Cell], inx: int, **_parameters: Any) -> None:
         """Return uptime in seconds.
 
         :meta private:

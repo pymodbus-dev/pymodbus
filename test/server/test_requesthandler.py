@@ -5,9 +5,11 @@ from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
+from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
-from pymodbus.framer import FramerType
-from pymodbus.pdu import ExceptionResponse
+from pymodbus.pdu import PDUexception
+from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.transport import CommParams, CommType
@@ -31,12 +33,10 @@ class TestRequesthandler:
             SimDevice(0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)),
             False,
             False,
-            None,
             FramerType.SOCKET,
             None,
             None,
             None,
-            [],
         )
         conn = server.callback_new_connection()
         conn.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
@@ -74,7 +74,7 @@ class TestRequesthandler:
 
         requesthandler.pdu_send.assert_called_once()
         response = requesthandler.pdu_send.call_args.args[0]
-        assert isinstance(response, ExceptionResponse)
+        assert isinstance(response, PDUexception)
         assert response.transaction_id == 0x000A
         assert response.dev_id == 7
         assert response.function_code == 0x80
@@ -105,9 +105,10 @@ class TestRequesthandler:
         # MBAP: tid=0x1234, pid=0, len=6, uid=1, PDU: FC=0x09 + 4 data bytes
         frame = b"\x12\x34\x00\x00\x00\x06\x01\x09\x00\x00\x00\x01"
         assert len(frame) == requesthandler.callback_data(frame, None)
+        await asyncio.sleep(0.1)
         requesthandler.pdu_send.assert_called_once()
         response = requesthandler.pdu_send.call_args.args[0]
-        assert isinstance(response, ExceptionResponse)
+        assert isinstance(response, PDUexception)
         assert response.function_code == 0x89
         assert response.exception_code == 0x01
         assert response.transaction_id == 0x1234
@@ -157,6 +158,83 @@ class TestRequesthandler:
         }
         assert sent == {1: peer_a, 2: peer_b}
 
+    @pytest.mark.parametrize(
+        ("framer", "request_hex"),
+        [
+            (FramerType.SOCKET, "000100000006010300000002"),
+            (FramerType.RTU, "010300000002c40b"),
+        ],
+    )
+    async def test_rh_udp_rest_not_joined_with_next_datagram(self, framer, request_hex):
+        """A stray datagram must not corrupt the next datagram.
+
+        A UDP datagram carries complete frames, a rest of one datagram must
+        not be prefixed to the next datagram, which may come from another peer.
+        """
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.UDP,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            SimDevice(0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)),
+            False,
+            False,
+            framer,
+            None,
+            None,
+            None,
+        )
+        handler = server.callback_new_connection()
+        handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        peer_a = ("192.0.2.1", 5020)
+        peer_b = ("192.0.2.2", 5020)
+        handler.datagram_received(b"\x00", peer_a)
+        for _ in range(3):
+            handler.datagram_received(bytes.fromhex(request_hex), peer_b)
+        await asyncio.sleep(0.1)
+        assert handler.pdu_send.call_count == 3
+        for call in handler.pdu_send.call_args_list:
+            assert call.kwargs["addr"] == peer_b
+            assert not call.args[0].isError()
+            assert call.args[0].registers == [17, 17]
+
+    @pytest.mark.parametrize("stray", [b"\x00", bytes(range(256)) * 40])
+    async def test_rh_rtu_stray_byte_before_request(self, stray):
+        """Stray bytes before a request must not stop the rtu server."""
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.SERIAL,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            SimDevice(0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)),
+            False,
+            False,
+            FramerType.RTU,
+            None,
+            None,
+            None,
+        )
+        handler = server.callback_new_connection()
+        handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        for i in range(0, len(stray), 8):
+            handler.data_received(stray[i : i + 8])
+        for _ in range(3):
+            handler.data_received(bytes.fromhex("010300000002c40b"))
+        await asyncio.sleep(0.1)
+        assert handler.pdu_send.call_count == 3
+        for call in handler.pdu_send.call_args_list:
+            assert not call.args[0].isError()
+            assert call.args[0].registers == [17, 17]
+        assert not handler.recv_buffer
+
     async def test_rh_callback_exc(
         self,
         requesthandler,
@@ -166,7 +244,7 @@ class TestRequesthandler:
         assert len(data) == requesthandler.callback_data(data, None)
         await asyncio.sleep(0.1)
         response = requesthandler.pdu_send.call_args.args[0]
-        assert isinstance(response, ExceptionResponse)
+        assert isinstance(response, PDUexception)
         assert response.function_code == 0xC1
         assert response.exception_code == 0x01
         assert response.transaction_id == 1
@@ -174,18 +252,81 @@ class TestRequesthandler:
 
     async def test_rh_handle_request(self, requesthandler):
         """Test __init__."""
-        requesthandler.last_pdu = ExceptionResponse(17)
+        requesthandler.last_pdu = PDUexception(0, 17, 0)
         await requesthandler.handle_request(requesthandler.last_pdu)
-        requesthandler.last_pdu.datastore_update = mock.AsyncMock()  # type: ignore[method-assign]
+        requesthandler.last_pdu.build_response = mock.AsyncMock()  # type: ignore[method-assign]
         requesthandler.server.broadcast_enable = True
         requesthandler.last_pdu.dev_id = 0
         await requesthandler.handle_request(requesthandler.last_pdu)
-        requesthandler.last_pdu.datastore_update.side_effect = NoSuchIdException
+        requesthandler.last_pdu.build_response.side_effect = NoSuchIdException
         await requesthandler.handle_request(requesthandler.last_pdu)
         requesthandler.server.ignore_missing_devices = True
         await requesthandler.handle_request(requesthandler.last_pdu)
 
+    async def test_rh_unknown_device_exception_response(self):
+        """Test unknown device id is answered with GATEWAY_NO_RESPONSE."""
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.TCP,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            SimDevice(1, SimData(0, datatype=DataType.REGISTERS, values=[11] * 9)),
+            False,
+            False,
+            FramerType.SOCKET,
+            None,
+            None,
+            None,
+        )
+        conn = server.callback_new_connection()
+        conn.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        assert len(data := bytes.fromhex("000100000006090300000001")) == (
+            conn.callback_data(data, None)
+        )
+        await asyncio.sleep(0.1)
+        response = conn.pdu_send.call_args.args[0]
+        assert isinstance(response, PDUexception)
+        assert response.exception_code == ExcCodes.GATEWAY_NO_RESPONSE
+        assert response.dev_id == 9
+
+    async def test_rh_broadcast_same_request_to_all_devices(self):
+        """Test each device gets the broadcast request as it was received."""
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.TCP,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            [
+                SimDevice(1, SimData(0, datatype=DataType.REGISTERS, values=[11] * 9)),
+                SimDevice(2, SimData(0, datatype=DataType.REGISTERS, values=[22] * 9)),
+            ],
+            False,
+            True,
+            FramerType.SOCKET,
+            None,
+            None,
+            None,
+        )
+        handler = server.callback_new_connection()
+        handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        await handler.handle_request(
+            PDUreadWriteMultipleRegisters(
+                True, 0, address=0, count=2, write_address=5, registers=[7, 8, 9]
+            )
+        )
+        handler.pdu_send.assert_not_called()
+        for dev_id in (1, 2):
+            assert await server.async_getValues(dev_id, 3, 5, 3) == [7, 8, 9]
+
     async def test_rh_server_send(self, requesthandler):
         """Test __init__."""
         requesthandler.server_send(None, None)
-        requesthandler.server_send(ExceptionResponse(17), None)
+        requesthandler.server_send(PDUexception(0, 17, 0), None)

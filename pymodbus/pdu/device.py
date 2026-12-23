@@ -7,19 +7,190 @@ should be inserted in the correct locations.
 
 from __future__ import annotations
 
-
-__all__ = [
-    "DeviceInformationFactory",
-    "ModbusDeviceIdentification",
-    "ModbusPlusStatistics",
-]
-
 import struct
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterator, Sequence
+from typing import Any
 
-# pylint: disable=missing-type-doc
 from ..constants import DeviceInformation
-from ..utilities import dict_property
-from .events import ModbusEvent
+from ..exceptions import ParameterException
+
+
+# ---------------------------------------------------------------------------#
+#  Modbus Event
+#
+# An event byte returned by the Get Communications Event Log function
+# can be any one of four types. The type is defined by bit 7
+# (the high-order bit) in each byte. It may be further defined by bit 6.
+# ---------------------------------------------------------------------------#
+class ModbusEvent(ABC):
+    """Define modbus events."""
+
+    @abstractmethod
+    def encode(self) -> bytes:
+        """Encode the status bits to an event message."""
+
+    @abstractmethod
+    def decode(self, event: bytes) -> None:
+        """Decode the event message to its status bits."""
+
+
+class RemoteReceiveEvent(ModbusEvent):
+    """Remote device MODBUS Receive Event.
+
+    The remote device stores this type of event byte when a query message
+    is received. It is stored before the remote device processes the message.
+    This event is defined by bit 7 set to logic "1". The other bits will be
+    set to a logic "1" if the corresponding condition is TRUE. The bit layout
+    is::
+
+        Bit Contents
+        ----------------------------------
+        0   Not Used
+        2   Not Used
+        3   Not Used
+        4   Character Overrun
+        5   Currently in Listen Only Mode
+        6   Broadcast Receive
+        7   1
+    """
+
+    def __init__(
+        self, overrun: bool = False, listen: bool = False, broadcast: bool = False
+    ) -> None:
+        """Initialize a new event instance."""
+        self.overrun = overrun
+        self.listen = listen
+        self.broadcast = broadcast
+
+    def encode(self) -> bytes:
+        """Encode the status bits to an event message."""
+        bits = [False] * 4
+        bits += [self.overrun, self.listen, self.broadcast, True]
+        packet = pack_bitstring(bits)
+        return packet
+
+    def decode(self, event: bytes) -> None:
+        """Decode the event message to its status bits."""
+        bits = unpack_bitstring(event)
+        self.overrun = bits[4]
+        self.listen = bits[5]
+        self.broadcast = bits[6]
+
+
+class RemoteSendEvent(ModbusEvent):
+    """Remote device MODBUS Send Event.
+
+    The remote device stores this type of event byte when it finishes
+    processing a request message. It is stored if the remote device
+    returned a normal or exception response, or no response.
+
+    This event is defined by bit 7 set to a logic "0", with bit 6 set to a "1".
+    The other bits will be set to a logic "1" if the corresponding
+    condition is TRUE. The bit layout is::
+
+        Bit Contents
+        -----------------------------------------------------------
+        0   Read Exception Sent (Exception Codes 1-3)
+        1   Device Abort Exception Sent (Exception Code 4)
+        2   Device Busy Exception Sent (Exception Codes 5-6)
+        3   Device Program NAK Exception Sent (Exception Code 7)
+        4   Write Timeout Error Occurred
+        5   Currently in Listen Only Mode
+        6   1
+        7   0
+    """
+
+    def __init__(
+        self,
+        read: bool = False,
+        device_abort: bool = False,
+        device_busy: bool = False,
+        device_nak: bool = False,
+        write_timeout: bool = False,
+        listen: bool = False,
+    ) -> None:
+        """Initialize a new event instance."""
+        self.read = read
+        self.device_abort = device_abort
+        self.device_busy = device_busy
+        self.device_nak = device_nak
+        self.write_timeout = write_timeout
+        self.listen = listen
+
+    def encode(self) -> bytes:
+        """Encode the status bits to an event message."""
+        bits = [
+            self.read,
+            self.device_abort,
+            self.device_busy,
+            self.device_nak,
+            self.write_timeout,
+            self.listen,
+        ]
+        bits += [True, False]
+        packet = pack_bitstring(bits)
+        return packet
+
+    def decode(self, event: bytes) -> None:
+        """Decode the event message to its status bits."""
+        bits = unpack_bitstring(event)
+        self.read = bits[0]
+        self.device_abort = bits[1]
+        self.device_busy = bits[2]
+        self.device_nak = bits[3]
+        self.write_timeout = bits[4]
+        self.listen = bits[5]
+
+
+class EnteredListenModeEvent(ModbusEvent):
+    """Enter Remote device Listen Only Mode.
+
+    The remote device stores this type of event byte when it enters
+    the Listen Only Mode. The event is defined by a content of 04 hex.
+    """
+
+    value = 0x04
+    __encoded = b"\x04"
+
+    def encode(self) -> bytes:
+        """Encode the status bits to an event message."""
+        return self.__encoded
+
+    def decode(self, event: bytes) -> None:
+        """Decode the event message to its status bits."""
+        if event != self.__encoded:
+            raise ParameterException("Invalid decoded value")
+
+
+class CommunicationRestartEvent(ModbusEvent):
+    """Restart remote device Initiated Communication.
+
+    The remote device stores this type of event byte when its communications
+    port is restarted. The remote device can be restarted by the Diagnostics
+    function (code 08), with sub-function Restart Communications Option
+    (code 00 01).
+
+    That function also places the remote device into a "Continue on Error"
+    or "Stop on Error" mode. If the remote device is placed  into "Continue on
+    Error" mode, the event byte is added to the existing event log. If the
+    remote device is placed into "Stop on Error" mode, the byte is added to
+    the log and the rest of the log is cleared to zeros.
+
+    The event is defined by a content of zero.
+    """
+
+    value = 0x00
+    __encoded = b"\x00"
+
+    def encode(self) -> bytes:
+        """Encode the status bits to an event message."""
+        return self.__encoded
+
+    def decode(self, event: bytes) -> None:
+        """Decode the event message to its status bits."""
+        if event != self.__encoded:
+            raise ParameterException("Invalid decoded value")
 
 
 # ---------------------------------------------------------------------------#
@@ -84,13 +255,11 @@ class ModbusPlusStatistics:
 
     def __init__(self) -> None:
         """Initialize the modbus plus statistics with the default information."""
+        self.stat_data = {key: list(value) for key, value in self.stat_data.items()}
         self.reset()
 
-    def __iter__(self):
-        """Iterate over the statistics.
-
-        :returns: An iterator of the modbus plus statistics
-        """
+    def __iter__(self) -> Iterator[tuple[str, list[int]]]:
+        """Iterate over the statistics."""
         return iter(self.stat_data.items())
 
     def reset(self) -> None:
@@ -98,18 +267,12 @@ class ModbusPlusStatistics:
         for key in self.stat_data:
             self.stat_data[key] = [0x00] * len(self.stat_data[key])
 
-    def summary(self):
-        """Return a summary of the modbus plus statistics.
-
-        :returns: 54 16-bit words representing the status
-        """
+    def summary(self) -> Iterator[list[int]]:
+        """Return a summary of the modbus plus statistics."""
         return iter(self.stat_data.values())
 
-    def x_encode(self) -> list[int]:
-        """Return a summary of the modbus plus statistics.
-
-        :returns: An iterator over lists of 8-bit integers representing each statistic
-        """
+    def encode(self) -> list[int]:
+        """Return a summary of the modbus plus statistics."""
         values = [v for sublist in self.stat_data.values() for v in sublist]
         total = [(values[i] << 8) | values[i + 1] for i in range(0, len(values), 2)]
         return total
@@ -127,7 +290,7 @@ class ModbusDeviceIdentification:
     application protocol.
     """
 
-    stat_data = {
+    stat_data: dict[int, Any] = {
         0x00: "",  # VendorName
         0x01: "",  # ProductCode
         0x02: "",  # MajorMinorRevision
@@ -150,16 +313,12 @@ class ModbusDeviceIdentification:
         "UserApplicationName",
     ]
 
-    def __init__(self, info=None, info_name=None):
-        """Initialize the datastore with the elements you need.
-
-        (note acceptable range is [0x00-0x06,0x80-0xFF] inclusive)
-
-        :param info: Device information as {int:string} dictionary
-        :param info_name: Device information as {name:string} dictionary
-        """
-        # Copy the defaults, so each identity has its own values instead of
-        # all instances writing into the class-level dict.
+    def __init__(
+        self,
+        info: dict[int, Any] | None = None,
+        info_name: dict[str, Any] | None = None,
+    ) -> None:
+        """Initialize the datastore with the elements you need."""
         self.stat_data = dict(self.stat_data)
         if isinstance(info_name, dict):
             for key in info_name:
@@ -171,64 +330,96 @@ class ModbusDeviceIdentification:
                 if (0x06 >= key >= 0x00) or (0xFF >= key >= 0x80):
                     self.stat_data[key] = info[key]
 
-    def __iter__(self):
-        """Iterate over the device information.
-
-        :returns: An iterator of the device information
-        """
+    def __iter__(self) -> Iterator[tuple[int, Any]]:
+        """Iterate over the device information."""
         return iter(self.stat_data.items())
 
-    def summary(self):
-        """Return a summary of the main items.
-
-        :returns: An dictionary of the main items
-        """
+    def summary(self) -> dict[str, Any]:
+        """Return a summary of the main items."""
         return dict(zip(self.__names, iter(self.stat_data.values())))
 
-    def update(self, value):
-        """Update the values of this identity.
-
-        using another identify as the value
-
-        :param value: The value to copy values from
-        """
+    def update(self, value: ModbusDeviceIdentification | dict[int, Any]) -> None:
+        """Update the values of this identity."""
         self.stat_data.update(value)
 
-    def __setitem__(self, key, value):
-        """Access the device information.
-
-        :param key: The register to set
-        :param value: The new value for referenced register
-        """
+    def __setitem__(self, key: int, value: Any) -> None:
+        """Access the device information."""
         if key not in [0x07, 0x08]:
             self.stat_data[key] = value
 
-    def __getitem__(self, key):
-        """Access the device information.
-
-        :param key: The register to read
-        """
+    def __getitem__(self, key: int) -> Any:
+        """Access the device information."""
         return self.stat_data.get(key, "")
 
-    def __str__(self):
-        """Build a representation of the device.
-
-        :returns: A string representation of the device
-        """
+    def __str__(self) -> str:
+        """Build a representation of the device."""
         return "DeviceIdentity"
 
     # -------------------------------------------------------------------------#
     #  Properties
     # -------------------------------------------------------------------------#
-    # fmt: off
-    VendorName = dict_property(lambda s: s.stat_data, 0)
-    ProductCode = dict_property(lambda s: s.stat_data, 1)
-    MajorMinorRevision = dict_property(lambda s: s.stat_data, 2)
-    VendorUrl = dict_property(lambda s: s.stat_data, 3)
-    ProductName = dict_property(lambda s: s.stat_data, 4)
-    ModelName = dict_property(lambda s: s.stat_data, 5)
-    UserApplicationName = dict_property(lambda s: s.stat_data, 6)
-    # fmt: on
+    @property
+    def VendorName(self) -> Any:
+        """Return the vendor name."""
+        return self.stat_data[0]
+
+    @VendorName.setter
+    def VendorName(self, value: Any) -> None:
+        self.stat_data[0] = value
+
+    @property
+    def ProductCode(self) -> Any:
+        """Return the product code."""
+        return self.stat_data[1]
+
+    @ProductCode.setter
+    def ProductCode(self, value: Any) -> None:
+        self.stat_data[1] = value
+
+    @property
+    def MajorMinorRevision(self) -> Any:
+        """Return the major and minor revision."""
+        return self.stat_data[2]
+
+    @MajorMinorRevision.setter
+    def MajorMinorRevision(self, value: Any) -> None:
+        self.stat_data[2] = value
+
+    @property
+    def VendorUrl(self) -> Any:
+        """Return the vendor url."""
+        return self.stat_data[3]
+
+    @VendorUrl.setter
+    def VendorUrl(self, value: Any) -> None:
+        self.stat_data[3] = value
+
+    @property
+    def ProductName(self) -> Any:
+        """Return the product name."""
+        return self.stat_data[4]
+
+    @ProductName.setter
+    def ProductName(self, value: Any) -> None:
+        self.stat_data[4] = value
+
+    @property
+    def ModelName(self) -> Any:
+        """Return the model name."""
+        return self.stat_data[5]
+
+    @ModelName.setter
+    def ModelName(self, value: Any) -> None:
+        self.stat_data[5] = value
+
+    @property
+    def UserApplicationName(self) -> Any:
+        """Return the user application name."""
+        return self.stat_data[6]
+
+    @UserApplicationName.setter
+    def UserApplicationName(self, value: Any) -> None:
+        self.stat_data[6] = value
 
 
 class DeviceInformationFactory:  # pylint: disable=too-few-public-methods
@@ -239,7 +430,7 @@ class DeviceInformationFactory:  # pylint: disable=too-few-public-methods
     requests (function code 0x2b 0x0e).
     """
 
-    __lookup = {
+    __lookup: dict[int, Callable[[Any, Any, int], dict[int, Any]]] = {
         DeviceInformation.BASIC: lambda c, r, i: c.__gets(  # pylint: disable=protected-access
             r, list(range(i, 0x03)) if i < 0x03 else list(range(0, 0x03))
         ),
@@ -261,35 +452,28 @@ class DeviceInformationFactory:  # pylint: disable=too-few-public-methods
     }
 
     @classmethod
-    def get(cls, control, read_code=DeviceInformation.BASIC, object_id=0x00):
-        """Get the requested device data from the system.
-
-        :param control: The control block to pull data from
-        :param read_code: The read code to process
-        :param object_id: The specific object_id to read
-        :returns: The requested data (id, length, value)
-        """
+    def get(
+        cls,
+        control: ModbusControlBlock,
+        read_code: int = DeviceInformation.BASIC,
+        object_id: int = 0x00,
+    ) -> dict[int, Any]:
+        """Get the requested device data from the system."""
         identity = control.Identity
         return cls.__lookup[read_code](cls, identity, object_id)
 
     @classmethod
-    def __get(cls, identity, object_id):  # pylint: disable=unused-private-member
-        """Read a single object_id from the device information.
-
-        :param identity: The identity block to pull data from
-        :param object_id: The specific object id to read
-        :returns: The requested data (id, length, value)
-        """
+    def __get(  # pylint: disable=unused-private-member
+        cls, identity: ModbusDeviceIdentification, object_id: int
+    ) -> dict[int, Any]:
+        """Read a single object_id from the device information."""
         return {object_id: identity[object_id]}
 
     @classmethod
-    def __gets(cls, identity, object_ids):  # pylint: disable=unused-private-member
-        """Read multiple object_ids from the device information.
-
-        :param identity: The identity block to pull data from
-        :param object_ids: The specific object ids to read
-        :returns: The requested data (id, length, value)
-        """
+    def __gets(  # pylint: disable=unused-private-member
+        cls, identity: ModbusDeviceIdentification, object_ids: list[int]
+    ) -> dict[int, Any]:
+        """Read multiple object_ids from the device information."""
         return {oid: identity[oid] for oid in object_ids if identity[oid]}
 
 
@@ -362,50 +546,39 @@ class ModbusCountersHandler:
     .. note:: I threw the event counter in here for convenience
     """
 
-    stat_data = dict.fromkeys(range(9), 0x00)
     __names = [
         "BusMessage",
         "BusCommunicationError",
-        "DeviceExceptionError",
+        "BusExceptionError",
         "DeviceMessage",
         "DeviceNoResponse",
-        "DeviceeNAK",
+        "DeviceNAK",
         "DEVICE_BUSY",
         "BusCharacterOverrun",
     ]
 
-    def __iter__(self):
-        """Iterate over the device counters.
+    def __init__(self) -> None:
+        """Initialize the counters."""
+        self.stat_data = dict.fromkeys(range(9), 0x00)
 
-        :returns: An iterator of the device counters
-        """
+    def __iter__(self) -> Iterator[tuple[str, int]]:
+        """Iterate over the device counters."""
         return zip(self.__names, iter(self.stat_data.values()))
 
-    def update(self, values):
-        """Update the values of this identity.
+    def update(self, values: dict[str, int]) -> None:
+        """Update the values of this identity."""
+        for k, v_item in values.items():
+            setattr(self, k, v_item + getattr(self, k))
 
-        using another identify as the value
-
-        :param values: The value to copy values from
-        """
-        for k, v_item in iter(values.items()):
-            v_item += self.__getattribute__(  # pylint: disable=unnecessary-dunder-call
-                k
-            )
-            self.__setattr__(k, v_item)  # pylint: disable=unnecessary-dunder-call
-
-    def reset(self):
+    def reset(self) -> None:
         """Clear all of the system counters."""
         self.stat_data = dict.fromkeys(range(9), 0x00)
 
-    def summary(self):
-        """Return a summary of the counters current status.
-
-        :returns: A byte with each bit representing each counter
-        """
+    def summary(self) -> int:
+        """Return a summary of the counters current status."""
         count, result = 0x01, 0x00
-        for i in iter(self.stat_data.values()):
-            if i != 0x00:  # pylint: disable=compare-to-zero
+        for _, value in self:
+            if value:
                 result |= count
             count <<= 1
         return result
@@ -413,170 +586,279 @@ class ModbusCountersHandler:
     # -------------------------------------------------------------------------#
     #  Properties
     # -------------------------------------------------------------------------#
-    # fmt: off
-    BusMessage = dict_property(lambda s: s.stat_data, 0)
-    BusCommunicationError = dict_property(lambda s: s.stat_data, 1)
-    BusExceptionError = dict_property(lambda s: s.stat_data, 2)
-    DeviceMessage = dict_property(lambda s: s.stat_data, 3)
-    DeviceNoResponse = dict_property(lambda s: s.stat_data, 4)
-    DeviceNAK = dict_property(lambda s: s.stat_data, 5)
-    DEVICE_BUSY = dict_property(lambda s: s.stat_data, 6)
-    BusCharacterOverrun = dict_property(lambda s: s.stat_data, 7)
-    Event = dict_property(lambda s: s.stat_data, 8)
-    # fmt: on
+    @property
+    def BusMessage(self) -> int:
+        """Return the bus message count."""
+        return self.stat_data[0]
+
+    @BusMessage.setter
+    def BusMessage(self, value: int) -> None:
+        self.stat_data[0] = value
+
+    @property
+    def BusCommunicationError(self) -> int:
+        """Return the bus communication error count."""
+        return self.stat_data[1]
+
+    @BusCommunicationError.setter
+    def BusCommunicationError(self, value: int) -> None:
+        self.stat_data[1] = value
+
+    @property
+    def BusExceptionError(self) -> int:
+        """Return the bus exception error count."""
+        return self.stat_data[2]
+
+    @BusExceptionError.setter
+    def BusExceptionError(self, value: int) -> None:
+        self.stat_data[2] = value
+
+    @property
+    def DeviceMessage(self) -> int:
+        """Return the device message count."""
+        return self.stat_data[3]
+
+    @DeviceMessage.setter
+    def DeviceMessage(self, value: int) -> None:
+        self.stat_data[3] = value
+
+    @property
+    def DeviceNoResponse(self) -> int:
+        """Return the device no response count."""
+        return self.stat_data[4]
+
+    @DeviceNoResponse.setter
+    def DeviceNoResponse(self, value: int) -> None:
+        self.stat_data[4] = value
+
+    @property
+    def DeviceNAK(self) -> int:
+        """Return the device NAK count."""
+        return self.stat_data[5]
+
+    @DeviceNAK.setter
+    def DeviceNAK(self, value: int) -> None:
+        self.stat_data[5] = value
+
+    @property
+    def DEVICE_BUSY(self) -> int:
+        """Return the device busy count."""
+        return self.stat_data[6]
+
+    @DEVICE_BUSY.setter
+    def DEVICE_BUSY(self, value: int) -> None:
+        self.stat_data[6] = value
+
+    @property
+    def BusCharacterOverrun(self) -> int:
+        """Return the bus character overrun count."""
+        return self.stat_data[7]
+
+    @BusCharacterOverrun.setter
+    def BusCharacterOverrun(self, value: int) -> None:
+        self.stat_data[7] = value
+
+    @property
+    def Event(self) -> int:
+        """Return the event count."""
+        return self.stat_data[8]
+
+    @Event.setter
+    def Event(self, value: int) -> None:
+        self.stat_data[8] = value
 
 
 # ---------------------------------------------------------------------------#
 #  Main server control block
 # ---------------------------------------------------------------------------#
 class ModbusControlBlock:
-    """This is a global singleton that controls all system information.
+    """This controls the system information of one connection.
 
     All activity should be logged here and all diagnostic requests
     should come from here.
     """
 
-    _mode = "ASCII"
-    _diagnostic = [False] * 16
-    _listen_only = False
-    _delimiter = b"\n"
-    _counters = ModbusCountersHandler()
-    _identity = ModbusDeviceIdentification()
-    _plus = ModbusPlusStatistics()
-    _events: list[ModbusEvent] = []
-
-    _inst: ModbusControlBlock | None = None
+    def __init__(self, identity: ModbusDeviceIdentification | None = None) -> None:
+        """Initialize the control block, identity is shared when it is given."""
+        self.mode = "ASCII"
+        self.diagnostic = [False] * 16
+        self.listen_only = False
+        self.delimiter = b"\n"
+        self.counters = ModbusCountersHandler()
+        self.identity = (
+            identity if identity is not None else ModbusDeviceIdentification()
+        )
+        self.plus = ModbusPlusStatistics()
+        self.events: list[ModbusEvent] = []
 
     # -------------------------------------------------------------------------#
     #  Magic
     # -------------------------------------------------------------------------#
-    def __str__(self):
-        """Build a representation of the control block.
-
-        :returns: A string representation of the control block
-        """
+    def __str__(self) -> str:
+        """Build a representation of the control block."""
         return "ModbusControl"
 
-    def __iter__(self):
-        """Iterate over the device counters.
-
-        :returns: An iterator of the device counters
-        """
-        return self._counters.__iter__()
-
-    def __new__(cls):
-        """Create a new instance."""
-        if cls._inst is None:
-            cls._inst = object.__new__(cls)
-        return cls._inst
+    def __iter__(self) -> Iterator[tuple[str, int]]:
+        """Iterate over the device counters."""
+        return iter(self.counters)
 
     # -------------------------------------------------------------------------#
     #  Events
     # -------------------------------------------------------------------------#
-    def addEvent(self, event: ModbusEvent):
-        """Add a new event to the event log.
-
-        :param event: A new event to add to the log
-        """
-        self._events.insert(0, event)
-        self._events = self._events[0:64]  # chomp to 64 entries
+    def addEvent(self, event: ModbusEvent) -> None:
+        """Add a new event to the event log."""
+        self.events.insert(0, event)
+        self.events = self.events[0:64]  # chomp to 64 entries
         self.Counter.Event += 1
 
-    def getEvents(self):
-        """Return an encoded collection of the event log.
-
-        :returns: The encoded events packet
-        """
-        events = [event.x_encode() for event in self._events]
+    def getEvents(self) -> bytes:
+        """Return an encoded collection of the event log."""
+        events = [event.encode() for event in self.events]
         return b"".join(events)
 
-    def clearEvents(self):
+    def clearEvents(self) -> None:
         """Clear the current list of events."""
-        self._events = []
+        self.events = []
 
     # -------------------------------------------------------------------------#
     #  Other Properties
     # -------------------------------------------------------------------------#
-    Identity = property(lambda s: s._identity)
-    Counter = property(lambda s: s._counters)
-    Events = property(lambda s: s._events)
-    Plus = property(lambda s: s._plus)
+    @property
+    def Identity(self) -> ModbusDeviceIdentification:
+        """Return the device identification."""
+        return self.identity
 
-    def reset(self):
+    @property
+    def Counter(self) -> ModbusCountersHandler:
+        """Return the diagnostic counters."""
+        return self.counters
+
+    @property
+    def Events(self) -> list[ModbusEvent]:
+        """Return the event log."""
+        return self.events
+
+    @property
+    def Plus(self) -> ModbusPlusStatistics:
+        """Return the modbus plus statistics."""
+        return self.plus
+
+    def reset(self) -> None:
         """Clear all of the system counters and the diagnostic register."""
-        self._events = []
-        self._counters.reset()
-        self._diagnostic = [False] * 16
+        self.events = []
+        self.counters.reset()
+        self.diagnostic = [False] * 16
 
     # -------------------------------------------------------------------------#
     #  Listen Properties
     # -------------------------------------------------------------------------#
-    def _setListenOnly(self, value):
-        """Toggle the listen only status.
+    @property
+    def ListenOnly(self) -> bool:
+        """Return the listen only status."""
+        return self.listen_only
 
-        :param value: The value to set the listen status to
-        """
-        self._listen_only = bool(value)
-
-    ListenOnly = property(lambda s: s._listen_only, _setListenOnly)
+    @ListenOnly.setter
+    def ListenOnly(self, value: bool) -> None:
+        """Toggle the listen only status."""
+        self.listen_only = bool(value)
 
     # -------------------------------------------------------------------------#
     #  Mode Properties
     # -------------------------------------------------------------------------#
-    def _setMode(self, mode):
-        """Toggle the current serial mode.
+    @property
+    def Mode(self) -> str:
+        """Return the current serial mode."""
+        return self.mode
 
-        :param mode: The data transfer method in (RTU, ASCII)
-        """
+    @Mode.setter
+    def Mode(self, mode: str) -> None:
+        """Toggle the current serial mode."""
         if mode in {"ASCII", "RTU"}:
-            self._mode = mode
-
-    Mode = property(lambda s: s._mode, _setMode)
+            self.mode = mode
 
     # -------------------------------------------------------------------------#
     #  Delimiter Properties
     # -------------------------------------------------------------------------#
-    def _setDelimiter(self, char):
-        """Change the serial delimiter character.
+    @property
+    def Delimiter(self) -> bytes:
+        """Return the serial delimiter character."""
+        return self.delimiter
 
-        :param char: The new serial delimiter character
-        """
+    @Delimiter.setter
+    def Delimiter(self, char: str | bytes | int) -> None:
+        """Change the serial delimiter character."""
         if isinstance(char, str):
-            self._delimiter = char.encode()
+            self.delimiter = char.encode()
         if isinstance(char, bytes):
-            self._delimiter = char
+            self.delimiter = char
         elif isinstance(char, int):
-            self._delimiter = struct.pack(">B", char)
-
-    Delimiter = property(lambda s: s._delimiter, _setDelimiter)
+            self.delimiter = struct.pack(">B", char)
 
     # -------------------------------------------------------------------------#
     #  Diagnostic Properties
     # -------------------------------------------------------------------------#
-    def setDiagnostic(self, mapping):
-        """Set the value in the diagnostic register.
-
-        :param mapping: Dictionary of key:value pairs to set
-        """
+    def setDiagnostic(self, mapping: dict[int, bool]) -> None:
+        """Set the value in the diagnostic register."""
         for entry in iter(mapping.items()):
-            self._diagnostic[entry[0]] = bool(entry[1])
+            self.diagnostic[entry[0]] = bool(entry[1])
 
-    def getDiagnostic(self, bit):
-        """Get the value in the diagnostic register.
-
-        :param bit: The bit to get
-        :returns: The current value of the requested bit
-        """
+    def getDiagnostic(self, bit: int) -> bool | None:
+        """Get the value in the diagnostic register."""
         try:
-            if bit and 0 <= bit < len(self._diagnostic):
-                return self._diagnostic[bit]
+            if 0 <= bit < len(self.diagnostic):
+                return self.diagnostic[bit]
         except Exception:  # pylint: disable=broad-except
             return None
         return None
 
-    def getDiagnosticRegister(self):
-        """Get the entire diagnostic register.
+    def getDiagnosticRegister(self) -> list[bool]:
+        """Get the entire diagnostic register."""
+        return self.diagnostic
 
-        :returns: The diagnostic register collection
-        """
-        return self._diagnostic
+
+def pack_bitstring(bits: Sequence[bool], align_byte: bool = True) -> bytes:
+    """Create a bytestring out of a list of bits.
+
+    example::
+
+        bits   = [True, False, False, False] +
+                 [False, False, False, True] +
+                 [True, False, True, False] +
+                 [False, False, False, False]
+        result = pack_bitstring(bits)
+        bytes 0x05 0x81
+    """
+    ret = b""
+    i = packed = 0
+    t_bits = list(bits)
+    bits_extra = 8 if align_byte else 16
+    if extra := len(bits) % bits_extra:
+        t_bits += [False] * (bits_extra - extra)
+    for byte_inx in range(0, len(t_bits), 8):
+        for bit in reversed(t_bits[byte_inx : byte_inx + 8]):
+            packed <<= 1
+            if bit:
+                packed += 1
+            i += 1
+            if i == 8:
+                ret += struct.pack(">B", packed)
+                i = packed = 0
+    return ret
+
+
+def unpack_bitstring(data: bytes) -> list[bool]:
+    """Create bit list out of a bytestring.
+
+    example::
+
+        bytes 0x05 0x81
+        result = unpack_bitstring(bytes)
+
+        [True, False, True, False] + [False, False, False, False]
+        [True, False, False, False] + [False, False, False, True]
+    """
+    res = []
+    for _, t_byte in enumerate(data):
+        for bit in (1, 2, 4, 8, 16, 32, 64, 128):
+            res.append(bool(t_byte & bit))
+    return res

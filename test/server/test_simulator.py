@@ -110,14 +110,6 @@ class TestSimulator:
             "port": 5020,
             "ignore_missing_devices": False,
             "framer": "socket",
-            "identity": {
-                "VendorName": "pymodbus",
-                "ProductCode": "PM",
-                "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
-                "ProductName": "pymodbus Server",
-                "ModelName": "pymodbus Server",
-                "MajorMinorRevision": "3.1.0",
-            },
         },
     }
 
@@ -318,7 +310,7 @@ class TestSimulator:
             "pymodbus.server.simulator.http_server.ModbusSimulatorServer.run_forever",
             return_value=True,
         ):
-            await run_main(cmdline={})
+            await run_main(cmdline=[])
 
     async def test_simulator_main_file_not_found(self):
         """Test main with missing configuration file."""

@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import functools
 import select
 import socket
 import time
 from collections.abc import Callable
 from ssl import SSLWantReadError
+from typing import Any
 
 from ..exceptions import ConnectionException
-from ..framer import FramerType
+from ..framer.base import FramerType
 from ..logging import Log
-from ..pdu import ModbusPDU
+from ..pdu import ModbusPdu
 from ..transport import CommParams, CommType
 from .base import ModbusBaseClient, ModbusBaseSyncClient
 
@@ -72,7 +74,7 @@ class AsyncModbusTcpClient(ModbusBaseClient):
         timeout: float = 3,
         retries: int = 3,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None = None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
     ) -> None:
         """Initialize Asyncio Modbus TCP Client."""
@@ -151,7 +153,7 @@ class ModbusTcpClient(ModbusBaseSyncClient):
         timeout: float = 3,
         retries: int = 3,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None = None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
     ) -> None:
         """Initialize Modbus TCP Client."""
@@ -177,14 +179,34 @@ class ModbusTcpClient(ModbusBaseSyncClient):
             trace_connect,
         )
         self.socket: socket.socket | None = None
+        self._async_client_factory = functools.partial(
+            AsyncModbusTcpClient,
+            host,
+            framer=framer,
+            port=port,
+            name=name,
+            source_address=source_address,
+            reconnect_delay=0,  # the sync client connects when a request needs it
+            timeout=timeout,
+            retries=retries,
+            trace_packet=trace_packet,
+            trace_pdu=trace_pdu,
+            trace_connect=trace_connect,
+        )
+
+    _run_async = True
 
     @property
     def connected(self) -> bool:
         """Check if socket exists."""
+        if self._run_async:
+            return bool(self._async_client and self._async_client.connected)
         return self.socket is not None
 
-    def connect(self):
+    def connect(self) -> bool:
         """Connect to the modbus tcp server."""
+        if self._run_async:
+            return self._connect_async()
         if self.socket:
             return True
         try:
@@ -207,13 +229,16 @@ class ModbusTcpClient(ModbusBaseSyncClient):
             self.close()
         return self.socket is not None
 
-    def close(self):
+    def close(self) -> None:
         """Close the underlying socket connection."""
+        if self._run_async:
+            self._close_async()
+            return
         if self.socket:
             self.socket.close()
         self.socket = None
 
-    def send(self, request, addr: tuple | None = None):
+    def send(self, request: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Send data on the underlying socket."""
         _ = addr
         if not self.socket:
@@ -318,9 +343,9 @@ class ModbusTcpClient(ModbusBaseSyncClient):
 
     def is_socket_open(self) -> bool:
         """Check if socket is open."""
-        return self.socket is not None
+        return self.connected
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return string representation."""
         return (
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "

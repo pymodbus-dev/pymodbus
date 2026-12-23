@@ -13,12 +13,7 @@ import logging
 import textwrap
 
 from pymodbus import pymodbus_apply_logging_config
-from pymodbus.framer import (
-    FramerAscii,
-    FramerRTU,
-    FramerSocket,
-)
-from pymodbus.pdu import DecodePDU
+from pymodbus.framer.base import FramerAscii, FramerRTU, FramerSocket
 
 
 _logger = logging.getLogger(__file__)
@@ -74,11 +69,11 @@ class Decoder:
         print(f"Decoding Message {value!r}")
         print("=" * 80)
         decoders = [
-            self.framer(DecodePDU(True)),
-            self.framer(DecodePDU(False)),
+            self.framer(True, None),
+            self.framer(False, None),
         ]
         for decoder in decoders:
-            print(f"{decoder.decoder.__class__.__name__}")
+            print(f"{decoder.__class__.__name__}")
             print("-" * 80)
             try:
                 _, pdu = decoder.handleFrame(message, 0, 0)
@@ -106,7 +101,7 @@ class Decoder:
                     print(f"{' ':.15s} . {line}")
             else:
                 print(f"{k_dict:.15s} = {hex(v_dict)}")
-        print("{'documentation':.15s} = {message.__doc__}")
+        # print("{'documentation':.15s} = {message.__doc__}")
 
 
 # -------------------------------------------------------------------------- #

@@ -8,7 +8,9 @@ import dataclasses
 import importlib
 import json
 import os
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 
 with contextlib.suppress(ImportError):
@@ -17,8 +19,7 @@ with contextlib.suppress(ImportError):
 from ...datastore import ModbusServerContext, ModbusSimulatorContext
 from ...datastore.simulator import CellType, Label
 from ...logging import Log
-from ...pdu import DecodePDU
-from ...pdu.device import ModbusDeviceIdentification
+from ...pdu import DefinePDU
 from ..server import (
     ModbusSerialServer,
     ModbusTcpServer,
@@ -31,6 +32,8 @@ if TYPE_CHECKING:
     from aiohttp import web
 
 MAX_FILTER = 1000
+
+LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 RESPONSE_INACTIVE = -1
 RESPONSE_NORMAL = 0
@@ -95,9 +98,12 @@ class ModbusSimulatorServer:
     - **"<addr>/api/calls"** call (function code / message) handling, HTML with GET, REST-API with post
     - **"<addr>/api/server"** server handling, HTML with GET, REST-API with post
 
+    api requests from another site (Sec-Fetch-Site or Origin header) are rejected,
+    and when bound to a loopback address, so are requests with a non loopback Host header.
+
     Example::
 
-        from pymodbus import ModbusSimulatorServer
+        from pymodbus.server import ModbusSimulatorServer
 
         async def run():
             simulator = ModbusSimulatorServer(
@@ -114,7 +120,7 @@ class ModbusSimulatorServer:
         self,
         modbus_server: str = "server",
         modbus_device: str = "device",
-        http_host: str = "0.0.0.0",
+        http_host: str = "localhost",
         http_port: int = 8080,
         log_file: str = "server.log",
         json_file: str = "setup.json",
@@ -163,12 +169,8 @@ class ModbusSimulatorServer:
 
         comm = comm_class[server.pop("comm")]
         framer = server.pop("framer")
-        if "identity" in server:
-            server["identity"] = ModbusDeviceIdentification(
-                info_name=server["identity"]
-            )
         self.modbus_server = comm(framer=framer, context=datastore, **server)
-        self.serving: asyncio.Future = asyncio.Future()
+        self.serving: asyncio.Future[bool] = asyncio.Future()
         self.log_file = log_file
         self.site: web.TCPSite | None = None
         self.runner: web.AppRunner
@@ -186,7 +188,7 @@ class ModbusSimulatorServer:
         )
         self.web_app.on_startup.append(self.start_modbus_server)
         self.web_app.on_shutdown.append(self.stop_modbus_server)
-        self.generator_html: dict[str, list] = {
+        self.generator_html: dict[str, list[Any]] = {
             "log": ["", self.build_html_log],
             "registers": ["", self.build_html_registers],
             "calls": ["", self.build_html_calls],
@@ -215,7 +217,7 @@ class ModbusSimulatorServer:
         self.api_key: str = app_key("modbus_server")
         self.ready_event = asyncio.Event()
 
-    async def start_modbus_server(self, app):
+    async def start_modbus_server(self, app: web.Application) -> None:
         """Start Modbus server as asyncio task."""
         app[self.api_key] = asyncio.create_task(self.modbus_server.serve_forever())
         app[self.api_key].set_name("simulator modbus server")
@@ -223,7 +225,7 @@ class ModbusSimulatorServer:
             "Modbus server started on {}", self.modbus_server.comm_params.source_address
         )
 
-    async def stop_modbus_server(self, app):
+    async def stop_modbus_server(self, app: web.Application) -> None:
         """Stop modbus server."""
         Log.info("Stopping modbus server")
         await self.modbus_server.shutdown()
@@ -233,7 +235,7 @@ class ModbusSimulatorServer:
 
         Log.info("Modbus server Stopped")
 
-    async def run_forever(self, only_start=False):
+    async def run_forever(self, only_start: bool = False) -> None:
         """Start modbus and http servers."""
         try:
             self.runner = web.AppRunner(self.web_app)
@@ -249,7 +251,7 @@ class ModbusSimulatorServer:
             return
         await self.serving
 
-    async def stop(self):
+    async def stop(self) -> None:
         """Stop modbus and http servers."""
         await self.runner.cleanup()
         self.site = None
@@ -257,7 +259,9 @@ class ModbusSimulatorServer:
             self.serving.set_result(True)
         await asyncio.sleep(0)
 
-    async def handle_html_static(self, request: web.Request):  # pragma: no cover
+    async def handle_html_static(
+        self, request: web.Request
+    ) -> web.FileResponse:  # pragma: no cover
         """Handle static html."""
         if not (page := request.path[1:]):
             page = "index.html"
@@ -270,8 +274,21 @@ class ModbusSimulatorServer:
         except (FileNotFoundError, IsADirectoryError) as exc:
             raise web.HTTPNotFound(reason="File not found") from exc
 
-    async def handle_html(self, request: web.Request):  # pragma: no cover
+    def check_request(self, request: web.Request) -> None:
+        """Reject cross-site and DNS rebinding requests to the api."""
+        if request.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none"):
+            raise web.HTTPForbidden(reason="Cross-site request rejected")
+        origin = request.headers.get("Origin")
+        if origin is not None and urlsplit(origin).netloc != request.host:
+            raise web.HTTPForbidden(reason="Cross-origin request rejected")
+        if self.http_host in LOOPBACK_HOSTS and request.url.host not in LOOPBACK_HOSTS:
+            raise web.HTTPForbidden(reason="Host not allowed")
+
+    async def handle_html(
+        self, request: web.Request
+    ) -> web.Response:  # pragma: no cover
         """Handle html."""
+        self.check_request(request)
         page_type = request.path.split("/")[-1]
         params = dict(request.query)
         if refresh := params.pop("refresh", None):
@@ -286,8 +303,9 @@ class ModbusSimulatorServer:
         new_page = self.generator_html[page_type][1](params, html)
         return web.Response(text=new_page, content_type="text/html")
 
-    async def handle_json(self, request: web.Request):
+    async def handle_json(self, request: web.Request) -> web.Response:
         """Handle api registers."""
+        self.check_request(request)
         command = request.path.split("/")[-1]
         params = await request.json()
         try:
@@ -299,7 +317,9 @@ class ModbusSimulatorServer:
             )
         return web.json_response(result)
 
-    def build_html_registers(self, params, html):  # pragma: no cover
+    def build_html_registers(
+        self, params: dict[str, Any], html: str
+    ) -> str:  # pragma: no cover
         """Build html registers page."""
         result_txt, foot = self.helper_handle_submit(params, self.submit_html)
         if not result_txt:
@@ -344,7 +364,9 @@ class ModbusSimulatorServer:
         )
         return new_html
 
-    def build_html_calls(self, params: dict, html: str) -> str:  # pragma: no cover
+    def build_html_calls(
+        self, params: dict[str, Any], html: str
+    ) -> str:  # pragma: no cover
         """Build html calls page."""
         result_txt, foot = self.helper_handle_submit(params, self.submit_html)
         if not foot:
@@ -377,7 +399,7 @@ class ModbusSimulatorServer:
             else ""
         )
         function_codes = ""
-        for function in DecodePDU(True).list_function_codes():
+        for function in DefinePDU.pdu_table:
             selected = "selected" if function == self.call_monitor.function else ""
             function_codes += (
                 f"<option value={function} {selected}>function code name</option>"
@@ -441,15 +463,19 @@ class ModbusSimulatorServer:
         )
         return new_html
 
-    def build_html_log(self, _params, html):  # pragma: no cover
+    def build_html_log(
+        self, _params: dict[str, Any], html: str
+    ) -> str:  # pragma: no cover
         """Build html log page."""
         return html
 
-    def build_html_server(self, _params, html):  # pragma: no cover
+    def build_html_server(
+        self, _params: dict[str, Any], html: str
+    ) -> str:  # pragma: no cover
         """Build html server page."""
         return html
 
-    def build_json_registers(self, params):
+    def build_json_registers(self, params: dict[str, Any]) -> dict[str, Any]:
         """Build json registers response."""
         # Process params using the helper function
         result_txt, foot = self.helper_handle_submit(
@@ -501,7 +527,7 @@ class ModbusSimulatorServer:
 
         return json_response
 
-    def build_json_calls(self, params: dict) -> dict:
+    def build_json_calls(self, params: dict[str, Any]) -> dict[str, Any]:
         """Build json calls response."""
         result_txt, foot = self.helper_handle_submit(
             params,
@@ -546,7 +572,7 @@ class ModbusSimulatorServer:
         )
 
         function_codes = []
-        for function in DecodePDU(True).list_function_codes():
+        for function in DefinePDU.pdu_table:
             function_codes.append(
                 {
                     "value": function,
@@ -604,7 +630,7 @@ class ModbusSimulatorServer:
 
         return json_response
 
-    def build_json_log(self, params):
+    def build_json_log(self, params: dict[str, Any]) -> dict[str, Any]:
         """Build json log page."""
         return {
             "result": "error",
@@ -612,7 +638,7 @@ class ModbusSimulatorServer:
             "params": params,
         }
 
-    def build_json_server(self, params):
+    def build_json_server(self, params: dict[str, Any]) -> dict[str, Any]:
         """Build html server page."""
         return {
             "result": "error",
@@ -620,7 +646,13 @@ class ModbusSimulatorServer:
             "params": params,
         }
 
-    def helper_handle_submit(self, params, submit_actions):
+    def helper_handle_submit(
+        self,
+        params: dict[str, Any],
+        submit_actions: dict[
+            str, Callable[[dict[str, Any], int, int], tuple[str | None, str | None]]
+        ],
+    ) -> tuple[str | None, str | None]:
         """Build html register submit."""
         try:
             range_start = int(params.get("range_start", -1))
@@ -634,22 +666,30 @@ class ModbusSimulatorServer:
             return None, None
         return submit_actions[submit](params, range_start, range_stop)
 
-    def action_clear(self, _params, _range_start, _range_stop):  # pragma: no cover
+    def action_clear(
+        self, _params: dict[str, Any], _range_start: int, _range_stop: int
+    ) -> tuple[str | None, str | None]:  # pragma: no cover
         """Clear register filter."""
         self.register_filter = []
         return None, None
 
-    def action_stop(self, _params, _range_start, _range_stop):  # pragma: no cover
+    def action_stop(
+        self, _params: dict[str, Any], _range_start: int, _range_stop: int
+    ) -> tuple[str | None, str | None]:  # pragma: no cover
         """Stop call monitoring."""
         self.call_monitor = CallTypeMonitor()
         return None, "Stopped monitoring"
 
-    def action_reset(self, _params, _range_start, _range_stop):
+    def action_reset(
+        self, _params: dict[str, Any], _range_start: int, _range_stop: int
+    ) -> tuple[str | None, str | None]:
         """Reset call simulation."""
         self.call_response = CallTypeResponse()
         return None, None
 
-    def action_add(self, params, range_start, range_stop):  # pragma: no cover
+    def action_add(
+        self, params: dict[str, Any], range_start: int, range_stop: int
+    ) -> tuple[str | None, str | None]:  # pragma: no cover
         """Build list of registers matching filter."""
         reg_action = int(params.get("action", -1))
         reg_writeable = "writeable" in params
@@ -677,7 +717,9 @@ class ModbusSimulatorServer:
         self.register_filter.sort()
         return None, None
 
-    def action_monitor(self, params, range_start, range_stop):  # pragma: no cover
+    def action_monitor(
+        self, params: dict[str, Any], range_start: int, range_stop: int
+    ) -> tuple[str | None, str | None]:  # pragma: no cover
         """Start monitoring calls."""
         self.call_monitor.range_start = range_start
         self.call_monitor.range_stop = range_stop
@@ -689,7 +731,9 @@ class ModbusSimulatorServer:
         self.call_monitor.active = True
         return None, None
 
-    def action_set(self, params, _range_start, _range_stop):  # pragma: no cover
+    def action_set(
+        self, params: dict[str, Any], _range_start: int, _range_stop: int
+    ) -> tuple[str | None, str | None]:  # pragma: no cover
         """Set register value."""
         if not (register := params["register"]):
             return "Missing register", None
@@ -700,7 +744,9 @@ class ModbusSimulatorServer:
             self.datastore_context.registers[register].access = True
         return None, None
 
-    def action_simulate(self, params, _range_start, _range_stop):  # pragma: no cover
+    def action_simulate(
+        self, params: dict[str, Any], _range_start: int, _range_stop: int
+    ) -> tuple[str | None, str | None]:  # pragma: no cover
         """Simulate responses."""
         self.call_response.active = int(params["response_type"])
         if "response_split" in params:

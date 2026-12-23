@@ -2,6 +2,7 @@
 
 import pytest
 
+from pymodbus import ModbusControlBlock
 from pymodbus.constants import ExcCodes
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simruntime import SimRuntime
@@ -62,6 +63,7 @@ class TestSimRuntime:
         """Test that simdata can be objects."""
         SimRuntime(SimDevice(0, self.sd_block))
         SimRuntime(SimDevice(0, self.sd_shared))
+        SimRuntime(SimDevice(0, self.sd_block, mcb=ModbusControlBlock()))
 
     @pytest.mark.parametrize("block", [False, True])
     @pytest.mark.parametrize("fc", range(1, 25))
@@ -164,3 +166,62 @@ class TestSimRuntime:
         assert result2 == [1]
         result3 = await rt.async_setValues(0x03, 15, [1])
         assert isinstance(result3, ExcCodes)
+
+    async def test_simruntime_getMCB(self):
+        """Test that simdata can be objects."""
+        sd = SimDevice(0, simdata=SimData(10, values=15, datatype=DataType.REGISTERS))
+        rt = SimRuntime(sd)
+        result = await rt.async_setValues(0x03, 10, [1])
+        assert not result
+        result2 = await rt.async_getValues(0x03, 10, 1)
+        assert result2 == [1]
+        result3 = await rt.async_setValues(0x03, 15, [1])
+        assert isinstance(result3, ExcCodes)
+        mcb = rt.getMCB()
+        assert mcb
+        assert isinstance(mcb, ModbusControlBlock)
+
+    @pytest.mark.parametrize("values", [(1, 2, 3), range(1, 4), [1, 2, 3]])
+    async def test_simruntime_setValues_sequence(self, values):
+        """Test a sequence that is not a list is stored value by value."""
+        sd = SimDevice(
+            0, simdata=SimData(10, values=[0] * 6, datatype=DataType.REGISTERS)
+        )
+        rt = SimRuntime(sd)
+        assert not await rt.async_setValues(0x10, 11, values)
+        assert await rt.async_getValues(0x03, 10, 6) == [0, 1, 2, 3, 0, 0]
+
+    async def test_simruntime_setValues_bit_sequence(self):
+        """Test a tuple of bits is stored bit by bit."""
+        rt = SimRuntime(SimDevice(1, simdata=self.sd_block))
+        before = await rt.async_getValues(1, 0, 16)
+        assert isinstance(before, list)
+        assert not await rt.async_setValues(15, 4, (True, False, True))
+        expect = [*before[:4], True, False, True, *before[7:]]
+        assert await rt.async_getValues(1, 0, 16) == expect
+
+    async def test_simruntime_shared_bits_register_addressing(self):
+        """Test coil address = register address when use_bit_addressing=False."""
+        rt = SimRuntime(
+            SimDevice(1, simdata=SimData(200, values=1, datatype=DataType.REGISTERS))
+        )
+        assert await rt.async_getValues(1, 200, 16) == [True] + [False] * 15
+        assert not await rt.async_setValues(15, 200, [False, True])
+        assert await rt.async_getValues(3, 200, 1) == [2]
+
+    @pytest.mark.parametrize(
+        "simdata",
+        [
+            [],
+            ([], [], [SimData(0, values=7, datatype=DataType.REGISTERS)], []),
+        ],
+    )
+    async def test_simruntime_empty_block(self, simdata):
+        """Test addresses in an empty block give an exception response."""
+        rt = SimRuntime(SimDevice(1, simdata=simdata))
+        for func_code in (1, 2, 4):
+            assert await rt.async_getValues(func_code, 0, 1) == ExcCodes.ILLEGAL_ADDRESS
+        if simdata:
+            assert await rt.async_getValues(3, 0, 1) == [7]
+        else:
+            assert await rt.async_getValues(3, 0, 1) == ExcCodes.ILLEGAL_ADDRESS

@@ -18,6 +18,7 @@ from examples.client_calls import main as main_client_calls
 from examples.client_calls import template_call
 from examples.custom_msg import main as main_custom_client
 from examples.datastore_simulator_share import main as main_datastore_simulator_share3
+from examples.frame_generator import run_frame_generator
 from examples.heatpump import main as run_heatpump
 from examples.message_parser import main as main_parse_messages
 from examples.package_test_tool import run_test as run_package_tool
@@ -29,8 +30,9 @@ from examples.server_updating import main as main_updating_server
 from examples.simple_async_client import run_async_simple_client
 from examples.simple_sync_client import run_sync_simple_client
 from examples.simulator import run_simulator as run_simulator3
+from pymodbus.client import ModbusTcpClient, ModbusUdpClient
 from pymodbus.exceptions import ModbusException
-from pymodbus.pdu import ExceptionResponse
+from pymodbus.pdu import PDUexception
 from pymodbus.server import ServerAsyncStop, ServerStop
 
 
@@ -109,13 +111,20 @@ class TestExamples:
         """Test client with custom message."""
         await run_heatpump(cmdline=["-p", str(use_port), "-t", "5"])
 
+    def test_frame_generator_example(self, capsys):
+        """Exercise the example with known Modbus frames."""
+        run_frame_generator()
+        output = capsys.readouterr().out
+        assert "PDUreadCoils-request" in output
+        assert "PDUreadHoldingRegisters-response" in output
+
 
 @pytest.mark.parametrize(
     ("use_comm", "use_framer"),
     [
         ("tcp", "socket"),
         ("tcp", "rtu"),
-        ("tls", "tls"),
+        ("tls", "socket"),
         ("udp", "socket"),
         ("udp", "rtu"),
         ("serial", "rtu"),
@@ -142,7 +151,9 @@ class TestAsyncExamples:
         with pytest.raises(ModbusException):
             await run_async_client(client, modbus_calls=async_template_call)
         client.close()
-        client.read_coils = mock.AsyncMock(return_value=ExceptionResponse(0x05, 0x10))  # type: ignore[method-assign]
+        client.read_coils = mock.AsyncMock(  # type: ignore[method-assign]
+            return_value=PDUexception(0, 0x05, 0x10)
+        )  # type: ignore[method-assign]
         with pytest.raises(ModbusException):
             await run_async_client(client, modbus_calls=async_template_call)
         client.close()
@@ -154,7 +165,9 @@ class TestAsyncExamples:
         with pytest.raises(ModbusException):
             await run_async_client(client, modbus_calls=async_template_call)
         client.close()
-        client.read_coils = mock.Mock(return_value=ExceptionResponse(0x05, 0x10))  # type: ignore[method-assign]
+        client.read_coils = mock.Mock(  # type: ignore[method-assign]
+            return_value=PDUexception(0, 0x05, 0x10)
+        )  # type: ignore[method-assign]
         with pytest.raises(ModbusException):
             await run_async_client(client, modbus_calls=template_call)
         client.close()
@@ -182,14 +195,18 @@ class TestAsyncExamples:
 
 @pytest.mark.parametrize("use_host", ["localhost"])
 @pytest.mark.parametrize(
-    ("use_comm", "use_framer"),
+    ("use_comm", "use_framer", "run_async"),
     [
-        ("tcp", "socket"),
-        ("tcp", "rtu"),
-        # awaiting fix: ("tls", "tls"),
-        ("udp", "socket"),
-        ("udp", "rtu"),
-        ("serial", "rtu"),
+        ("tcp", "socket", True),
+        ("tcp", "socket", False),
+        ("tcp", "rtu", True),
+        ("tcp", "rtu", False),
+        # awaiting fix: ("tls", "socket", None),
+        ("udp", "socket", True),
+        ("udp", "socket", False),
+        ("udp", "rtu", True),
+        ("udp", "rtu", False),
+        ("serial", "rtu", None),
     ],
 )
 class TestSyncExamples:
@@ -201,6 +218,17 @@ class TestSyncExamples:
         """Return next port."""
         base_ports[__class__.__name__] += 1  # type: ignore[index, name-defined]
         return base_ports[__class__.__name__]  # type: ignore[index, name-defined]
+
+    @pytest.fixture(autouse=True)
+    @staticmethod
+    def select_implementation(use_comm, run_async):
+        """Run the tcp/udp client on the async client and on the old sync code."""
+        if run_async is None:
+            yield
+            return
+        client_class = ModbusTcpClient if use_comm == "tcp" else ModbusUdpClient
+        with mock.patch.object(client_class, "_run_async", run_async):
+            yield
 
     def test_client_calls(self, mock_clc, mock_cls):
         """Test client_calls."""

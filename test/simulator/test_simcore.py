@@ -2,6 +2,7 @@
 
 import pytest
 
+from pymodbus import ModbusControlBlock
 from pymodbus.exceptions import NoSuchIdException
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
@@ -21,11 +22,17 @@ class TestSimCore:
             [SimDevice(0, simdata=simdata3)],
             [SimDevice(0, simdata=simdata3), SimDevice(1, simdata=simdata3)],
             SimDevice(0, simdata=([simdata3], [simdata3], [simdata1], [simdata3])),
+            SimDevice(
+                0,
+                simdata=([simdata3], [simdata3], [simdata1], [simdata3]),
+                mcb=ModbusControlBlock(),
+            ),
         ],
     )
     def test_simcore_instanciate(self, devices):
         """Test that l can be objects."""
-        SimCore(devices=devices)
+        x = SimCore(devices=devices)
+        assert x.getMCB(0)
 
     @pytest.mark.parametrize(
         "devices",
@@ -78,6 +85,12 @@ class TestSimCore:
         core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
         with pytest.raises(NoSuchIdException):
             await core.async_setValues(device_id=4, func_code=6, address=1, values=[1])
+
+    def test_simcore_getmcb_missing_device(self):
+        """Test unknown device id without device 0 raises."""
+        core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
+        with pytest.raises(NoSuchIdException):
+            core.getMCB(4)
 
     async def test_simcore_get_defined_device(self):
         """Test a defined device id is served when device 0 also exists."""

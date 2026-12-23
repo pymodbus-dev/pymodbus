@@ -1,13 +1,13 @@
 """Test server asyncio."""
 
+from typing import cast
 from unittest import mock
 
 import pytest
 
+from pymodbus import FramerType
 from pymodbus.datastore import ModbusDeviceContext, ModbusServerContext
 from pymodbus.exceptions import ParameterException
-from pymodbus.framer import FramerType
-from pymodbus.pdu import ReadHoldingRegistersRequest
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.transport import CommParams, CommType
@@ -30,12 +30,10 @@ class TestBaseServer:
             ModbusServerContext(devices=ModbusDeviceContext()),
             False,
             False,
-            None,
             FramerType.SOCKET,
             None,
             None,
             None,
-            [ReadHoldingRegistersRequest],
         )
         return server
 
@@ -55,13 +53,31 @@ class TestBaseServer:
             SimDevice(0, SimData(0)),
             False,
             False,
-            None,
             FramerType.SOCKET,
             None,
             None,
             None,
-            [ReadHoldingRegistersRequest],
         )
+
+    async def test_base_framer(self):
+        """Test __init___ with SimCore."""
+        with pytest.raises(TypeError):
+            ModbusBaseServer(
+                CommParams(
+                    comm_type=CommType.TCP,
+                    comm_name="server_listener",
+                    reconnect_delay=0.0,
+                    reconnect_delay_max=0.0,
+                    timeout_connect=0.0,
+                ),
+                SimDevice(0, SimData(0)),
+                False,
+                False,
+                cast(FramerType, "dummy"),
+                None,
+                None,
+                None,
+            )
 
     async def test_base_getValues(self):
         """Test __init___ with SimCore."""
@@ -76,12 +92,10 @@ class TestBaseServer:
             SimDevice(0, SimData(0, values=15, datatype=DataType.REGISTERS)),
             False,
             False,
-            None,
             FramerType.SOCKET,
             None,
             None,
             None,
-            [ReadHoldingRegistersRequest],
         )
         result = await bs.async_getValues(0, 0x03, 0)
         assert result == [15]
@@ -101,12 +115,10 @@ class TestBaseServer:
             SimDevice(1, SimData(1, values=15, datatype=DataType.REGISTERS)),
             False,
             False,
-            None,
             FramerType.SOCKET,
             None,
             None,
             None,
-            [ReadHoldingRegistersRequest],
         )
         await bs.async_setValues(1, 0x10, 1, [1])
         result = await bs.async_getValues(1, 0x03, 1)
@@ -158,10 +170,8 @@ class TestBaseServer:
                 context,
                 False,
                 False,
-                None,
                 FramerType.SOCKET,
                 None,
                 None,
                 None,
-                [ReadHoldingRegistersRequest],
             )

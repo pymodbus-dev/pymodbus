@@ -4,22 +4,39 @@ Released under the BSD license
 """
 
 __all__ = [
-    "ExceptionResponse",
+    "DataType",
+    "DefinePDU",
+    "ExcCodes",
     "FramerType",
     "Log",
+    "ModbusControlBlock",
     "ModbusDeviceIdentification",
     "ModbusException",
+    "ModbusIOException",
+    "ModbusPdu",
+    "SimData",
+    "SimDevice",
+    "StoreGet",
+    "StoreSet",
     "__version__",
     "__version_full__",
     "pymodbus_apply_logging_config",
 ]
 
-from .exceptions import ModbusException
-from .framer import FramerType
+from .constants import ExcCodes
+from .exceptions import ModbusException, ModbusIOException
+from .framer.base import FramerType
 from .logging import Log, pymodbus_apply_logging_config
-from .pdu import ExceptionResponse
-from .pdu.device import ModbusDeviceIdentification
+from .pdu import (
+    DefinePDU,
+    ModbusControlBlock,
+    ModbusDeviceIdentification,
+    ModbusPdu,
+    StoreGet,
+    StoreSet,
+)
+from .simulator import DataType, SimData, SimDevice
 
 
-__version__ = "3.16.3"
+__version__ = "3.17.0"
 __version_full__ = f"[pymodbus, version {__version__}]"

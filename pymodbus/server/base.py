@@ -5,17 +5,24 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from contextlib import suppress
+from typing import Any
 
 from ..datastore import ModbusServerContext
 from ..exceptions import ParameterException
-from ..framer import FRAMER_NAME_TO_CLASS, FramerType
+from ..framer import FRAMER_NAME_TO_CLASS
+from ..framer.base import FramerType
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusPDU
-from ..pdu.device import ModbusControlBlock, ModbusDeviceIdentification
+from ..pdu import (
+    ModbusPdu,
+)
 from ..simulator import SimDevice
 from ..simulator.simcore import SimCore
 from ..transport import CommParams, ModbusProtocol
 from .requesthandler import ServerRequestHandler
+
+
+MAX_CONNECTIONS = 100
+MAX_SILENCE = 3600.0
 
 
 class ModbusBaseServer(ModbusProtocol):
@@ -29,23 +36,25 @@ class ModbusBaseServer(ModbusProtocol):
         context: ModbusServerContext | SimDevice | list[SimDevice],
         ignore_missing_devices: bool,
         broadcast_enable: bool,
-        identity: ModbusDeviceIdentification | None,
         framer: FramerType,
         trace_packet: Callable[[bool, bytes], bytes] | None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None,
         trace_connect: Callable[[bool], None] | None,
-        custom_pdu: list[type[ModbusPDU]] | None,
     ) -> None:
         """Initialize base server."""
+        if not 0 < params.max_connections <= MAX_CONNECTIONS:
+            raise ParameterException(
+                f"max_connections= must be between 0 and {MAX_CONNECTIONS}."
+            )
+        if not 0.0 <= params.max_silence <= MAX_SILENCE:
+            raise ParameterException(
+                f"max_silence= must be between 0 and {MAX_SILENCE}."
+            )
         super().__init__(
             params,
             True,
         )
         self.loop = asyncio.get_running_loop()
-        self.decoder = DecodePDU(True)
-        if custom_pdu:
-            for func in custom_pdu:
-                self.decoder.register(func)
         self.context: ModbusServerContext | SimCore
         if not isinstance(context, ModbusServerContext):
             self.context = SimCore(context)
@@ -55,32 +64,31 @@ class ModbusBaseServer(ModbusProtocol):
             self.context = context
         else:
             raise ParameterException("context= contains unknown object.")
-        self.control = ModbusControlBlock()
         self.ignore_missing_devices = ignore_missing_devices
         self.broadcast_enable = broadcast_enable
         self.trace_packet = trace_packet
         self.trace_pdu = trace_pdu
         self.trace_connect = trace_connect
-        if isinstance(identity, ModbusDeviceIdentification):
-            self.control.Identity.update(identity)
-
-        self.framer = FRAMER_NAME_TO_CLASS[framer]
-        self.serving: asyncio.Future = asyncio.Future()
+        try:
+            self.framer = FRAMER_NAME_TO_CLASS[framer]
+        except KeyError as exc:
+            raise TypeError("Unknown framer") from exc
+        self.serving: asyncio.Future[bool] = asyncio.Future()
         ModbusBaseServer.active_server = self
 
-    def callback_new_connection(self):
+    def callback_new_connection(self) -> ServerRequestHandler:
         """Handle incoming connect."""
         return ServerRequestHandler(
             self, self.trace_packet, self.trace_pdu, self.trace_connect
         )
 
-    async def shutdown(self):
+    async def shutdown(self) -> None:
         """Close server."""
         if not self.serving.done():
             self.serving.set_result(True)
         self.close()
 
-    async def serve_forever(self, *, background: bool = False):
+    async def serve_forever(self, *, background: bool = False) -> None:
         """Start endless loop."""
         if self.transport:
             raise RuntimeError(
@@ -102,7 +110,7 @@ class ModbusBaseServer(ModbusProtocol):
         """Call when connection is lost."""
         raise RuntimeError("callback_disconnected should never be called")
 
-    def callback_data(self, data: bytes, addr: tuple | None = None) -> int:
+    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
         raise RuntimeError("callback_data should never be called")
 

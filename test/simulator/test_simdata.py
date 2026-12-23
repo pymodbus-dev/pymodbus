@@ -116,6 +116,47 @@ class TestSimData:
         with pytest.raises(TypeError):
             SimData(0, values=value, datatype=value_type)
 
+    @pytest.mark.parametrize(
+        ("value", "value_type"),
+        [
+            (-32769, DataType.INT16),
+            (32768, DataType.INT16),
+            (-1, DataType.UINT16),
+            (65536, DataType.UINT16),
+            (-1, DataType.REGISTERS),
+            (2**31, DataType.INT32),
+            (-1, DataType.UINT32),
+            (2**63, DataType.INT64),
+            (-1, DataType.UINT64),
+            ([1, -1], DataType.UINT16),
+            (-1, DataType.BITS),
+            ([0, 65536], DataType.BITS),
+            (1e300, DataType.FLOAT32),
+            ([1.0, -1e300], DataType.FLOAT32),
+        ],
+    )
+    def test_simdata_value_out_of_range(self, value, value_type):
+        """Test simdata value outside the range of the datatype."""
+        with pytest.raises(TypeError):
+            SimData(0, values=value, datatype=value_type)
+
+    @pytest.mark.parametrize(
+        ("value", "value_type"),
+        [
+            (-32768, DataType.INT16),
+            (65535, DataType.UINT16),
+            (2**63 - 1, DataType.INT64),
+            (2**64 - 1, DataType.UINT64),
+            (65535, DataType.BITS),
+            (3.4028234663852886e38, DataType.FLOAT32),
+            (1e300, DataType.FLOAT64),
+            (float("inf"), DataType.FLOAT32),
+        ],
+    )
+    def test_simdata_value_range_limit(self, value, value_type):
+        """Test simdata value at the limit of the datatype."""
+        SimData(0, values=value, datatype=value_type).build_registers(False)
+
     @pytest.mark.parametrize(("values"), [1, [1, 2]])
     def test_simdata_value_invalid(self, values):
         """Test invalid."""
@@ -222,3 +263,26 @@ class TestSimData:
         sd = SimData(0, values=[True, True], datatype=DataType.BITS)
         with pytest.raises(TypeError):
             sd.build_registers(False)
+
+    @pytest.mark.parametrize("count", range(1, 4))
+    @pytest.mark.parametrize(
+        ("value", "datatype", "regs"),
+        [
+            ("ABCD", DataType.STRING, [0x4142, 0x4344]),
+            (["AB", "CD"], DataType.STRING, [0x4142, 0x4344]),
+            ([True] * 16, DataType.BITS, [0xFFFF]),
+            (7, DataType.INT16, [7]),
+            (7, DataType.INT32, [0, 7]),
+            ([3, 2], DataType.REGISTERS, [3, 2]),
+        ],
+    )
+    def test_simdata_build_count(self, count, value, datatype, regs):
+        """Test build_registers() returns all registers, count= included."""
+        sd = SimData(0, count=count, values=value, datatype=datatype)
+        assert sd.build_registers(False) == regs * count
+
+    @pytest.mark.parametrize("count", range(1, 4))
+    def test_simdata_build_count_bit_block(self, count):
+        """Test build_registers() with block bits and count=."""
+        sd = SimData(0, count=count, values=[True, False], datatype=DataType.BITS)
+        assert sd.build_registers(True) == [True, False] * count

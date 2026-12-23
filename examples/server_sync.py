@@ -6,7 +6,7 @@ An example of a single threaded synchronous server.
 usage::
 
     server_sync.py [-h] [--comm {tcp,udp,serial,tls}]
-                   [--framer {ascii,rtu,socket,tls}]
+                   [--framer {ascii,rtu,socket}]
                    [--log {critical,error,warning,info,debug}]
                    [--port PORT]
                    [--baudrate BAUDRATE]
@@ -16,7 +16,7 @@ usage::
         show this help message and exit
     -c, --comm {tcp,udp,serial,tls}
         set communication, default is tcp
-    -f, --framer {ascii,rtu,socket,tls}
+    -f, --framer {ascii,rtu,socket}
         set framer, default depends on --comm
     -l, --log {critical,error,warning,info,debug}
         set log level, default is info
@@ -72,7 +72,6 @@ def run_sync_server(args) -> None:
         address = ("", args.port) if args.port else None
         StartTcpServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             address=address,  # listen address
             # custom_functions=[],  # allow custom handling
             framer=args.framer,  # The framer strategy to use
@@ -84,7 +83,6 @@ def run_sync_server(args) -> None:
         address = ("127.0.0.1", args.port) if args.port else None
         StartUdpServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             address=address,  # listen address
             # custom_functions=[],  # allow custom handling
             framer=args.framer,  # The framer strategy to use
@@ -97,7 +95,6 @@ def run_sync_server(args) -> None:
         #             PTY,link=/tmp/ttyp0,raw,echo=0,ospeed=9600
         StartSerialServer(
             context=args.context,  # Data storage
-            identity=args.identity,  # server identify
             # timeout=1,  # waiting time for request to complete
             port=args.port,  # serial port
             # custom_functions=[],  # allow custom handling
@@ -115,7 +112,6 @@ def run_sync_server(args) -> None:
         StartTlsServer(
             context=args.context,  # Data storage
             # port=port,  # on which port
-            identity=args.identity,  # server identify
             # custom_functions=[],  # allow custom handling
             address=address,  # listen address
             framer=args.framer,  # The framer strategy to use

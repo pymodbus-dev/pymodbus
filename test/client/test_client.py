@@ -1,5 +1,6 @@
 """Test client sync."""
 
+import asyncio
 import socket
 import ssl
 from typing import cast
@@ -8,18 +9,15 @@ from unittest import mock
 import pytest
 
 import pymodbus.client as lib_client
-import pymodbus.pdu.bit_message as pdu_bit
+import pymodbus.pdu.data_message as pdu_data
 import pymodbus.pdu.diag_message as pdu_diag
-import pymodbus.pdu.file_message as pdu_file_msg
-import pymodbus.pdu.mei_message as pdu_mei
-import pymodbus.pdu.other_message as pdu_other_msg
-import pymodbus.pdu.register_message as pdu_reg
+import pymodbus.pdu.other_message as pdu_other
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import FramerType
 from pymodbus.client.base import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
-from pymodbus.exceptions import ConnectionException, ModbusException
-from pymodbus.pdu import DecodePDU, ModbusPDU
+from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOException
+from pymodbus.pdu import ModbusControlBlock, ModbusPdu
 from pymodbus.transport import CommParams, CommType
 
 
@@ -47,78 +45,78 @@ class TestMixin:
     @pytest.mark.parametrize(
         ("method", "arg", "pdu_request"),
         [
-            ("read_coils", 1, pdu_bit.ReadCoilsRequest),
-            ("read_discrete_inputs", 1, pdu_bit.ReadDiscreteInputsRequest),
-            ("read_holding_registers", 1, pdu_reg.ReadHoldingRegistersRequest),
-            ("read_input_registers", 1, pdu_reg.ReadInputRegistersRequest),
-            ("write_coil", 2, pdu_bit.WriteSingleCoilRequest),
-            ("write_register", 2, pdu_reg.WriteSingleRegisterRequest),
-            ("read_exception_status", 0, pdu_other_msg.ReadExceptionStatusRequest),
-            ("diag_query_data", 3, pdu_diag.ReturnQueryDataRequest),
+            ("read_coils", 1, pdu_data.PDUreadCoils),
+            ("read_discrete_inputs", 1, pdu_data.PDUreadDiscreteInputs),
+            ("read_holding_registers", 1, pdu_data.PDUreadHoldingRegisters),
+            ("read_input_registers", 1, pdu_data.PDUreadInputRegisters),
+            ("write_coil", 2, pdu_data.PDUwriteSingleCoil),
+            ("write_register", 2, pdu_data.PDUwriteSingleRegister),
+            ("read_exception_status", 0, pdu_other.PDUreadExceptionStatus),
+            ("diag_query_data", 3, pdu_diag.PDUreturnQueryData),
             (
                 "diag_restart_communication",
                 4,
-                pdu_diag.RestartCommunicationsOptionRequest,
+                pdu_diag.PDUrestartCommunicationsOption,
             ),
             (
                 "diag_read_diagnostic_register",
                 0,
-                pdu_diag.ReturnDiagnosticRegisterRequest,
+                pdu_diag.PDUreturnDiagnosticRegister,
             ),
             (
                 "diag_change_ascii_input_delimeter",
                 0,
-                pdu_diag.ChangeAsciiInputDelimiterRequest,
+                pdu_diag.PDUchangeAsciiInputDelimiter,
             ),
-            ("diag_force_listen_only", 0, pdu_diag.ForceListenOnlyModeRequest),
-            ("diag_clear_counters", 0, pdu_diag.ClearCountersRequest),
-            ("diag_read_bus_message_count", 0, pdu_diag.ReturnBusMessageCountRequest),
+            ("diag_force_listen_only", 0, pdu_diag.PDUforceListenOnlyMode),
+            ("diag_clear_counters", 0, pdu_diag.PDUclearCounters),
+            ("diag_read_bus_message_count", 0, pdu_diag.PDUreturnBusMessageCount),
             (
                 "diag_read_bus_comm_error_count",
                 0,
-                pdu_diag.ReturnBusCommunicationErrorCountRequest,
+                pdu_diag.PDUreturnBusCommunicationErrorCount,
             ),
             (
                 "diag_read_bus_exception_error_count",
                 0,
-                pdu_diag.ReturnBusExceptionErrorCountRequest,
+                pdu_diag.PDUreturnBusExceptionErrorCount,
             ),
             (
                 "diag_read_device_message_count",
                 0,
-                pdu_diag.ReturnDeviceMessageCountRequest,
+                pdu_diag.PDUreturnDeviceMessageCount,
             ),
             (
                 "diag_read_device_no_response_count",
                 0,
-                pdu_diag.ReturnDeviceNoResponseCountRequest,
+                pdu_diag.PDUreturnDeviceNoResponseCount,
             ),
-            ("diag_read_device_nak_count", 0, pdu_diag.ReturnDeviceNAKCountRequest),
-            ("diag_read_device_busy_count", 0, pdu_diag.ReturnDeviceBusyCountRequest),
+            ("diag_read_device_nak_count", 0, pdu_diag.PDUreturnDeviceNAKCount),
+            ("diag_read_device_busy_count", 0, pdu_diag.PDUreturnDeviceBusyCount),
             (
                 "diag_read_bus_char_overrun_count",
                 0,
-                pdu_diag.ReturnDeviceBusCharacterOverrunCountRequest,
+                pdu_diag.PDUreturnDeviceBusCharacterOverrunCount,
             ),
-            ("diag_read_iop_overrun_count", 0, pdu_diag.ReturnIopOverrunCountRequest),
-            ("diag_clear_overrun_counter", 0, pdu_diag.ClearOverrunCountRequest),
-            ("diag_getclear_modbus_response", 0, pdu_diag.GetClearModbusPlusRequest),
+            ("diag_read_iop_overrun_count", 0, pdu_diag.PDUreturnIopOverrunCount),
+            ("diag_clear_overrun_counter", 0, pdu_diag.PDUclearOverrunCount),
+            ("diag_getclear_modbus_response", 0, pdu_diag.PDUgetClearModbusPlus),
             (
                 "diag_get_comm_event_counter",
                 0,
-                pdu_other_msg.GetCommEventCounterRequest,
+                pdu_other.PDUgetCommEventCounter,
             ),
-            ("diag_get_comm_event_log", 0, pdu_other_msg.GetCommEventLogRequest),
-            ("write_coils", 5, pdu_bit.WriteMultipleCoilsRequest),
-            ("write_registers", 6, pdu_reg.WriteMultipleRegistersRequest),
-            ("readwrite_registers", 0, pdu_reg.ReadWriteMultipleRegistersRequest),
-            ("readwrite_registers", 6, pdu_reg.ReadWriteMultipleRegistersRequest),
-            ("mask_write_register", 1, pdu_reg.MaskWriteRegisterRequest),
-            ("report_device_id", 0, pdu_other_msg.ReportDeviceIdRequest),
-            ("read_file_record", 7, pdu_file_msg.ReadFileRecordRequest),
-            ("write_file_record", 7, pdu_file_msg.WriteFileRecordRequest),
-            ("read_fifo_queue", 1, pdu_file_msg.ReadFifoQueueRequest),
-            ("read_device_information", 0, pdu_mei.ReadDeviceInformationRequest),
+            ("diag_get_comm_event_log", 0, pdu_other.PDUgetCommEventLog),
+            ("write_coils", 5, pdu_data.PDUwriteMultipleCoils),
+            ("write_registers", 6, pdu_data.PDUwriteMultipleRegisters),
+            ("readwrite_registers", 0, pdu_data.PDUreadWriteMultipleRegisters),
+            ("readwrite_registers", 6, pdu_data.PDUreadWriteMultipleRegisters),
+            ("mask_write_register", 1, pdu_data.PDUmaskWriteRegister),
+            ("report_device_id", 0, pdu_other.PDUreportDeviceId),
+            ("read_file_record", 7, pdu_other.PDUreadFileRecord),
+            ("write_file_record", 7, pdu_other.PDUwriteFileRecord),
+            ("read_fifo_queue", 1, pdu_other.PDUreadFifoQueue),
+            ("read_device_information", 0, pdu_diag.PDUreadDeviceInformation),
         ],
     )
     def test_client_mixin(self, arglist, method, arg, pdu_request):
@@ -136,7 +134,7 @@ class TestMixin:
 
     def test_client_mixin_write_sequence(self):
         """Write methods must accept any Sequence of values, e.g. a tuple (#2957)."""
-        requests: list[ModbusPDU] = []
+        requests: list[ModbusPdu] = []
 
         def fake_execute(_self, _no_response_expected, request):
             """Collect PDU requests."""
@@ -150,9 +148,28 @@ class TestMixin:
             client.write_registers(1, (22, 44))
             client.readwrite_registers(address=1, read_count=2, values=[22, 44])
             client.readwrite_registers(address=1, read_count=2, values=(22, 44))
-        encoded = [DecodePDU(False).encode(request) for request in requests]
+        encoded = [request.to_bytes() for request in requests]
         assert len(encoded) == 6
         assert encoded[1::2] == encoded[0::2]
+
+    def test_client_mixin_ascii_delimiter(self):
+        """Delimiter char goes in the high byte of the data field (spec 6.8, sub function 03)."""
+        requests: list[ModbusPdu] = []
+
+        def fake_execute(_self, _no_response_expected, request):
+            """Collect PDU requests."""
+            requests.append(request)
+
+        with mock.patch.object(ModbusClientMixin, "execute", fake_execute):
+            ModbusClientMixin().diag_change_ascii_input_delimeter()
+            ModbusClientMixin().diag_change_ascii_input_delimeter(delimiter=0x41)
+        assert requests[0].to_bytes() == b"\x01\x08\x00\x03\x0a\x00"
+        assert requests[1].to_bytes() == b"\x01\x08\x00\x03\x41\x00"
+        control = ModbusControlBlock()
+        requests[1].from_bytes(requests[1].to_bytes())
+        requests[1].control = control
+        asyncio.run(requests[1].build_response(None, None))
+        assert control.Delimiter == b"A"
 
     @pytest.mark.parametrize(("word_order"), ["big", "little", None])
     @pytest.mark.parametrize(
@@ -175,6 +192,18 @@ class TestMixin:
                 "abcdÇ",
                 [0x6162, 0x6364, 0x8000],
                 "cp437",
+            ),
+            (
+                ModbusClientMixin.DATATYPE.STRING,
+                "abc",
+                [0x6100, 0x6200, 0x6300],
+                "utf-16-le",
+            ),
+            (
+                ModbusClientMixin.DATATYPE.STRING,
+                "abc",
+                [0x0061, 0x0062, 0x0063],
+                "utf-16-be",
             ),
             (ModbusClientMixin.DATATYPE.STRING, "a", [0x6100], None),
             (ModbusClientMixin.DATATYPE.UINT16, 27123, [0x69F3], None),
@@ -475,7 +504,7 @@ class TestMixin:
     def test_client_mixin_execute(self):
         """Test mixin execute."""
         a = ModbusClientMixin()
-        a.execute(False, cast(ModbusPDU, None))
+        a.execute(False, cast(ModbusPdu, None))
 
 
 class TestClientBase:
@@ -536,13 +565,13 @@ class TestClientBase:
                     "pos_arg": "192.168.1.2",
                     "opt_args": {
                         "port": 802,
-                        "framer": FramerType.TLS,
+                        "framer": FramerType.SOCKET,
                         "source_address": None,
                         "sslctx": None,
                     },
                     "defaults": {
                         "port": 802,
-                        "framer": FramerType.TLS,
+                        "framer": FramerType.SOCKET,
                         "source_address": None,
                         "sslctx": None,
                     },
@@ -583,7 +612,6 @@ class TestClientBase:
         type_args,
         clientclass,
         test_default,
-        mockPDU,
     ):
         """Try to instantiate clients."""
         cur_args = arg_list[type_args]
@@ -602,7 +630,7 @@ class TestClientBase:
         # a unsuccessful connect
         client.connect = lambda: False
         client.transport = None
-        pdu = mockPDU()
+        pdu = pdu_data.PDUreadCoils(True, 1, address=1, count=1)
         with pytest.raises(ConnectionException):
             client.execute(False, pdu)
 
@@ -620,10 +648,30 @@ class TestClientBase:
             None,
             None,
         )
-        client.register(pdu_bit.ReadCoilsResponse)
         assert str(client)
         client.set_max_no_responses(110)
         client.close()
+
+    @pytest.mark.parametrize(
+        ("aborted", "max_count", "expect"),
+        [(0, 0, 2), (0, 1, 3), (0, 7, 9), (2, 3, 3), (2, 0, 1)],
+    )
+    async def test_client_set_max_no_responses(self, aborted, max_count, expect):
+        """Test new limit is used at once, and requests already aborted still count."""
+        client = lib_client.AsyncModbusTcpClient("127.0.0.1", retries=0, timeout=0.001)
+        client.ctx.connection_made(mock.AsyncMock())
+        client.ctx.low_level_send = mock.Mock()
+        client.ctx.connection_lost = mock.Mock()  # type: ignore[method-assign]
+        for _ in range(aborted):
+            with pytest.raises(ModbusIOException):
+                await client.read_coils(117, count=5)
+        client.set_max_no_responses(max_count)
+        requests = 0
+        while not client.ctx.connection_lost.called and requests <= expect:
+            requests += 1
+            with pytest.raises(ModbusIOException):
+                await client.read_coils(117, count=5)
+        assert requests == expect
 
     async def test_client_connection_made(self):
         """Test protocol made connection."""
@@ -691,6 +739,19 @@ class TestClientBase:
             client.ctx.execute = mock.AsyncMock(return_value="response")
             assert await client.execute(False, None)
 
+    async def test_client_udp_source_address(self):
+        """Test the async udp client binds to source_address."""
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free:
+            free.bind(("127.0.0.1", 0))
+            source_address = free.getsockname()
+        client = lib_client.AsyncModbusUdpClient(
+            "127.0.0.1", port=BASE_PORT + 3, source_address=source_address
+        )
+        assert await client.connect()
+        assert client.ctx.transport.get_extra_info("sockname") == source_address
+        client.close()
+
+    @mock.patch.object(lib_client.ModbusUdpClient, "_run_async", False)
     def test_client_udp_connect(self):
         """Test the Udp client connection method."""
         with mock.patch.object(socket, "socket") as mock_method:
@@ -715,6 +776,7 @@ class TestClientBase:
             client = lib_client.ModbusUdpClient("127.0.0.1")
             assert not client.connect()
 
+    @mock.patch.object(lib_client.ModbusTcpClient, "_run_async", False)
     def test_client_tcp_connect(self):
         """Test the tcp client connection method."""
         with mock.patch.object(socket, "create_connection") as mock_method:
@@ -729,6 +791,7 @@ class TestClientBase:
             client = lib_client.ModbusTcpClient("127.0.0.1")
             assert not client.connect()
 
+    @mock.patch.object(lib_client.ModbusTcpClient, "_run_async", False)
     def test_client_tcp_reuse(self):
         """Test the tcp client connection method."""
         with mock.patch.object(socket, "create_connection") as mock_method:
@@ -791,18 +854,16 @@ class TestClientBase:
             client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
             assert not client.connect()
 
-    def test_tcp_client_register(self):
-        """Test tcp client."""
-
-        class CustomRequest(ModbusPDU):  # pylint: disable=too-few-public-methods
-            """Dummy custom request."""
-
-            function_code = 79
-
-        client = lib_client.ModbusTcpClient("127.0.0.1")
-        client.framer = mock.Mock()
-        client.register(CustomRequest)
-        client.framer.decoder.register.assert_called_once_with(CustomRequest)
+    def test_client_tls_connect_check_hostname(self):
+        """Test the tls client gives the host to a sslctx that checks the hostname."""
+        sslctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        assert sslctx.check_hostname
+        with mock.patch.object(ssl.SSLSocket, "connect"):
+            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
+            assert client.connect()
+        assert isinstance(client.socket, ssl.SSLSocket)
+        assert client.socket.server_hostname == "127.0.0.1"
+        client.close()
 
     def test_sync_block(self):
         """Test sync block."""

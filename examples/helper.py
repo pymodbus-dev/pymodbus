@@ -39,7 +39,7 @@ def get_commandline(
     parser.add_argument(
         "-f",
         "--framer",
-        choices=["ascii", "rtu", "socket", "tls"],
+        choices=["ascii", "rtu", "socket"],
         help="set framer, default depends on --comm",
         dest="framer",
         type=str,
@@ -102,7 +102,7 @@ def get_commandline(
         "tcp": ["socket", 5020],
         "udp": ["socket", 5020],
         "serial": ["rtu", "/dev/ptyp0"],
-        "tls": ["tls", 5020],
+        "tls": ["socket", 5020],
     }
     pymodbus_apply_logging_config(args.log.upper())
     logging.basicConfig(level=args.log.upper())
@@ -142,13 +142,24 @@ def generate_ssl(
 ) -> ssl.SSLContext:
     """Generate sslctx from cert/key/password.
 
-    MODBUS/TCP Security Protocol Specification demands TLSv2 at least
+    MODBUS/TCP Security Protocol Specification demands TLSv2 at least.
+
+    The client verifies the server certificate, so an example copied as-is no
+    longer trusts any certificate presented to it. The example certificate is
+    self signed and its private key is part of the repository, so the client
+    trusts it directly and does not check the hostname; a real installation
+    must verify a CA-signed server certificate, and for mutual authentication
+    also configure the server to require a client certificate.
     """
     new_sslctx = ssl.SSLContext(
         ssl.PROTOCOL_TLS_SERVER if is_server else ssl.PROTOCOL_TLS_CLIENT
     )
     new_sslctx.check_hostname = False
-    new_sslctx.verify_mode = ssl.CERT_NONE
+    if is_server:
+        new_sslctx.verify_mode = ssl.CERT_NONE
+    else:
+        new_sslctx.verify_mode = ssl.CERT_REQUIRED
+        new_sslctx.load_verify_locations(cafile=certfile)
     new_sslctx.minimum_version = ssl.TLSVersion.TLSv1_2
     new_sslctx.maximum_version = ssl.TLSVersion.TLSv1_3
     new_sslctx.load_cert_chain(certfile=certfile, keyfile=keyfile, password=password)

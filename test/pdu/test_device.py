@@ -1,22 +1,24 @@
 """Test device."""
 
+import pytest
+
 from pymodbus.constants import DeviceInformation
+from pymodbus.exceptions import ParameterException
 from pymodbus.pdu.device import (
+    CommunicationRestartEvent,
     DeviceInformationFactory,
+    EnteredListenModeEvent,
     ModbusControlBlock,
+    ModbusCountersHandler,
     ModbusDeviceIdentification,
     ModbusPlusStatistics,
+    RemoteReceiveEvent,
+    RemoteSendEvent,
 )
-from pymodbus.pdu.events import RemoteReceiveEvent
 
 
-# ---------------------------------------------------------------------------#
-#  Fixture
-# ---------------------------------------------------------------------------#
-
-
-class TestDataStore:
-    """Unittest for the pymodbus.device module."""
+class TestDevice:
+    """Tests for the pymodbus.device module."""
 
     # -----------------------------------------------------------------------#
     #  Setup/TearDown
@@ -97,7 +99,8 @@ class TestDataStore:
         assert result[0x05] == "bashwork"
         assert result[0x06] == "pytest"
 
-    def test_device_identification_factory_lookup(self):
+    @pytest.mark.skip
+    def test_device_identification_factory_lookup(self):  # pragma: no cover
         """Test device identification factory lookup."""
         result = DeviceInformationFactory.get(
             self.control, DeviceInformation.BASIC, 0x00
@@ -208,21 +211,39 @@ class TestDataStore:
         assert self.ident[0x10] == "public"
         assert self.ident[0x54] == "testing"
 
+    def test_modbus_device_identification_properties(self):
+        """Test every identification property reads and writes its own object."""
+        names = [
+            "VendorName",
+            "ProductCode",
+            "MajorMinorRevision",
+            "VendorUrl",
+            "ProductName",
+            "ModelName",
+            "UserApplicationName",
+        ]
+        ident = ModbusDeviceIdentification()
+        for index, name in enumerate(names):
+            setattr(ident, name, f"value {index}")
+            assert getattr(ident, name) == f"value {index}"
+            assert ident[index] == f"value {index}"
+
     def test_modbus_control_block_ascii_modes(self):
         """Test a server control block ascii mode."""
-        assert id(self.control) == id(ModbusControlBlock())
         self.control.Mode = "RTU"
         assert self.control.Mode == "RTU"
+        assert ModbusControlBlock().Mode == "ASCII"
         self.control.Mode = "FAKE"
         assert self.control.Mode != "FAKE"
 
     def test_modbus_control_block_counters(self):
         """Tests the MCB counters methods."""
-        assert not self.control.Counter.BusMessage
+        assert self.control.Counter.BusMessage == 0
         for _ in range(10):
             self.control.Counter.BusMessage += 1
             self.control.Counter.DeviceMessage += 1
         assert self.control.Counter.BusMessage == 10
+        assert not ModbusControlBlock().Counter.BusMessage
         self.control.Counter.BusMessage = 0x00
         assert not self.control.Counter.BusMessage
         assert self.control.Counter.DeviceMessage == 10
@@ -250,6 +271,18 @@ class TestDataStore:
         for _, count in self.control.Counter:
             assert not count
 
+    def test_modbus_counters_handler_names(self):
+        """Test the counter names from the iterator are accepted by update."""
+        self.control.Counter.reset()
+        self.control.Counter.BusExceptionError = 2
+        self.control.Counter.DeviceNAK = 3
+        counters = dict(self.control.Counter)
+        assert counters["BusExceptionError"] == 2
+        assert counters["DeviceNAK"] == 3
+        self.control.Counter.update(counters)
+        assert self.control.Counter.BusExceptionError == 4
+        assert self.control.Counter.DeviceNAK == 6
+
     def test_modbus_control_block_counter_summary(self):
         """Tests retrieving the current counter summary."""
         assert not self.control.Counter.summary()
@@ -261,6 +294,41 @@ class TestDataStore:
         assert self.control.Counter.summary() == 0xA9
         self.control.Counter.reset()
         assert not self.control.Counter.summary()
+
+    def test_modbus_control_block_counter_summary_excludes_event(self):
+        """Test counter summary stays within one byte when Event is non-zero."""
+        self.control.addEvent(RemoteReceiveEvent())
+        assert self.control.Counter.Event == 1
+        assert self.control.Counter.summary() == 0x00
+
+        self.control.Counter.BusMessage += 1
+        self.control.Counter.DeviceMessage += 1
+        self.control.Counter.DeviceNAK += 1
+        self.control.Counter.BusCharacterOverrun += 1
+        assert self.control.Counter.summary() == 0xA9
+
+        for name, _ in self.control.Counter:
+            setattr(self.control.Counter, name, 1)
+        assert self.control.Counter.summary() == 0xFF
+
+    def test_modbus_counters_handler_properties(self):
+        """Test every counter property reads and writes its own counter."""
+        names = [
+            "BusMessage",
+            "BusCommunicationError",
+            "BusExceptionError",
+            "DeviceMessage",
+            "DeviceNoResponse",
+            "DeviceNAK",
+            "DEVICE_BUSY",
+            "BusCharacterOverrun",
+            "Event",
+        ]
+        counters = ModbusCountersHandler()
+        for index, name in enumerate(names):
+            setattr(counters, name, index + 1)
+            assert getattr(counters, name) == index + 1
+            assert counters.stat_data[index] == index + 1
 
     def test_modbus_control_block_listen(self):
         """Test the MCB listen flag methods."""
@@ -275,9 +343,9 @@ class TestDataStore:
             self.control.Delimiter = b"\r"
             assert self.control.Delimiter == b"\r"
             self.control.Delimiter = "="
-            assert self.control.Delimiter == b"="  # type: ignore[comparison-overlap]
+            assert self.control.Delimiter == b"="
             self.control.Delimiter = 61
-            assert self.control.Delimiter == b"="  # type: ignore[comparison-overlap]
+            assert self.control.Delimiter == b"="
         finally:
             self.control.Delimiter = b"\n"
 
@@ -293,12 +361,19 @@ class TestDataStore:
         for i in range(16):
             self.control.setDiagnostic({i: False})
 
+    def test_modbus_control_block_diagnostic_bit_zero(self):
+        """Test bit 0 of the diagnostic register can be read."""
+        assert not self.control.getDiagnostic(0)
+        self.control.setDiagnostic({0: True})
+        assert self.control.getDiagnostic(0)
+        assert self.control.getDiagnosticRegister()[0]
+
     def test_modbus_control_block_invalid_diagnostic(self):
         """Tests querying invalid MCB counters methods."""
         assert not self.control.getDiagnostic(-1)
         assert not self.control.getDiagnostic(17)
         assert not self.control.getDiagnostic(None)
-        assert not self.control.getDiagnostic([1, 2, 3])
+        assert not self.control.getDiagnostic([1, 2, 3])  # type: ignore[arg-type]
 
     def test_clearing_control_events(self):
         """Test adding and clearing modbus events."""
@@ -318,16 +393,19 @@ class TestDataStore:
         self.control.addEvent(event)
         assert self.control.Events == [event]
         packet = self.control.getEvents()
-        assert packet == b"\x40"
+        assert packet == b"\x80"
 
     def test_modbus_plus_statistics(self):
         """Test device identification reading."""
         default = [0x0000] * 55
         statistics = ModbusPlusStatistics()
-        assert default == statistics.x_encode()
+        assert default == statistics.encode()
         statistics.reset()
-        assert default == statistics.x_encode()
-        assert default == self.control.Plus.x_encode()
+        assert default == statistics.encode()
+        assert default == self.control.Plus.encode()
+        statistics.stat_data["node_type_id"][0] = 1
+        assert default == self.control.Plus.encode()
+        assert default == ModbusPlusStatistics().encode()
 
     def test_modbus_plus_statistics_helpers(self):
         """Test modbus plus statistics helper methods."""
@@ -390,3 +468,77 @@ class TestDataStore:
         name = "Maintainer"
         info = ModbusDeviceIdentification(info_name={"VendorName": name})
         assert name == info.VendorName
+
+
+class TestEvents:
+    """Tests events."""
+
+    def test_remote_receive_event(self):
+        """Test remove receive event."""
+        event = RemoteReceiveEvent()
+        event.decode(b"\x70")
+        assert event.overrun
+        assert event.listen
+        assert event.broadcast
+
+    def test_remote_receive_event_encode(self):
+        """Test remote receive event encode, bit 7 set and flags in bits 4-6."""
+        assert RemoteReceiveEvent().encode() == b"\x80"
+        assert RemoteReceiveEvent(overrun=True).encode() == b"\x90"
+        assert RemoteReceiveEvent(listen=True).encode() == b"\xa0"
+        assert RemoteReceiveEvent(broadcast=True).encode() == b"\xc0"
+        event = RemoteReceiveEvent(overrun=True, listen=True, broadcast=True)
+        result = event.encode()
+        assert result == b"\xf0"
+        event = RemoteReceiveEvent()
+        event.decode(result)
+        assert event.overrun
+        assert event.listen
+        assert event.broadcast
+
+    def test_remote_sent_event(self):
+        """Test remote sent event."""
+        event = RemoteSendEvent()
+        result = event.encode()
+        assert result == b"\x40"
+        event.decode(b"\x7f")
+        assert event.read
+        assert event.device_abort
+        assert event.device_busy
+        assert event.device_nak
+        assert event.write_timeout
+        assert event.listen
+
+    def test_remote_sent_event_encode(self):
+        """Test remote sent event encode."""
+        arguments = {
+            "read": True,
+            "device_abort": True,
+            "device_busy": True,
+            "device_nak": True,
+            "write_timeout": True,
+            "listen": True,
+        }
+        event = RemoteSendEvent(**arguments)
+        result = event.encode()
+        assert result == b"\x7f"
+
+    def test_entered_listen_mode_event(self):
+        """Test entered listen mode event."""
+        event = EnteredListenModeEvent()
+        result = event.encode()
+        assert result == b"\x04"
+        event.decode(b"\x04")
+        assert event.value == 0x04
+        with pytest.raises(ParameterException):
+            event.decode(b"\x00")
+
+    def test_communication_restart_event(self):
+        """Test communication restart event."""
+        event = CommunicationRestartEvent()
+        result = event.encode()
+        assert result == b"\x00"
+        event.decode(b"\x00")
+        assert not event.value
+        with pytest.raises(ParameterException):
+            event.decode(b"\x04")

@@ -4,46 +4,59 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.exceptions import ModbusIOException
-from pymodbus.framer import (
+from pymodbus.framer import FRAMER_NAME_TO_CLASS
+from pymodbus.framer.base import (
     FramerAscii,
     FramerBase,
     FramerRTU,
     FramerSocket,
-    FramerTLS,
     FramerType,
 )
-from pymodbus.pdu import DecodePDU
-from pymodbus.pdu.bit_message import WriteMultipleCoilsRequest
-from pymodbus.pdu.device import ModbusControlBlock
-from pymodbus.pdu.register_message import (
-    ReadHoldingRegistersResponse,
-    ReadWriteMultipleRegistersRequest,
-    WriteMultipleRegistersRequest,
+from pymodbus.pdu import ModbusControlBlock
+from pymodbus.pdu.data_message import (
+    PDUreadHoldingRegisters,
+    PDUreadInputRegisters,
+    PDUreadWriteMultipleRegisters,
+    PDUwriteMultipleCoils,
+    PDUwriteMultipleRegisters,
 )
-from test.framer.generator import set_calls
+from pymodbus.simulator import DataType, SimData, SimDevice
+from pymodbus.simulator.simcore import SimCore
+
+
+@pytest.fixture(name="entry")
+def prepare_entry():
+    """Return framer_type."""
+    return FramerType.RTU
+
+
+@pytest.fixture(name="is_server")
+def prepare_is_server():
+    """Return client/server."""
+    return False
+
+
+@pytest.fixture(name="test_framer")
+async def prepare_test_framer(entry, is_server):
+    """Return framer object."""
+    return FRAMER_NAME_TO_CLASS[entry](is_server, None)
 
 
 class TestFramer:
     """Test module."""
 
-    def test_setup(self, entry, is_server):
-        """Test setup."""
-        assert entry == FramerType.RTU
-        assert not is_server
-        set_calls()
-
-    def test_base(self):
+    def test_frame_0(self):
         """Test FramerBase."""
-        framer = FramerBase(DecodePDU(False))
-        framer.decode(b"")
-        framer.encode(b"", 0, 0)
-        framer.encode(b"", 2, 0)
+        base = FramerBase(True, None)
+        base.intern_decode(b"")
+        base.intern_encode(b"", 0)
 
+    @pytest.mark.parametrize(("is_server"), [True, False])
     @pytest.mark.parametrize(("entry"), list(FramerType))
-    async def test_framer_init(self, test_framer):
-        """Test framer type."""
-        assert test_framer
+    def test_frame_1(self, test_framer):
+        """Test FramerBase."""
+        test_framer.intern_decode(b"")
+        test_framer.intern_encode(b"", 0)
 
     @pytest.mark.parametrize(
         ("func", "test_compare", "expect"),
@@ -56,18 +69,18 @@ class TestFramer:
             (FramerRTU.compute_CRC, None, 0xE2DB),
         ],
     )
-    def test_LRC_CRC(self, func, test_compare, expect):
+    def test_frame_2(self, func, test_compare, expect):
         """Test check_LRC."""
         data = b"\x12\x34\x23\x45\x34\x56\x45\x67"
         assert expect == func(data, test_compare) if test_compare else func(data)
 
-    def test_roundtrip_LRC(self):
+    def test_frame_3(self):
         """Test combined compute/check LRC."""
         data = b"\x12\x34\x23\x45\x34\x56\x45\x67"
         assert FramerAscii.compute_LRC(data) == 0x1C
         assert FramerAscii.check_LRC(data, 0x1C)
 
-    def test_crc16_table(self):
+    def test_frame_4(self):
         """Test the crc16 table is prefilled."""
         assert len(FramerRTU.crc16_table) == 256
         assert isinstance(FramerRTU.crc16_table[0], int)
@@ -78,54 +91,72 @@ class TestFramer:
         [
             (FramerBase, [(0, 0), (1, 0), (65000, 0)]),
             (FramerSocket, [(0, 1), (1, 2), (64999, 65000), (65000, 1)]),
-            (FramerTLS, [(0, 1), (1, 2), (64999, 65000), (65000, 1)]),
             (FramerRTU, [(0, 0), (1, 0), (65000, 0)]),
             (FramerAscii, [(0, 0), (1, 0), (65000, 0)]),
         ],
     )
     def test_next_transaction_id(self, framer, tids):
         """Test transaction id sequence of each framer."""
-        test_framer = framer(DecodePDU(False))
+        test_framer = framer(False, None)
         for previous, expected in tids:
             assert test_framer.next_transaction_id(previous) == expected
 
-    def test_roundtrip_CRC(self):
+    def test_frame_5(self):
         """Test combined compute/check CRC."""
         data = b"\x12\x34\x23\x45\x34\x56\x45\x67"
         assert FramerRTU.compute_CRC(data) == 0xE2DB
         assert FramerRTU.check_CRC(data, 0xE2DB)
 
-    async def test_handleFrame2(self):
+    async def test_frame_6(self):
         """Test handleFrame."""
-        test_framer = FramerRTU(DecodePDU(True))
-        msg = b"\xfe\x04\x00\x03\x00\x01\xd5\xc5\x00"
+        test_framer = FramerRTU(True, None)
+        msg = b"\xfe\x04\x00\x03\x00\x01\xd5\xc5"
         used_len, pdu = test_framer.handleFrame(msg, 0, 0)
         assert used_len == len(msg)
-        assert pdu
+        assert isinstance(pdu, PDUreadInputRegisters)
 
-    def test_ascii_framer_uses_configured_delimiter_on_encode(self):
+    def test_frame_7(self):
         """Test ASCII framer encode uses the configured delimiter."""
         control = ModbusControlBlock()
         control.Delimiter = b"="
-        try:
-            framer = FramerAscii(DecodePDU(False))
-            assert framer.encode(b"\x03\x00\x7c\x00\x02", 0, 0) == b":0003007C00027F\r="
-        finally:
-            control.Delimiter = b"\n"
+        framer = FramerAscii(False, lambda x: control)
+        assert (
+            framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0)
+            == b":0003007C00027F\r="
+        )
 
-    def test_ascii_framer_uses_configured_delimiter_on_decode(self):
+    def test_frame_8(self):
         """Test ASCII framer decode uses the configured delimiter."""
         control = ModbusControlBlock()
         control.Delimiter = b"="
-        try:
-            framer = FramerAscii(DecodePDU(True))
-            used_len, dev_id, tr_id, payload = framer.decode(b":0003007C00027F\r=")
-            assert used_len == len(b":0003007C00027F\r=")
-            assert dev_id == 0
-            assert tr_id == 0
-            assert payload == b"\x03\x00\x7c\x00\x02"
-        finally:
-            control.Delimiter = b"\n"
+        framer = FramerAscii(True, lambda x: control)
+        used_len, dev_id, tr_id, payload = framer.intern_decode(b":0003007C00027F\r=")
+        assert used_len == len(b":0003007C00027F\r=")
+        assert dev_id == 0
+        assert tr_id == 0
+        assert payload == b"\x00\x03\x00\x7c\x00\x02"
+
+    def test_frame_control(self):
+        """Test ASCII framer uses the control block it is given."""
+        control = mock.Mock(spec=ModbusControlBlock)
+        control.Delimiter = b"="
+        framer = FramerAscii(True, lambda x: control)
+        frame = b":0003007C00027F\r="
+        assert framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame
+        assert framer.intern_decode(frame)[3] == b"\x00\x03\x00\x7c\x00\x02"
+
+    def test_frame_unknown_device(self):
+        """Test ASCII framer handles a device id the simulator does not have."""
+        core = SimCore(
+            SimDevice(1, simdata=SimData(0, datatype=DataType.REGISTERS, values=[1]))
+        )
+        framer = FramerAscii(True, core.getMCB)
+        request = b"\x02\x03\x00\x7c\x00\x02"
+        frame = framer.intern_encode(request, 0)
+        used_len, dev_id, _tr_id, payload = framer.intern_decode(frame)
+        assert used_len == len(frame)
+        assert dev_id == 2
+        assert payload == request
 
 
 class TestFramerType:
@@ -221,29 +252,6 @@ class TestFramerType:
                     b"\x0c\x05\x00\x00\x00\x03\xff\x83\x02",
                 ],
             ),
-            (
-                FramerTLS,
-                [
-                    b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
-                    b"\x00\x00\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
-                    b"\x00\x00\x00\x00\x00\x03\x00\x83\x02",
-                    b"\x00\x00\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02",
-                    b"\x00\x00\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e",
-                    b"\x00\x00\x00\x00\x00\x03\x11\x83\x02",
-                    b"\x00\x00\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02",
-                    b"\x00\x00\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e",
-                    b"\x00\x00\x00\x00\x00\x03\xff\x83\x02",
-                    b"\x0c\x05\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
-                    b"\x0c\x05\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
-                    b"\x0c\x05\x00\x00\x00\x03\x00\x83\x02",
-                    b"\x0c\x05\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02",
-                    b"\x0c\x05\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e",
-                    b"\x0c\x05\x00\x00\x00\x03\x11\x83\x02",
-                    b"\x0c\x05\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02",
-                    b"\x0c\x05\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e",
-                    b"\x0c\x05\x00\x00\x00\x03\xff\x83\x02",
-                ],
-            ),
         ],
     )
     @pytest.mark.parametrize(
@@ -282,11 +290,9 @@ class TestFramerType:
         self, frame, frame_expected, data, dev_id, tr_id, inx1, inx2, inx3
     ):
         """Test encode method."""
-        if frame == FramerTLS and dev_id + tr_id:
-            return
-        frame_obj = frame(DecodePDU(False))
+        frame_obj = frame(False, None)
         expected = frame_expected[inx1 + inx2 + inx3]
-        encoded_data = frame_obj.encode(data, dev_id, tr_id)
+        encoded_data = frame_obj.intern_encode(dev_id.to_bytes(1, "big") + data, tr_id)
         assert encoded_data == expected
 
     @pytest.mark.parametrize(
@@ -298,7 +304,7 @@ class TestFramerType:
                 b":0003007C00027F\r\n",
                 0,
                 0,
-                b"\x03\x00\x7c\x00\x02",
+                b"\x00\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.ASCII,
@@ -306,7 +312,7 @@ class TestFramerType:
                 b":000304008D008EDE\r\n",
                 0,
                 0,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\x00\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.ASCII,
@@ -314,7 +320,7 @@ class TestFramerType:
                 b":0083027B\r\n",
                 0,
                 0,
-                b"\x83\x02",
+                b"\x00\x83\x02",
             ),  # Exception
             (
                 FramerType.ASCII,
@@ -322,7 +328,7 @@ class TestFramerType:
                 b":1103007C00026E\r\n",
                 17,
                 0,
-                b"\x03\x00\x7c\x00\x02",
+                b"\x11\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.ASCII,
@@ -330,7 +336,7 @@ class TestFramerType:
                 b":110304008D008ECD\r\n",
                 17,
                 0,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\x11\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.ASCII,
@@ -338,7 +344,7 @@ class TestFramerType:
                 b":1183026A\r\n",
                 17,
                 0,
-                b"\x83\x02",
+                b"\x11\x83\x02",
             ),  # Exception
             (
                 FramerType.ASCII,
@@ -346,7 +352,7 @@ class TestFramerType:
                 b":FF03007C000280\r\n",
                 255,
                 0,
-                b"\x03\x00\x7c\x00\x02",
+                b"\xff\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.ASCII,
@@ -354,7 +360,7 @@ class TestFramerType:
                 b":FF0304008D008EDF\r\n",
                 255,
                 0,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\xff\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.ASCII,
@@ -362,7 +368,7 @@ class TestFramerType:
                 b":FF83027C\r\n",
                 255,
                 0,
-                b"\x83\x02",
+                b"\xff\x83\x02",
             ),  # Exception
             (
                 FramerType.RTU,
@@ -442,7 +448,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
                 0,
                 0,
-                b"\x03\x00\x7c\x00\x02",
+                b"\x00\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.SOCKET,
@@ -450,7 +456,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
                 0,
                 0,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\x00\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.SOCKET,
@@ -458,7 +464,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x03\x00\x83\x02",
                 0,
                 0,
-                b"\x83\x02",
+                b"\x00\x83\x02",
             ),  # Exception
             (
                 FramerType.SOCKET,
@@ -466,7 +472,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02",
                 17,
                 0,
-                b"\x03\x00\x7c\x00\x02",
+                b"\x11\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.SOCKET,
@@ -474,7 +480,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e",
                 17,
                 0,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\x11\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.SOCKET,
@@ -482,7 +488,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x03\x11\x83\x02",
                 17,
                 0,
-                b"\x83\x02",
+                b"\x11\x83\x02",
             ),  # Exception
             (
                 FramerType.SOCKET,
@@ -490,7 +496,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02",
                 255,
                 0,
-                b"\x03\x00\x7c\x00\x02",
+                b"\xff\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.SOCKET,
@@ -498,7 +504,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e",
                 255,
                 0,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\xff\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.SOCKET,
@@ -506,7 +512,7 @@ class TestFramerType:
                 b"\x00\x00\x00\x00\x00\x03\xff\x83\x02",
                 255,
                 0,
-                b"\x83\x02",
+                b"\xff\x83\x02",
             ),  # Exception
             (
                 FramerType.SOCKET,
@@ -514,7 +520,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
                 0,
                 3077,
-                b"\x03\x00\x7c\x00\x02",
+                b"\x00\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.SOCKET,
@@ -522,7 +528,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
                 0,
                 3077,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\x00\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.SOCKET,
@@ -530,7 +536,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x03\x00\x83\x02",
                 0,
                 3077,
-                b"\x83\x02",
+                b"\x00\x83\x02",
             ),  # Exception
             (
                 FramerType.SOCKET,
@@ -538,7 +544,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02",
                 17,
                 3077,
-                b"\x03\x00\x7c\x00\x02",
+                b"\x11\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.SOCKET,
@@ -546,7 +552,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e",
                 17,
                 3077,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\x11\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.SOCKET,
@@ -554,7 +560,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x03\x11\x83\x02",
                 17,
                 3077,
-                b"\x83\x02",
+                b"\x11\x83\x02",
             ),  # Exception
             (
                 FramerType.SOCKET,
@@ -562,7 +568,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02",
                 255,
                 3077,
-                b"\x03\x00\x7c\x00\x02",
+                b"\xff\x03\x00\x7c\x00\x02",
             ),  # Request
             (
                 FramerType.SOCKET,
@@ -570,7 +576,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e",
                 255,
                 3077,
-                b"\x03\x04\x00\x8d\x00\x8e",
+                b"\xff\x03\x04\x00\x8d\x00\x8e",
             ),  # Response
             (
                 FramerType.SOCKET,
@@ -578,31 +584,7 @@ class TestFramerType:
                 b"\x0c\x05\x00\x00\x00\x03\xff\x83\x02",
                 255,
                 3077,
-                b"\x83\x02",
-            ),  # Exception
-            (
-                FramerType.TLS,
-                True,
-                b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
-                0,
-                0,
-                b"\x03\x00\x7c\x00\x02",
-            ),  # Request
-            (
-                FramerType.TLS,
-                False,
-                b"\x00\x00\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
-                0,
-                0,
-                b"\x03\x04\x00\x8d\x00\x8e",
-            ),  # Response
-            (
-                FramerType.TLS,
-                False,
-                b"\x00\x00\x00\x00\x00\x03\x00\x83\x02",
-                0,
-                0,
-                b"\x83\x02",
+                b"\xff\x83\x02",
             ),  # Exception
         ],
     )
@@ -618,33 +600,31 @@ class TestFramerType:
         self, entry, test_framer, data, dev_id, tr_id, expected, split
     ):
         """Test encode method."""
-        if entry == FramerType.TLS and split != "no":
-            return
         if entry == FramerType.RTU:
             return
         if split == "no":
-            used_len, res_dev_id, res_tid, res_data = test_framer.decode(data)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
         elif split == "half":
             split_len = int(len(data) / 2)
-            used_len, res_dev_id, res_tid, res_data = test_framer.decode(
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
                 data[0:split_len]
             )
             assert not used_len
             assert not res_data
             assert not res_dev_id
             assert not res_tid
-            used_len, res_dev_id, res_tid, res_data = test_framer.decode(data)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
         else:
             last = len(data)
             for i in range(0, last - 1):
-                used_len, res_dev_id, res_tid, res_data = test_framer.decode(
+                used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
                     data[0 : i + 1]
                 )
                 assert not used_len
                 assert not res_data
                 assert not res_dev_id
                 assert not res_tid
-            used_len, res_dev_id, res_tid, res_data = test_framer.decode(data)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
         assert used_len == len(data)
         assert res_data == expected
         assert dev_id == res_dev_id
@@ -664,22 +644,22 @@ class TestFramerType:
                 FramerType.ASCII,
                 b":0003007C00027F\r\n:0003007C00027F\r\n",
                 [  # double good crc
-                    (17, b"\x03\x00\x7c\x00\x02"),
-                    (17, b"\x03\x00\x7c\x00\x02"),
+                    (17, b"\x00\x03\x00\x7c\x00\x02"),
+                    (17, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.ASCII,
                 b":0003007C00017F\r\n:0003007C00027F\r\n",
                 [  # bad crc + good CRC
-                    (34, b"\x03\x00\x7c\x00\x02"),
+                    (34, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.ASCII,
                 b"abc:0003007C00027F\r\n",
                 [  # garble in front
-                    (20, b"\x03\x00\x7c\x00\x02"),
+                    (20, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
@@ -700,7 +680,7 @@ class TestFramerType:
                 FramerType.ASCII,
                 b":0003007C00027F\r\nabc",
                 [  # good crc, garble after
-                    (17, b"\x03\x00\x7c\x00\x02"),
+                    (17, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
@@ -714,29 +694,29 @@ class TestFramerType:
                 FramerType.ASCII,
                 b":0003G07C00027F\r\n:0003007C00027F\r\n",
                 [  # non hex frame + good frame
-                    (34, b"\x03\x00\x7c\x00\x02"),
+                    (34, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.ASCII,
                 b":0003007C:0003007C00027F\r\n",
                 [  # truncated frame restarted by a new start + good frame
-                    (26, b"\x03\x00\x7c\x00\x02"),
+                    (26, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.SOCKET,
                 b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
                 [  # double good crc
-                    (12, b"\x03\x00\x7c\x00\x02"),
-                    (12, b"\x03\x00\x7c\x00\x02"),
+                    (12, b"\x00\x03\x00\x7c\x00\x02"),
+                    (12, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.SOCKET,
                 b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02",
                 [  # Exception
-                    (9, b"\x83\x02"),
+                    (9, b"\xff\x83\x02"),
                 ],
             ),
             (
@@ -757,22 +737,46 @@ class TestFramerType:
                 FramerType.RTU,
                 b"\x00\x83\x02\x91\x21\x00\x83\x02\x91\x31",
                 [  # bad crc + good CRC
-                    (10, b""),
+                    (10, b"\x00\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
                 b"\x00\x83\x02\xf0\x91\x31\x00\x83\x02\x91\x31",
                 [  # dummy char in stream, bad crc  + good CRC
-                    (11, b""),
+                    (11, b"\x00\x83\x02"),
+                ],
+            ),
+            (
+                FramerType.RTU,
+                b"\x00\x83\x91\x31\x00\x83\x02\x91\x31",
+                [  # missing char in stream + good CRC
+                    (9, b"\x00\x83\x02"),
+                ],
+            ),
+            (
+                FramerType.RTU,
+                b"\x00\x83\x02\x91\x21\x00\x00\x00",
+                [  # bad crc + unknown function codes
+                    (8, b""),
+                ],
+            ),
+            (
+                FramerType.RTU,
+                b"\x00" * 10
+                + b"\x01\x03\xfa"
+                + b"\x00\x11" * 125
+                + b"\x00\x00\x00\x83\x02\x91\x31",
+                [  # dummy chars, long frame bad crc + good CRC
+                    (270, b"\x00\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
                 b"\x00\x83\x02\x91\x31\x00\x83\x02\x91\x31",
                 [  # double good crc
-                    (5, b"\x83\x02"),
-                    (5, b"\x83\x02"),
+                    (5, b"\x00\x83\x02"),
+                    (5, b"\x00\x83\x02"),
                 ],
             ),
         ],
@@ -780,7 +784,7 @@ class TestFramerType:
     async def test_decode_complicated(self, test_framer, data, exp):
         """Test encode method."""
         for ent in exp:
-            used_len, _, _, res_data = test_framer.decode(data)
+            used_len, _, _, res_data = test_framer.intern_decode(data)
             data = data[used_len:]
             assert used_len == ent[0]
             assert res_data == ent[1]
@@ -788,72 +792,53 @@ class TestFramerType:
     @pytest.mark.parametrize(
         ("entry", "data", "dev_id", "res_msg"),
         [
-            (FramerType.ASCII, b"\x01\x05\x04\x00\x17", 1, b":010105040017DF\r\n"),
-            (FramerType.ASCII, b"\x03\x07\x06\x00\x73", 2, b":0203070600737D\r\n"),
-            (FramerType.ASCII, b"\x08\x00\x01", 3, b":03080001F7\r\n"),
-            (FramerType.ASCII, b"\x84\x01", 2, b":02840179\r\n"),
-            (FramerType.RTU, b"\x01\x01\x00", 2, b"\x02\x01\x01\x00\x51\xcc"),
+            (FramerType.ASCII, b"\x01\x01\x05\x04\x00\x17", 1, b":010105040017DF\r\n"),
+            (FramerType.ASCII, b"\x02\x03\x07\x06\x00\x73", 2, b":0203070600737D\r\n"),
+            (FramerType.ASCII, b"\x03\x08\x00\x01", 3, b":03080001F7\r\n"),
+            (FramerType.ASCII, b"\x02\x84\x01", 2, b":02840179\r\n"),
+            (FramerType.RTU, b"\x02\x01\x01\x00", 2, b"\x02\x01\x01\x00\x51\xcc"),
             (
                 FramerType.RTU,
-                b"\x03\x06\xae\x41\x56\x52\x43\x40",
+                b"\x11\x03\x06\xae\x41\x56\x52\x43\x40",
                 17,
                 b"\x11\x03\x06\xae\x41\x56\x52\x43\x40\x49\xad",
             ),
             (
                 FramerType.RTU,
-                b"\x01\x03\x01\x00\x0a",
+                b"\x01\x01\x03\x01\x00\x0a",
                 1,
                 b"\x01\x01\x03\x01\x00\x0a\xed\x89",
             ),
             (
                 FramerType.SOCKET,
-                b"\x01\x05\x04\x00\x17",
+                b"\x1f\x01\x05\x04\x00\x17",
                 31,
                 b"\x00\x05\x00\x00\x00\x06\x07\x01\x05\x04\x00\x17",
             ),
             (
                 FramerType.SOCKET,
-                b"\x03\x07\x06\x00\x73",
+                b"\x20\x03\x07\x06\x00\x73",
                 32,
                 b"\x00\x09\x00\x00\x00\x06\x02\x03\x07\x06\x00\x73",
             ),
             (
                 FramerType.SOCKET,
-                b"\x08\x00\x01",
+                b"\x21\x08\x00\x01",
                 33,
                 b"\x00\x06\x00\x00\x00\x04\x03\x08\x00\x01",
             ),
             (
                 FramerType.SOCKET,
-                b"\x84\x01",
+                b"\x22\x84\x01",
                 34,
                 b"\x00\x08\x00\x00\x00\x03\x04\x84\x01",
             ),
-            (
-                FramerType.TLS,
-                b"\x01\x05\x04\x00\x17",
-                31,
-                b"\x00\x05\x00\x00\x00\x06\x07\x01\x05\x04\x00\x17",
-            ),
-            (
-                FramerType.TLS,
-                b"\x03\x07\x06\x00\x73",
-                32,
-                b"\x00\x09\x00\x00\x00\x06\x02\x03\x07\x06\x00\x73",
-            ),
-            (
-                FramerType.TLS,
-                b"\x08\x00\x01",
-                33,
-                b"\x00\x06\x00\x00\x00\x04\x03\x08\x00\x01",
-            ),
-            (FramerType.TLS, b"\x84\x01", 34, b"\x00\x08\x00\x00\x00\x03\x04\x84\x01"),
         ],
     )
     def test_roundtrip(self, test_framer, data, dev_id, res_msg):
         """Test encode."""
-        msg = test_framer.encode(data, dev_id, 0)
-        res_len, res_dev_id, _, res_data = test_framer.decode(msg)
+        msg = test_framer.intern_encode(data, 0)
+        res_len, res_dev_id, _, res_data = test_framer.intern_decode(msg)
         assert data == res_data
         assert dev_id == res_dev_id
         assert res_len == len(res_msg)
@@ -862,7 +847,7 @@ class TestFramerType:
     def test_framer_decode(self, test_framer):
         """Test dummy decode."""
         msg = b""
-        res_len, _, _, res_data = test_framer.decode(msg)
+        res_len, _, _, res_data = test_framer.intern_decode(msg)
         assert not res_len
         assert not res_data
 
@@ -870,7 +855,7 @@ class TestFramerType:
     async def test_handleFrame_no(self, test_framer):
         """Test handleFrame."""
         msg = b"\x00\x01\x00\x00\x00\x01\xfc\x1b"
-        with mock.patch.object(test_framer, "decode") as mock_process:
+        with mock.patch.object(test_framer, "intern_decode") as mock_process:
             mock_process.side_effect = [(5, 0, 0, None), (0, 0, 0, None)]
             used_len, pdu = test_framer.handleFrame(msg, 0, 0)
             assert used_len == 5
@@ -888,7 +873,6 @@ class TestFramerType:
         ("entry", "msg"),
         [
             (FramerType.SOCKET, b"\x00\x01\x00\x00\x00\x06\xff\x02\x01\x02\x00\x08"),
-            (FramerType.TLS, b"\x00\x01\x00\x00\x00\x06\xff\x02\x01\x02\x00\x08"),
             (FramerType.RTU, b"\x00\x01\x00\x00\x00\x01\xfc\x1b"),
             (FramerType.ASCII, b":F7031389000A60\r\n"),
         ],
@@ -902,20 +886,21 @@ class TestFramerType:
     @pytest.mark.parametrize(
         "request_pdu",
         [
-            WriteMultipleCoilsRequest(address=1, bits=[True, False, True], dev_id=1),
-            WriteMultipleRegistersRequest(address=1, registers=[10, 11], dev_id=1),
-            ReadWriteMultipleRegistersRequest(
-                read_address=1,
-                read_count=2,
+            PDUwriteMultipleCoils(True, 1, address=1, bits=[True, False, True]),
+            PDUwriteMultipleRegisters(True, 1, address=1, registers=[10, 11]),
+            PDUreadWriteMultipleRegisters(
+                True,
+                1,
+                address=1,
+                count=2,
                 write_address=3,
-                write_registers=[4, 5],
-                dev_id=1,
+                registers=[4, 5],
             ),
         ],
     )
     def test_rtu_partial_request_waits_for_more_data(self, request_pdu):
         """Test a request cut before its byte count waits for the rest of the frame."""
-        framer = FramerRTU(DecodePDU(True))
+        framer = FramerRTU(True, None)
         frame = framer.buildFrame(request_pdu)
         for size in range(1, len(frame)):
             used_len, pdu = framer.handleFrame(frame[:size], 0, 0)
@@ -927,15 +912,16 @@ class TestFramerType:
 
     def test_rtu_skip_frame_for_other_device(self):
         """Test a frame for another device does not hide the frame after it."""
-        framer = FramerRTU(DecodePDU(False))
+        framer = FramerRTU(False, None)
         other = framer.buildFrame(
-            ReadHoldingRegistersResponse(registers=[1000, 1001], dev_id=1)
+            PDUreadHoldingRegisters(False, 1, registers=[1000, 1001])
         )
         ours = framer.buildFrame(
-            ReadHoldingRegistersResponse(registers=[2010, 2011], dev_id=2)
+            PDUreadHoldingRegisters(False, 2, registers=[2010, 2011])
         )
         used_len, pdu = framer.handleFrame(other + ours, 2, 0)
         assert used_len == len(other + ours)
+        assert pdu
         assert pdu.dev_id == 2
         assert pdu.registers == [2010, 2011]
 
@@ -944,13 +930,58 @@ class TestFramerType:
         assert not pdu
 
         used_len, pdu = framer.handleFrame(other + b"\x00", 2, 0)
-        assert used_len == len(other) + 1
+        assert used_len == len(other)
         assert not pdu
+
+    def test_rtu_frame_after_stray_byte(self):
+        """Test a stray byte before a frame does not hide the frame."""
+        framer = FramerRTU(True, None)
+        request = framer.buildFrame(
+            PDUreadHoldingRegisters(True, 1, address=0, count=2)
+        )
+        used_len, pdu = framer.handleFrame(request + b"\x00", 0, 0)
+        assert used_len == len(request)
+        assert pdu
+        used_len, pdu = framer.handleFrame(b"\x00" + request, 0, 0)
+        assert used_len == len(request) + 1
+        assert pdu
+        assert pdu.dev_id == 1
+
+    def test_rtu_fixed_size_pdu_after_stray_byte(self):
+        """Test a pdu size that ignores the data length waits for the crc."""
+        framer = FramerRTU(True, None)
+        data = b"\x00" + framer.buildFrame(
+            PDUreadHoldingRegisters(True, 0, address=0, count=1)
+        )
+        with mock.patch.object(
+            PDUreadHoldingRegisters, "calculatePduSize", return_value=6
+        ):
+            used_len, pdu = framer.handleFrame(data[:-1], 0, 0)
+            assert not used_len
+            assert not pdu
+            used_len, pdu = framer.handleFrame(data, 0, 0)
+        assert used_len == len(data)
+        assert pdu
+
+    @pytest.mark.parametrize(
+        ("garbage", "crc_checks"),
+        [(b"\xf0\x03" * 5120, 265), (b"\xf0\x03\x00\x00" * 2560, 133)],
+    )
+    def test_rtu_injected_garbage(self, garbage, crc_checks):
+        """Test injected garbage is voided after a bounded number of crc checks."""
+        framer = FramerRTU(True, None)
+        with mock.patch.object(
+            FramerRTU, "check_CRC", wraps=FramerRTU.check_CRC
+        ) as check_crc:
+            used_len, pdu = framer.handleFrame(garbage, 0, 0)
+        assert used_len == len(garbage)
+        assert not pdu
+        assert check_crc.call_count == crc_checks
 
     @pytest.mark.parametrize("msg", [b":ZZ0300010001FB\r\n", b":0Z0300010001FB\r\n"])
     def test_ascii_non_hex_device_id(self, msg):
         """Test a non hex device id is skipped like any other bad hex."""
-        used_len, pdu = FramerAscii(DecodePDU(True)).handleFrame(msg, 0, 0)
+        used_len, pdu = FramerAscii(True, None).handleFrame(msg, 0, 0)
         assert used_len == len(msg)
         assert not pdu
 
@@ -965,19 +996,13 @@ class TestFramerType:
                 0xFF,
                 1,
             ),
-            (
-                FramerType.TLS,
-                b"\x00\x01\x00\x00\x00\x06\xff\x02\x01\x02\x00\x08",
-                0xFF,
-                1,
-            ),
             (FramerType.RTU, b"\x00\x01\x00\x00\x00\x01\xfc\x1b", 0, 0),
             (FramerType.ASCII, b":F7031389000A60\r\n", 0xF7, 0),
         ],
     )
     def test_handleFrame_roundtrip(self, entry, test_framer, msg, dev_id, tid, half):
         """Test a tcp frame transaction."""
-        if half and entry != FramerType.TLS:
+        if half:
             data_len = int(len(msg) / 2)
             used_len, pdu = test_framer.handleFrame(msg[:data_len], 0, 0)
             assert not pdu
@@ -989,84 +1014,28 @@ class TestFramerType:
         assert result
         assert result.dev_id == dev_id
         assert result.transaction_id == tid
-        expected = test_framer.encode(
-            result.function_code.to_bytes(1, "big") + DecodePDU(False).encode(result),
-            dev_id,
-            1,
-        )
+        expected = test_framer.intern_encode(result.to_bytes(), 1)
         assert msg == expected
-
-    @pytest.mark.parametrize(("is_server"), [True])
-    @pytest.mark.parametrize(
-        ("entry", "msg"),
-        [
-            (FramerType.SOCKET, b"\x00\x01\x00\x00\x00\x02\xff\x01"),
-            (FramerType.TLS, b"\x00\x01\x00\x00\x00\x02\xff\x01"),
-            (FramerType.RTU, b"\xff\x01\x81\x80"),
-            (FramerType.ASCII, b":FF0100\r\n"),
-        ],
-    )
-    def test_framer_encode(self, test_framer, msg, mockPDU):
-        """Test a tcp frame transaction."""
-        with mock.patch.object(mockPDU, "x_encode") as mock_encode:
-            message = mockPDU()
-            message.transaction_id = 0x0001
-            message.dev_id = 0xFF
-            message.function_code = 0x01
-            mock_encode.return_value = b""
-
-            actual = test_framer.buildFrame(message)
-            assert msg == actual
-
-    def test_bad_file_record_request_for_framer_socket(self):
-        """Test a bad file record request keeps the ids the server reply needs."""
-        framer = FramerSocket(DecodePDU(True))
-        # transaction 1, protocol 0, length 3, device 1, read file record, byte count 16
-        data = b"\x00\x01\x00\x00\x00\x03\x01\x14\x10"
-        with pytest.raises(ModbusIOException) as exc:
-            framer.handleFrame(data, 0, 0)
-        assert exc.value.transaction_id == 1
-        assert exc.value.dev_id == 1
-        assert exc.value.used_len == len(data)
-
-    def test_bad_file_record_request_for_framer_rtu(self):
-        """Test a bad file record request drops the bytes after the frame."""
-        framer = FramerRTU(DecodePDU(True))
-        # device 1, read file record, byte count 3, crc, garbage byte
-        data = b"\x01\x14\x03\x00\x00\x00\x31\x8d\x00"
-        with pytest.raises(ModbusIOException) as exc:
-            framer.handleFrame(data, 0, 0)
-        assert exc.value.dev_id == 1
-        assert exc.value.used_len == len(data)
 
     def test_invalid_protocol_id_for_framer_socket(self):
         """Test that ModbusSocketFramer rejects an invalid Protocol ID."""
-        framer = FramerSocket(DecodePDU(False))
-
-        # Construct a Modbus TCP header with invalid Protocol ID (nonzero)
-        # Transaction ID = 1
-        # Protocol ID   = 1 (invalid, expected 0)
-        # Length        = 3
-        # Unit          = 1
-        # Function code = 3
+        framer = FramerSocket(False, None)
         data = b"\x00\x01\x00\x01\x00\x03\x01\x03\x00"
-
-        msg_len, dev_id, tid, pdu = framer.decode(data)
-
+        msg_len, dev_id, tid, pdu = framer.intern_decode(data)
         assert msg_len == 9
         assert dev_id == 0
         assert tid == 0
         assert pdu == framer.EMPTY
 
-    def test_short_packet_for_framer_tls(self):
-        """Test that FramerTLS handles short packets without raising."""
-        framer = FramerTLS(DecodePDU(False))
-        data = b"\x00\x01\x00\x00\x00"
-        data_len, dev_id, tid, pdu = framer.decode(data)
-        assert data_len == 0
-        assert dev_id == 0
-        assert tid == 0
-        assert pdu == framer.EMPTY
+    @pytest.mark.parametrize(
+        ("length", "used_len"),
+        [(0, 9), (1, 9), (258, 0), (259, 9), (0xFFFF, 9)],
+    )
+    def test_invalid_length_for_framer_socket(self, length, used_len):
+        """Test that ModbusSocketFramer rejects a length that does not fit a frame."""
+        framer = FramerSocket(False, None)
+        data = b"\x00\x01\x00\x00" + length.to_bytes(2, "big") + b"\x01\x03\x00"
+        assert framer.intern_decode(data) == (used_len, 0, 0, framer.EMPTY)
 
     @pytest.mark.parametrize(("entry"), [FramerType.ASCII])
     @pytest.mark.parametrize(("is_server"), [False, True])

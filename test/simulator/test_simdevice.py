@@ -4,10 +4,15 @@ from typing import cast
 
 import pytest
 
-from pymodbus import ModbusDeviceIdentification
-from pymodbus.simulator import DataType, SimData, SimDevice
+from pymodbus import (
+    DataType,
+    ModbusControlBlock,
+    ModbusDeviceIdentification,
+    SimData,
+    SimDevice,
+)
 from pymodbus.simulator.simdevice import SimRegs
-from pymodbus.simulator.simruntime import SimUtils
+from pymodbus.simulator.simutils import SimUtils
 
 
 class TestSimDevice:
@@ -39,6 +44,26 @@ class TestSimDevice:
     simdata2 = SimData(1, datatype=DataType.INT16, values=16)
     simdata3 = SimData(10, datatype=DataType.BITS, values=16)
 
+    def test_simdevice_default_mcb(self):
+        """Default is None, meaning the builtin control block."""
+        assert SimDevice(1, self.simdata1).mcb is None
+        assert SimDevice(1, self.simdata1, mcb=None).mcb is None
+
+    def test_simdevice_custom_mcb(self):
+        """Keep the supplied block and the existing positional arguments."""
+        identity = ModbusDeviceIdentification()
+        control = ModbusControlBlock(identity)
+        device = SimDevice(1, self.simdata1, False, self.my_action, mcb=control)
+        assert device.mcb
+        assert isinstance(device.mcb, ModbusControlBlock)
+        assert device.mcb.identity == identity
+        assert device.action == self.my_action
+
+    def test_simdevice_invalid_mcb(self):
+        """Reject an invalid control block at construction."""
+        with pytest.raises(TypeError, match="mcb= must be a ModbusControlBlock"):
+            SimDevice(1, self.simdata1, mcb=cast(ModbusControlBlock, False))
+
     @pytest.mark.parametrize(
         "kwargs",
         [
@@ -46,7 +71,6 @@ class TestSimDevice:
             {"id": 0, "simdata": ([simdata3], [simdata3], [simdata1], [simdata3])},
             {"id": 0, "simdata": simdata2},
             {"id": 0, "simdata": [simdata2, simdata1]},
-            {"id": 0, "simdata": [simdata1], "identity": ModbusDeviceIdentification()},
         ],
     )
     def test_simdevice_instanciate(self, kwargs):
@@ -508,3 +532,71 @@ class TestSimDevice:
             flags * count * data_count + [DataType.INVALID],
         )
         assert lists == result
+
+    def test_simdevice_adjacent_bits_block(self):
+        """Test adjacent bit entries do not overlap."""
+        regs = [SimData(0, values=[0] * 4, datatype=DataType.REGISTERS)]
+        bits = [
+            SimData(0, count=4, values=True, datatype=DataType.BITS),
+            SimData(4, count=4, values=True, datatype=DataType.BITS),
+        ]
+        sd = SimDevice(id=1, simdata=(bits, bits, regs, regs))
+        assert cast(dict[str, SimRegs], sd.build_device())["c"][1][0] == 0xFF
+
+    @pytest.mark.parametrize(
+        "block",
+        [
+            [
+                SimData(0, count=4, values=1, datatype=DataType.REGISTERS),
+                SimData(100, count=10, values=2, datatype=DataType.REGISTERS),
+                SimData(105, count=10, values=3, datatype=DataType.REGISTERS),
+            ],
+            [
+                SimData(0, count=2, values="ABCD", datatype=DataType.STRING),
+                SimData(3, values=1, datatype=DataType.REGISTERS),
+            ],
+        ],
+    )
+    def test_simdevice_overlap(self, block):
+        """Test real overlaps are detected."""
+        with pytest.raises(TypeError, match="overlapping"):
+            SimDevice(id=1, simdata=block)
+
+    def test_simdevice_adjacent_string(self):
+        """Test string followed by register does not overlap."""
+        SimDevice(
+            id=1,
+            simdata=[
+                SimData(0, count=2, values="ABCD", datatype=DataType.STRING),
+                SimData(4, values=1, datatype=DataType.REGISTERS),
+            ],
+        )
+
+    @pytest.mark.parametrize(
+        ("block", "result"),
+        [
+            ([], (0, [0], [DataType.INVALID])),
+            (
+                ([], [], [], []),
+                {
+                    "c": (0, [0], [DataType.INVALID]),
+                    "d": (0, [0], [DataType.INVALID]),
+                    "h": (0, [0], [DataType.INVALID]),
+                    "i": (0, [0], [DataType.INVALID]),
+                },
+            ),
+            (
+                ([], [], [SimData(0, values=7, datatype=DataType.REGISTERS)], []),
+                {
+                    "c": (0, [0], [DataType.INVALID]),
+                    "d": (0, [0], [DataType.INVALID]),
+                    "h": (0, [7, 0], [DataType.REGISTERS, DataType.INVALID]),
+                    "i": (0, [0], [DataType.INVALID]),
+                },
+            ),
+        ],
+    )
+    def test_simdevice_empty_block(self, block, result):
+        """Test empty blocks build to a single invalid entry."""
+        sd = SimDevice(id=1, simdata=block)
+        assert sd.build_device() == result

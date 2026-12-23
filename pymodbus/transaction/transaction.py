@@ -6,11 +6,12 @@ import asyncio
 from collections.abc import Callable
 from threading import RLock
 from time import monotonic
+from typing import Any
 
 from ..exceptions import ConnectionException, ModbusIOException
-from ..framer import FramerBase
+from ..framer.base import FramerBase
 from ..logging import Log
-from ..pdu import ModbusPDU
+from ..pdu import ModbusPdu
 from ..transport import CommParams, CommType, ModbusProtocol
 
 
@@ -40,9 +41,9 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         retries: int,
         is_server: bool,
         trace_packet: Callable[[bool, bytes], bytes] | None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None,
         trace_connect: Callable[[bool], None] | None,
-        sync_client=None,
+        sync_client: Any = None,
     ) -> None:
         """Initialize an instance of the ModbusTransactionManager."""
         self.is_sync = bool(sync_client)
@@ -65,19 +66,19 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         else:
             self._lock = asyncio.Lock()
             self.low_level_send = self.send
-            self.response_future: asyncio.Future = asyncio.Future()
+            self.response_future: asyncio.Future[ModbusPdu] = asyncio.Future()
             self.cancelled_requests: dict[
-                tuple[int, int], tuple[asyncio.Future, float]
+                tuple[int, int], tuple[asyncio.Future[ModbusPdu], float]
             ] = {}
-            self.last_pdu: ModbusPDU | None = None
-            self.last_addr: tuple | None = None
+            self.last_pdu: ModbusPdu | None = None
+            self.last_addr: tuple[Any, ...] | None = None
 
     def dummy_trace_packet(self, sending: bool, data: bytes) -> bytes:
         """Do dummy trace."""
         _ = sending
         return data
 
-    def dummy_trace_pdu(self, sending: bool, pdu: ModbusPDU) -> ModbusPDU:
+    def dummy_trace_pdu(self, sending: bool, pdu: ModbusPdu) -> ModbusPdu:
         """Do dummy trace."""
         _ = sending
         return pdu
@@ -86,7 +87,30 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         """Do dummy trace."""
         _ = connect
 
-    def sync_get_response(self, dev_id, tid) -> ModbusPDU:
+    def _next_pdu(
+        self, data: bytes, dev_id: int, tid: int
+    ) -> tuple[int, ModbusPdu | None]:
+        """Return next PDU, responses with another function code are skipped."""
+        used_len = 0
+        while used_len < len(data):
+            frame_len, pdu = self.framer.handleFrame(
+                self.trace_packet(False, data[used_len:]), dev_id, tid
+            )
+            used_len += frame_len
+            if not pdu:
+                break
+            response = self.trace_pdu(False, pdu)
+            if (
+                not self.request_function_code
+                or (pdu.function_code & 0x7F) == self.request_function_code
+            ):
+                return used_len, response
+            Log.error(
+                f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
+            )
+        return used_len, None
+
+    def sync_get_response(self, dev_id: int, tid: int) -> ModbusPdu:
         """Receive until PDU is correct or timeout."""
         databuffer = b""
         deadline = monotonic() + self.comm_params.timeout_connect
@@ -116,18 +140,16 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     continue
 
             databuffer += data
-            used_len, pdu = self.framer.handleFrame(
-                self.trace_packet(False, databuffer), dev_id, tid
-            )
+            used_len, pdu = self._next_pdu(databuffer, dev_id, tid)
             databuffer = databuffer[used_len:]
             if pdu:
-                return self.trace_pdu(False, pdu)
+                return pdu
             if monotonic() >= deadline:
                 raise asyncio.exceptions.TimeoutError()
 
     @staticmethod
     def _io_exception_from_request(
-        message: str, request: ModbusPDU
+        message: str, request: ModbusPdu
     ) -> ModbusIOException:
         """Build ModbusIOException from an outstanding request."""
         return ModbusIOException(
@@ -137,7 +159,12 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             dev_id=request.dev_id,
         )
 
-    def _no_response(self, request: ModbusPDU) -> ModbusIOException:
+    def set_max_no_responses(self, max_count: int) -> None:
+        """Set limit for aborted requests, requests already aborted still count."""
+        self.count_until_disconnect += max_count - self.max_until_disconnect
+        self.max_until_disconnect = max_count
+
+    def _no_response(self, request: ModbusPdu) -> ModbusIOException:
         """Count a request that got no response, and build the exception to raise."""
         if self.count_until_disconnect < 0:
             if self.comm_params.comm_type != CommType.SERIAL:
@@ -151,7 +178,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         Log.error(txt)
         return self._io_exception_from_request(txt, request)
 
-    def sync_execute(self, no_response_expected: bool, request: ModbusPDU) -> ModbusPDU:
+    def sync_execute(self, no_response_expected: bool, request: ModbusPdu) -> ModbusPdu:
         """Execute requests asynchronously.
 
         REMARK: this method is identical to execute, apart from the lock and sync_receive.
@@ -173,7 +200,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                         request.dev_id, request.transaction_id
                     )
                     self.count_until_disconnect = self.max_until_disconnect
-                    if response.dev_id != request.dev_id:
+                    if request.dev_id and response.dev_id != request.dev_id:
                         raise self._io_exception_from_request(
                             f"ERROR: request uses device id={request.dev_id} but received {response.dev_id}.",
                             request,
@@ -183,7 +210,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                             f"ERROR: request uses transaction id={request.transaction_id} but received {response.transaction_id}.",
                             request,
                         )
-                    response.retries = count_retries
                     return response
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
@@ -199,8 +225,8 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 )
 
     async def execute(
-        self, no_response_expected: bool, request: ModbusPDU
-    ) -> ModbusPDU:
+        self, no_response_expected: bool, request: ModbusPdu
+    ) -> ModbusPdu:
         """Execute requests asynchronously.
 
         REMARK: this method is identical to sync_execute, apart from the lock, try/except
@@ -221,7 +247,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 if no_response_expected:
                     return None  # type: ignore[return-value]
                 try:
-                    response: ModbusPDU = await asyncio.wait_for(
+                    response: ModbusPdu = await asyncio.wait_for(
                         self.response_future, timeout=self.comm_params.timeout_connect
                     )
                     self.count_until_disconnect = self.max_until_disconnect
@@ -240,7 +266,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                             f"ERROR: request uses transaction id={request.transaction_id} but received {response.transaction_id}.",
                             request,
                         )
-                    response.retries = count_retries
                     return response
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
@@ -259,7 +284,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     raise
             raise self._no_response(request)
 
-    def pdu_send(self, pdu: ModbusPDU, addr: tuple | None = None) -> None:
+    def pdu_send(self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None) -> None:
         """Build byte stream and send."""
         if not self.is_server:
             self.request_dev_id = pdu.dev_id
@@ -270,8 +295,9 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             self.sent_buffer = packet
         self.low_level_send(self.trace_packet(True, packet), addr=addr)
 
-    def callback_new_connection(self):
+    def callback_new_connection(self) -> ModbusProtocol:
         """Call when listener receive new connection request."""
+        return self
 
     def callback_connected(self) -> None:
         """Call when connection is successful."""
@@ -283,16 +309,14 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         """Call when connection is lost."""
         self.trace_connect(False)
 
-    def callback_data(self, data: bytes, addr: tuple | None = None) -> int:
+    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
         self.last_pdu = self.last_addr = None
-        used_len, pdu = self.framer.handleFrame(
-            self.trace_packet(False, data),
-            self.request_dev_id,
-            self.request_transaction_id,
+        used_len, pdu = self._next_pdu(
+            data, self.request_dev_id, self.request_transaction_id
         )
         if pdu:
-            self.last_pdu = self.trace_pdu(False, pdu)
+            self.last_pdu = pdu
             self.last_addr = addr
             if not self.is_server:
                 if (
@@ -302,13 +326,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 ):
                     Log.warning(
                         "ERROR: received pdu without a corresponding request, IGNORING"
-                    )
-                elif (
-                    self.request_function_code
-                    and (pdu.function_code & 0x7F) != self.request_function_code
-                ):
-                    Log.error(
-                        f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
                     )
                 else:
                     self.response_future.set_result(self.last_pdu)

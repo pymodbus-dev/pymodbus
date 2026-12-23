@@ -36,7 +36,7 @@ as well as the
 `API_changes <https://github.com/pymodbus-dev/pymodbus/blob/dev/API_changes.rst>`_
 files.
 
-Current release is `3.16.3 <https://github.com/pymodbus-dev/pymodbus/releases/tag/v3.16.3>`_.
+Current release is `3.17.0 <https://github.com/pymodbus-dev/pymodbus/releases/tag/v3.17.0>`_.
 
 Bleeding edge (not released) is `dev <https://github.com/pymodbus-dev/pymodbus/tree/dev>`_.
 
@@ -66,9 +66,9 @@ Common features
 * Support all standard frames: socket, rtu, rtu-over-tcp, tcp and ascii
 * Does not have third party dependencies, apart from pyserial (optional)
 * Very lightweight project
-* Requires Python >= 3.10
+* Requires Python >= 3.11
 * Thorough test suite, that test all corners of the library (100% test coverage)
-* Automatically tested on Windows, Linux and MacOS combined with python 3.10 - 3.14
+* Automatically tested on Windows, Linux and MacOS combined with python 3.11 - 3.15
 * Strongly typed API (py.typed present)
 
 The modbus protocol specification: Modbus_Application_Protocol_V1_1b3.pdf can be found on
@@ -247,7 +247,7 @@ For those of you who just want to get started quickly, here you go::
     client = ModbusTcpClient('MyDevice.lan')
     client.connect()
     client.write_coil(1, True)
-    result = client.read_coils(1,1)
+    result = client.read_coils(1, count=1)
     print(result.bits[0])
     client.close()
 

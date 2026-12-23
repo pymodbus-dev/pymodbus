@@ -6,9 +6,9 @@ import socket
 import ssl
 from collections.abc import Callable
 
-from ..framer import FramerType
+from ..framer.base import FramerType
 from ..logging import Log
-from ..pdu import ModbusPDU
+from ..pdu import ModbusPdu
 from ..transport import CommParams, CommType
 from .tcp import AsyncModbusTcpClient, ModbusTcpClient
 
@@ -62,7 +62,7 @@ class AsyncModbusTlsClient(AsyncModbusTcpClient):
         host: str,
         *,
         sslctx: ssl.SSLContext = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
-        framer: FramerType = FramerType.TLS,
+        framer: FramerType = FramerType.SOCKET,
         port: int = 802,
         name: str = "comm",
         source_address: tuple[str, int] | None = None,
@@ -71,12 +71,10 @@ class AsyncModbusTlsClient(AsyncModbusTcpClient):
         timeout: float = 3,
         retries: int = 3,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None = None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
     ):
         """Initialize Asyncio Modbus TLS Client."""
-        if framer not in [FramerType.TLS]:
-            raise TypeError("Only FramerType TLS allowed.")
         self.comm_params = CommParams(
             comm_type=CommType.TLS,
             host=host,
@@ -138,12 +136,15 @@ class ModbusTlsClient(ModbusTcpClient):
     Please refer to :ref:`Pymodbus internals` for advanced usage.
     """
 
+    # The TLS client keeps its sync communication code for now.
+    _run_async = False
+
     def __init__(
         self,
         host: str,
         *,
         sslctx: ssl.SSLContext = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
-        framer: FramerType = FramerType.TLS,
+        framer: FramerType = FramerType.SOCKET,
         port: int = 802,
         name: str = "comm",
         source_address: tuple[str, int] | None = None,
@@ -152,12 +153,10 @@ class ModbusTlsClient(ModbusTcpClient):
         timeout: float = 3,
         retries: int = 3,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None = None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
     ):
         """Initialize Modbus TLS Client."""
-        if framer not in [FramerType.TLS]:
-            raise TypeError("Only FramerType TLS allowed.")
         self.comm_params = CommParams(
             comm_type=CommType.TLS,
             host=host,
@@ -183,7 +182,7 @@ class ModbusTlsClient(ModbusTcpClient):
         """Connect internal."""
         return self.socket is not None
 
-    def connect(self):
+    def connect(self) -> bool:
         """Connect to the modbus tls server."""
         if self.socket:
             return True
@@ -191,7 +190,9 @@ class ModbusTlsClient(ModbusTcpClient):
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             if self.comm_params.source_address:
                 sock.bind(self.comm_params.source_address)
-            self.socket = self.comm_params.sslctx.wrap_socket(sock, server_side=False)  # type: ignore[union-attr]
+            self.socket = self.comm_params.sslctx.wrap_socket(  # type: ignore[union-attr]
+                sock, server_side=False, server_hostname=self.comm_params.host
+            )
             self.socket.settimeout(self.comm_params.timeout_connect)
             self.socket.connect((self.comm_params.host, self.comm_params.port))
         except OSError as msg:
@@ -204,7 +205,7 @@ class ModbusTlsClient(ModbusTcpClient):
             self.close()
         return self.socket is not None
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return string representation."""
         return (
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "

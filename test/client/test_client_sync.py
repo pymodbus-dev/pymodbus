@@ -14,11 +14,7 @@ from pymodbus.client import (
     ModbusUdpClient,
 )
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer import (
-    FramerAscii,
-    FramerRTU,
-    FramerTLS,
-)
+from pymodbus.framer.base import FramerAscii, FramerRTU, FramerSocket
 
 
 # ---------------------------------------------------------------------------#
@@ -29,11 +25,13 @@ from pymodbus.framer import (
 class TestSyncClientUdp:
     """Unittest for the pymodbus.client module."""
 
+    @mock.patch.object(ModbusUdpClient, "_run_async", False)
     def test_basic_syn_udp_bind(self):
         """Test the basic methods for the udp sync client."""
         client = ModbusUdpClient("127.0.0.1", source_address=("", 4096))
         client.connect()
 
+    @mock.patch.object(ModbusUdpClient, "_run_async", False)
     def test_basic_syn_udp_client(self, mockSocket):
         """Test the basic methods for the udp sync client."""
         # receive/send
@@ -59,6 +57,7 @@ class TestSyncClientUdp:
         client = ModbusUdpClient("127.0.0.1")
         assert client.is_socket_open()
 
+    @mock.patch.object(ModbusUdpClient, "_run_async", False)
     def test_udp_client_close_releases_socket(self):
         """Test the udp client close method releases the socket."""
         client = ModbusUdpClient("127.0.0.1")
@@ -88,6 +87,7 @@ class TestSyncClientUdp:
         assert client.recv(0) == b""
         assert client.recv(4) == b"\x00" * 4
 
+    @mock.patch.object(ModbusUdpClient, "_run_async", False)
     def test_udp_client_recv_duplicate(self, mockSocket):
         """Test the udp client receive method."""
         test_msg = b"\x00\x01\x00\x00\x00\x05\x01\x04\x02\x00\x03"
@@ -120,6 +120,7 @@ class TestSyncClientTcp:
         client = ModbusTcpClient("127.0.0.1")
         assert client
 
+    @mock.patch.object(ModbusTcpClient, "_run_async", False)
     @mock.patch("pymodbus.client.tcp.select")
     def test_basic_syn_tcp_client(self, mock_select, mockSocket):
         """Test the basic methods for the tcp sync client."""
@@ -159,6 +160,7 @@ class TestSyncClientTcp:
         assert not client.send(b"")
         assert client.send(b"1234") == 4
 
+    @mock.patch.object(ModbusTcpClient, "_run_async", False)
     def test_tcp_client_send_drops_socket_on_os_error(self):
         """Test that a socket the OS tore down is not left in place as connected."""
         client = ModbusTcpClient("127.0.0.1")
@@ -170,6 +172,7 @@ class TestSyncClientTcp:
         assert not client.connected
         assert client.socket is None
 
+    @mock.patch.object(ModbusTcpClient, "_run_async", False)
     def test_tcp_client_send_keeps_socket_on_transient_error(self):
         """Test that a transient write error leaves a healthy socket in place."""
         client = ModbusTcpClient("127.0.0.1")
@@ -241,7 +244,7 @@ class TestSyncClientTls:
         # default SSLContext
         client = ModbusTlsClient("127.0.0.1")
         assert client
-        assert isinstance(client.framer, FramerTLS)
+        assert isinstance(client.framer, FramerSocket)
         assert client.comm_params.sslctx
 
     @mock.patch("pymodbus.client.tcp.select")
@@ -531,7 +534,7 @@ class TestSyncClientSerial:
         x.mock_prepare_receive(b"\x41\x56\x52\x43\x40\x49")
         x.mock_prepare_receive(b"\xad")
         client.socket = x  # type: ignore[assignment]
-        reply_ok = client.read_input_registers(0x820, count=3, device_id=17)
+        reply_ok = client.read_holding_registers(0x820, count=3, device_id=17)
         assert not reply_ok.isError()
         client.close()
 

@@ -6,16 +6,15 @@ import contextlib
 import sys
 import time
 from collections.abc import Callable
-from copy import copy
 from functools import partial
+from typing import Any
 
 from ..exceptions import ConnectionException
-from ..framer import FRAMER_NAME_TO_CLASS, FramerType
+from ..framer.base import FramerType
 from ..logging import Log
-from ..pdu import DecodePDU, ModbusPDU
+from ..pdu import ModbusPdu
 from ..transport import CommParams, CommType
 from .base import ModbusBaseClient, ModbusBaseSyncClient
-from .mixin import ModbusClientMixin
 
 
 with contextlib.suppress(ImportError):
@@ -84,7 +83,7 @@ class AsyncModbusSerialClient(ModbusBaseClient):
         timeout: float = 3,
         retries: int = 3,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None = None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
     ) -> None:
         """Initialize Asyncio Modbus Serial Client."""
@@ -176,7 +175,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
         timeout: float = 3,
         retries: int = 3,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
-        trace_pdu: Callable[[bool, ModbusPDU], ModbusPDU] | None = None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
     ) -> None:
         """Initialize Modbus Serial Client."""
@@ -248,21 +247,22 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             self.close()
         return self.socket is not None
 
-    def close(self):
+    def close(self) -> None:
         """Close the underlying socket connection."""
         if self.socket:
             self.socket.close()
         self.socket = None
 
-    def _in_waiting(self):
+    def _in_waiting(self) -> int:
         """Return waiting bytes."""
-        return (
+        waiting: int = (
             getattr(self.socket, "in_waiting")
             if hasattr(self.socket, "in_waiting")
             else getattr(self.socket, "inWaiting")()
         )
+        return waiting
 
-    def send(self, request: bytes, addr: tuple | None = None) -> int:
+    def send(self, request: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Send data on the underlying socket."""
         _ = addr
         if not self.socket:
@@ -328,76 +328,9 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             return self.socket.is_open
         return False
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return string representation."""
         return (
             f"<{self.__class__.__name__} at {hex(id(self))} socket={self.socket}, "
             f"framer={self.framer}, timeout={self.comm_params.timeout_connect}>"
         )
-
-
-class ModbusFrameGenerator(ModbusClientMixin[bytes], contextlib.AbstractContextManager):
-    """Build serial requests and decode responses offline.
-
-    ``slave`` selects the device address used when generating requests. Responses
-    can come from any device, as required by passive capture consumers.
-    """
-
-    def __init__(self, framer: FramerType = FramerType.RTU, slave: int = 0) -> None:
-        """Initialize an offline RTU or ASCII generator."""
-        super().__init__()
-        if framer not in (FramerType.RTU, FramerType.ASCII):
-            raise TypeError("Only RTU/ASCII allowed.")
-        self.framer = FRAMER_NAME_TO_CLASS[framer](DecodePDU(False))
-        self.slave = slave
-
-    def register(self, custom_response_class: type[ModbusPDU]) -> None:
-        """Register a custom response with the frame decoder."""
-        self.framer.decoder.register(custom_response_class)
-
-    def build_request(self, request: ModbusPDU) -> bytes:
-        """Frame the request using the configured device address."""
-        message = copy(request)
-        message.dev_id = self.slave
-        return self.framer.buildFrame(message)
-
-    def execute(self, no_response_expected: bool, request: ModbusPDU) -> bytes:
-        """Return the encoded request for offline use."""
-        return self.build_request(request)
-
-    def send(self, request: bytes, addr: tuple | None = None) -> int:
-        """Report the request length without transmitting."""
-        _ = addr
-        return len(request) if request else 0
-
-    def recv(self, size: int | None) -> bytes:
-        """Return an empty stream for this offline generator."""
-        _ = size
-        return b""
-
-    def connect(self) -> bool:
-        """Keep the generator offline, including inside a context manager."""
-        return False
-
-    @property
-    def connected(self) -> bool:
-        """An offline generator has no active connection."""
-        return False
-
-    def is_socket_open(self) -> bool:
-        """Return false because the generator never opens a serial port."""
-        return False
-
-    def close(self) -> None:
-        """Finish offline use without accessing a transport."""
-
-    def __exit__(self, *exc_info) -> None:
-        """Finish the offline session."""
-        self.close()
-
-    def parse_response(self, response: bytes) -> ModbusPDU:
-        """Decode the first available response, accepting any device address."""
-        _, pdu = self.framer.handleFrame(response, 0, 0)
-        if pdu is None:
-            raise ValueError("Failed to decode response")
-        return pdu

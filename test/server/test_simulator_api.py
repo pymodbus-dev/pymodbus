@@ -470,3 +470,83 @@ class TestSimulatorApi:
 
             json_response = await resp.json()
             assert json_response["error"] == "server endpoint not implemented"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            {"Sec-Fetch-Site": "cross-site"},
+            {"Sec-Fetch-Site": "same-site"},
+            {"Origin": "http://attacker.example"},
+            {"Origin": "null"},
+            {"Host": "attacker.example"},
+        ],
+    )
+    async def test_api_rejects_foreign_request(self, client, simulator, headers):
+        """Test that cross-site and DNS rebinding requests cannot change state."""
+        base = f"http://{simulator.http_host}:{simulator.http_port}"
+        params = {
+            "submit": "Set",
+            "register": 16,
+            "value": 1234,
+            "range_start": 16,
+            "range_stop": 16,
+        }
+        async with client.post(
+            f"{base}/restapi/registers", json=params, headers=headers
+        ) as resp:
+            assert resp.status == 403
+        async with client.get(
+            f"{base}/api/registers",
+            params={key: str(value) for key, value in params.items()},
+            headers=headers,
+        ) as resp:
+            assert resp.status == 403
+
+        data = {"submit": "Registers", "range_start": 16, "range_stop": 16}
+        async with client.post(f"{base}/restapi/registers", json=data) as resp:
+            json_response = await resp.json()
+            assert json_response["register_rows"][0]["value"] == "3124"
+
+    @pytest.mark.asyncio
+    async def test_api_accepts_same_origin_request(self, client, simulator):
+        """Test that requests from the web interface itself are accepted."""
+        base = f"http://{simulator.http_host}:{simulator.http_port}"
+        data = {
+            "submit": "Set",
+            "register": 16,
+            "value": 1234,
+            "range_start": 16,
+            "range_stop": 16,
+        }
+        headers = {"Sec-Fetch-Site": "same-origin", "Origin": base}
+        async with client.post(
+            f"{base}/restapi/registers", json=data, headers=headers
+        ) as resp:
+            assert resp.status == 200
+            json_response = await resp.json()
+            assert json_response["register_rows"][0]["value"] == "1234"
+
+    @pytest.mark.asyncio
+    async def test_api_host_not_checked_on_all_interfaces(self, client, simulator):
+        """Test that any Host header is accepted when not bound to loopback."""
+        url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
+        simulator.http_host = "0.0.0.0"
+        data = {"submit": "Registers", "range_start": 16, "range_stop": 16}
+        async with client.post(
+            url, json=data, headers={"Host": "simulator.example"}
+        ) as resp:
+            assert resp.status == 200
+
+    @pytest.mark.asyncio
+    async def test_default_http_host(self, tmp_path):
+        """Test that the http server binds to localhost by default, as documented."""
+        config_path = tmp_path / "config.json"
+        with open(config_path, "w", encoding="utf-8") as file:
+            json.dump(self.default_config, file)
+        simulator = ModbusSimulatorServer(
+            modbus_server="test-device-server",
+            modbus_device="test-device",
+            json_file=str(config_path),
+        )
+        assert simulator.http_host == "localhost"

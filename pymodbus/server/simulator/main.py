@@ -44,12 +44,13 @@ import argparse
 import asyncio
 import os
 import sys
+from typing import Any
 
 from ...logging import Log, pymodbus_apply_logging_config
 from .http_server import ModbusSimulatorServer
 
 
-def get_commandline(cmdline=None):
+def get_commandline(cmdline: list[str] | None = None) -> dict[str, Any]:
     """Get command line arguments."""
     parser = argparse.ArgumentParser(
         description="Modbus server with REST-API and web server"
@@ -126,14 +127,14 @@ def get_commandline(cmdline=None):
     return cmd_args
 
 
-async def run_main(cmdline=None):
+async def run_main(cmdline: list[str] | None = None) -> None:
     """Run server async."""
     cmd_args = get_commandline(cmdline=cmdline)
     task = ModbusSimulatorServer(**cmd_args)
     await task.run_forever()
 
 
-def main():  # pragma: no cover
+def main() -> None:  # pragma: no cover
     """Run simulator."""
     asyncio.run(run_main(), debug=True)
 

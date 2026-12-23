@@ -2,6 +2,23 @@ API changes
 ===========
 Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 
+API changes 3.17.0
+------------------
+- SimDevice accepts an optional mcb parameter (default None, the builtin control block) to configure its ModbusControlBlock.
+- the sync client (except serial) converts automatically to async, this is not a API change, but it is a major change.
+  in case of problems do client._run_async = False, and you will be using the old code.
+- PDU have been refactored, this is not a API change, but it is a major change.
+- the pymodbus package is checked with strict typing, this is not a API change, but it is a major change.
+- ModbusTcpServer / ModbusTlsServer / ModbusUdpServer, new parameter max_connections=10 (0 = no limit).
+- diag_getclear_modbus_response, added parameter getclear = GET_STATISTICS or CLEAR_STATISTICS
+- ModbusControlBlock is no longer a singleton, a server has one for each device.
+- The ASCII delimiter of a client is changed in the control block of its framer.
+- removed dict_property from pymodbus.utilities, the device identification and counters use @property instead.
+- removed framer TLS it is identical to SOCKET. ModbusTlsClient/Server uses TLS with any framer.
+- remove client/server register, please use @DefinePDU.add
+- ModbusSimulatorServer, http_host defaults to "localhost" as documented (was "0.0.0.0"), use http_host="0.0.0.0" to listen on all interfaces.
+- Removed identity from server calls, moved to SimDevice.
+
 API changes 3.16.0
 ------------------
 - removed allow_multiple_devices on ModbusSerialServer (cleanup multidrop).

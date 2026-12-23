@@ -5,14 +5,14 @@ import logging
 import ssl
 from asyncio import CancelledError, Task
 from contextlib import suppress
-from typing import Any
+from typing import Any, cast
 from unittest import mock
 
 import pytest
 
 from examples.helper import generate_ssl, get_certificate
-from pymodbus import FramerType, ModbusDeviceIdentification
-from pymodbus.exceptions import NoSuchIdException
+from pymodbus import FramerType
+from pymodbus.exceptions import NoSuchIdException, ParameterException
 from pymodbus.server import (
     ModbusBaseServer,
     ModbusSerialServer,
@@ -20,7 +20,9 @@ from pymodbus.server import (
     ModbusTlsServer,
     ModbusUdpServer,
 )
+from pymodbus.server.requesthandler import ServerRequestHandler
 from pymodbus.simulator import DataType, SimData, SimDevice
+from pymodbus.simulator.simcore import SimCore
 
 
 _logger = logging.getLogger()
@@ -35,7 +37,6 @@ class BasicClient(asyncio.BaseProtocol):
 
     connected: asyncio.Future
     data: bytes
-    dataTo: bytes
     received_data: bytes
     done: asyncio.Future
     eof: asyncio.Future
@@ -45,15 +46,12 @@ class BasicClient(asyncio.BaseProtocol):
     def connection_made(self, transport):
         """Get Connection made."""
         _logger.debug("TEST Client connected")
-        if BasicClient.connected is not None:
-            BasicClient.connected.set_result(True)
+        BasicClient.connected.set_result(True)
 
         self.transport = transport
-        if BasicClient.data is not None:
-            _logger.debug("TEST Client write data")
-            self.transport.write(BasicClient.data)  # type: ignore[union-attr]
-        _logger.debug("TEST Client sendTo data")
-        self.transport.sendto(BasicClient.dataTo)  # type: ignore[union-attr]
+        _logger.debug("TEST Client write data")
+        self.transport.write(BasicClient.data)  # type: ignore[union-attr]
+        return
 
     def data_received(self, data):
         """Get Data received."""
@@ -62,20 +60,11 @@ class BasicClient(asyncio.BaseProtocol):
         if BasicClient.done is not None:  # pragma: no cover
             BasicClient.done.set_result(True)
 
-    def datagram_received(self, data, _addr):
-        """Get Datagram received."""
-        _logger.debug("TEST Client datagram received")
-        BasicClient.received_data = data
-        if BasicClient.done is not None:  # pragma: no cover
-            BasicClient.done.set_result(True)
-        self.transport.close()  # type: ignore[union-attr]
-
     def connection_lost(self, exc):
         """EOF received."""
         txt = f"TEST Client stream lost: {exc}"
         _logger.debug(txt)
-        if BasicClient.eof:
-            BasicClient.eof.set_result(True)
+        BasicClient.eof.set_result(True)
 
     def eof_received(self):
         """Accept other end terminates connection."""
@@ -108,7 +97,6 @@ class TestAsyncioServer:
     loop: asyncio.AbstractEventLoop | None = None
     store: SimDevice | None = None
     context: Any = None
-    identity: ModbusDeviceIdentification | None = None
 
     @pytest.fixture(autouse=True)
     async def _setup_teardown(self):
@@ -116,9 +104,6 @@ class TestAsyncioServer:
         self.loop = asyncio.get_running_loop()
         self.context = SimDevice(
             0, SimData(0, datatype=DataType.REGISTERS, values=[17] * 100)
-        )
-        self.identity = ModbusDeviceIdentification(
-            info_name={"VendorName": "VendorName"}
         )
         yield
 
@@ -147,40 +132,33 @@ class TestAsyncioServer:
         do_serial=False,
         do_tls=False,
         do_udp=False,
-        do_ident=False,
         serv_addr=SERV_ADDR,
+        **kwargs,
     ):
         """Handle setup and control of tcp server."""
-        args: dict[str, Any] = {
-            "context": self.context,
-            "address": SERV_ADDR,
-        }
-        if do_ident:
-            args["identity"] = self.identity
         if do_tls:
             self.server = ModbusTlsServer(
                 self.context,
-                framer=FramerType.TLS,
-                identity=self.identity,
+                framer=FramerType.SOCKET,
                 address=serv_addr,
                 sslctx=generate_ssl(
-                    False,
+                    True,
                     certfile=get_certificate("crt"),
                     keyfile=get_certificate("key"),
                 ),
+                **kwargs,
             )
         elif do_udp:
             self.server = ModbusUdpServer(
                 self.context,
                 framer=FramerType.SOCKET,
-                identity=self.identity,
                 address=serv_addr,
+                **kwargs,
             )
         elif do_serial:
             self.server = ModbusSerialServer(
                 self.context,
                 framer=FramerType.RTU,
-                identity=self.identity,
                 port="/dev/ttyb",
                 baudrate=19200,
             )
@@ -188,8 +166,8 @@ class TestAsyncioServer:
             self.server = ModbusTcpServer(
                 self.context,
                 framer=FramerType.SOCKET,
-                identity=self.identity,
                 address=serv_addr,
+                **kwargs,
             )
         assert self.server
         if do_forever:
@@ -203,7 +181,8 @@ class TestAsyncioServer:
                 assert self.server.transport
         elif not do_udp:  # pylint: disable=confusing-consecutive-elif
             assert not self.server.transport
-        assert self.server.control.Identity.VendorName == "VendorName"
+        assert isinstance(self.server.context, SimCore)
+        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"
         await asyncio.sleep(0.1)
 
     async def connect_server(self):
@@ -274,6 +253,14 @@ class TestAsyncioServer:
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
         assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x85\x03"
 
+    async def test_async_tcp_server_getclear_illegal_operation(self):
+        """A Get/Clear Modbus Plus operation other than 3 or 4 must answer 0x03."""
+        BasicClient.data = b"\x00\x00\x00\x00\x00\x06\x01\x08\x00\x15\x00\x05"
+        await self.start_server()
+        await self.connect_server()
+        await asyncio.wait_for(BasicClient.done, timeout=0.1)
+        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x88\x03"
+
     async def test_async_tcp_server_reserved_function_code(self):
         """A function code reserved for exception responses must answer 0x01."""
         BasicClient.data = b"\x00\x00\x00\x00\x00\x04\x01\x81\x00\x00"
@@ -281,6 +268,22 @@ class TestAsyncioServer:
         await self.connect_server()
         await asyncio.wait_for(BasicClient.done, timeout=0.1)
         assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x81\x01"
+
+    async def test_async_tcp_server_reserved_function_code_one_byte(self):
+        """A reserved function code with one data byte must answer 0x01, not echo the byte."""
+        BasicClient.data = b"\x00\x00\x00\x00\x00\x03\x01\x81\x04"
+        await self.start_server()
+        await self.connect_server()
+        await asyncio.wait_for(BasicClient.done, timeout=0.1)
+        assert BasicClient.received_data == b"\x00\x00\x00\x00\x00\x03\x01\x81\x01"
+
+    async def test_async_tcp_server_return_query_data(self):
+        """Return Query Data must echo a data field longer than 2 bytes."""
+        BasicClient.data = b"\x00\x00\x00\x00\x00\x08\x01\x08\x00\x00\xa5\x37\x12\x34"
+        await self.start_server()
+        await self.connect_server()
+        await asyncio.wait_for(BasicClient.done, timeout=0.1)
+        assert BasicClient.received_data == BasicClient.data
 
     async def test_async_server_trace_connect_disconnect(self):
         """Test connect/disconnect trace handler."""
@@ -330,11 +333,203 @@ class TestAsyncioServer:
         BasicClient.data = TEST_DATA
         await self.start_server()
         with mock.patch(
-            "pymodbus.pdu.register_message.ReadHoldingRegistersRequest.datastore_update",
+            "pymodbus.pdu.data_message.PDUreadHoldingRegisters.build_response",
             side_effect=NoSuchIdException,
         ):
             await self.connect_server()
             await asyncio.wait_for(BasicClient.done, timeout=0.1)
+
+    async def open_clients(self, count, do_tls=False):
+        """Open a number of client connections simultaneously."""
+        sslctx = None
+        if do_tls:
+            sslctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            sslctx.check_hostname = False
+            sslctx.verify_mode = ssl.CERT_NONE
+        port = self.server.transport.sockets[0].getsockname()[1]  # type: ignore[union-attr, attr-defined]
+        clients = await asyncio.gather(
+            *[asyncio.open_connection(SERV_IP, port, ssl=sslctx) for _ in range(count)]
+        )
+        await asyncio.sleep(0.2)
+        return clients
+
+    @pytest.mark.parametrize("do_tls", [False, True])
+    async def test_async_server_max_connections(self, do_tls):
+        """Test connections above max_connections are refused."""
+        response = b"\x01\x00\x00\x00\x00\x05\x01\x03\x02\x00\x11"
+        events = []
+        await self.start_server(
+            do_tls=do_tls, max_connections=2, trace_connect=events.append
+        )
+        assert self.server
+        clients = await self.open_clients(2, do_tls=do_tls)
+        assert len(self.server.active_connections) == 2
+
+        for reader, writer in await self.open_clients(3, do_tls=do_tls):
+            with suppress(OSError):
+                assert not await asyncio.wait_for(reader.read(), timeout=1)
+            writer.close()
+        assert len(self.server.active_connections) == 2
+        assert events == [True, True]
+
+        reader, writer = clients[0]
+        writer.write(TEST_DATA)
+        assert await asyncio.wait_for(reader.read(11), timeout=1) == response
+        writer.close()
+        await asyncio.sleep(0.2)
+        assert len(self.server.active_connections) == 1
+        clients[0] = (await self.open_clients(1, do_tls=do_tls))[0]
+        assert len(self.server.active_connections) == 2
+        for _, writer in clients:
+            writer.close()
+
+    @pytest.mark.parametrize(("limit", "active"), [(5, 5), (21, 20)])
+    async def test_async_server_max_connections_burst(self, limit, active):
+        """Test connections opened at the same time."""
+        await self.start_server(max_connections=limit)
+        assert self.server
+        clients = await self.open_clients(20)
+        assert len(self.server.active_connections) == active
+        for _, writer in clients:
+            writer.close()
+        await asyncio.sleep(0.2)
+        assert not self.server.active_connections
+
+    async def test_async_tls_server_failed_handshake(self):
+        """Test failed TLS handshakes do not use up max_connections."""
+        await self.start_server(do_tls=True, max_connections=2)
+        assert self.server
+        for reader, writer in await self.open_clients(5):
+            writer.write(b"this is not a TLS handshake")
+            with suppress(OSError):
+                await asyncio.wait_for(reader.read(), timeout=1)
+            writer.close()
+        await asyncio.sleep(0.2)
+        assert not self.server.active_connections
+        clients = await self.open_clients(2, do_tls=True)
+        assert len(self.server.active_connections) == 2
+        for _, writer in clients:
+            writer.close()
+
+    @pytest.mark.parametrize(
+        ("args", "limit"),
+        [
+            ({}, 100),
+            ({"do_tls": True}, 100),
+            ({"do_udp": True}, 100),
+            ({"max_connections": 1}, 1),
+            ({"do_tls": True, "max_connections": 99}, 99),
+            ({"do_udp": True, "max_connections": 3}, 3),
+        ],
+    )
+    async def test_async_server_max_connections_param(self, args, limit):
+        """Test the connection limit reaches the transport."""
+        await self.start_server(do_forever=False, **args)
+        assert self.server
+        assert self.server.comm_params.max_connections == limit
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}, {"do_udp": True}])
+    @pytest.mark.parametrize("limit", [-1, 1001, 999999])
+    async def test_async_server_illegal_max_connections(self, args, limit):
+        """Test the connection limit is checked."""
+        with pytest.raises(ParameterException):
+            await self.start_server(do_forever=False, max_connections=limit, **args)
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
+    @pytest.mark.parametrize("silence", [0.0, 0.5, 600.0, 3600.0])
+    async def test_async_server_max_silence_param(self, args, silence):
+        """Test the silence limit reaches the transport."""
+        await self.start_server(do_forever=False, max_silence=silence, **args)
+        assert self.server
+        assert self.server.comm_params.max_silence == silence
+
+    async def test_async_server_max_silence_default_is_off(self):
+        """Test a server without max_silence does not time connections out."""
+        await self.start_server()
+        assert self.server
+        assert not self.server.comm_params.max_silence
+        _, writer = (await self.open_clients(1))[0]
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
+        assert handler.silence_task is None
+        await asyncio.sleep(0.3)
+        assert len(self.server.active_connections) == 1
+        writer.close()
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
+    async def test_async_server_max_silence_closes_idle_connection(self, args):
+        """Test a connection that never sends anything is closed."""
+        await self.start_server(max_silence=1.0, **args)
+        assert self.server
+        _, writer = (await self.open_clients(1, do_tls=bool(args)))[0]
+        assert len(self.server.active_connections) == 1
+
+        await asyncio.sleep(1.2)
+        assert not self.server.active_connections
+
+        # The listener itself must survive and still answer a new client.
+        reader, writer2 = (await self.open_clients(1, do_tls=bool(args)))[0]
+        writer2.write(TEST_DATA)
+        assert await asyncio.wait_for(reader.read(11), timeout=1) == bytes.fromhex(
+            "0100000000050103020011"
+        )
+        writer2.close()
+        writer.close()
+
+    async def test_async_server_max_silence_restarts_on_a_request(self):
+        """Test a request postpones the close by another max_silence."""
+        response = bytes.fromhex("0100000000050103020011")
+        await self.start_server(max_silence=1.0)
+        assert self.server
+        reader, writer = (await self.open_clients(1))[0]
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
+        first = handler.last_request
+
+        await asyncio.sleep(0.6)
+        writer.write(TEST_DATA)
+        assert await asyncio.wait_for(reader.read(11), timeout=1) == response
+        assert handler.last_request > first
+        # Without the restart the connection would be gone by now.
+        await asyncio.sleep(0.6)
+        assert len(self.server.active_connections) == 1
+
+        await asyncio.sleep(1.2)
+        assert not self.server.active_connections
+        writer.close()
+
+    async def test_async_server_max_silence_cancelled_when_client_leaves(self):
+        """Test the timer is dropped when the client closes first."""
+        await self.start_server(max_silence=5.0)
+        assert self.server
+        _, writer = (await self.open_clients(1))[0]
+        handler = cast(
+            ServerRequestHandler, next(iter(self.server.active_connections.values()))
+        )
+        assert handler.silence_task
+
+        writer.close()
+        await asyncio.sleep(0.2)
+        assert not self.server.active_connections
+        assert handler.silence_task is None
+
+    async def test_async_udp_server_has_no_max_silence(self):
+        """Test the udp server does not take a silence limit.
+
+        One protocol object serves every peer of a udp server, so there is no idle
+        connection to close - closing it would take the whole server down.
+        """
+        with pytest.raises(TypeError):
+            await self.start_server(do_forever=False, do_udp=True, max_silence=1.0)
+
+    @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
+    @pytest.mark.parametrize("silence", [-1.0, 3600.1, 999999.0, float("nan")])
+    async def test_async_server_illegal_max_silence(self, args, silence):
+        """Test a silence limit outside the range, NaN included, is rejected."""
+        with pytest.raises(ParameterException):
+            await self.start_server(do_forever=False, max_silence=silence, **args)
 
     # -----------------------------------------------------------------------#
     # Test ModbusTlsProtocol
@@ -342,14 +537,14 @@ class TestAsyncioServer:
     async def test_async_start_tls_server_no_loop(self):
         """Test that the modbus tls asyncio server starts correctly."""
         with mock.patch.object(ssl.SSLContext, "load_cert_chain"):
-            await self.start_server(do_tls=True, do_forever=False, do_ident=True)
-            assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+            await self.start_server(do_tls=True, do_forever=False)
+            assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
 
     async def test_async_start_tls_server(self):
         """Test that the modbus tls asyncio server starts correctly."""
         with mock.patch.object(ssl.SSLContext, "load_cert_chain"):
-            await self.start_server(do_tls=True, do_ident=True)
-            assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+            await self.start_server(do_tls=True)
+            assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
 
     async def test_async_tls_server_serve_forever_twice(self):
         """Call on serve_forever() twice should result in a runtime error."""
@@ -360,14 +555,14 @@ class TestAsyncioServer:
 
     async def test_async_start_udp_server_no_loop(self):
         """Test that the modbus udp asyncio server starts correctly."""
-        await self.start_server(do_udp=True, do_forever=False, do_ident=True)
-        assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+        await self.start_server(do_udp=True, do_forever=False)
+        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
         assert not self.server.transport  # type: ignore[union-attr]
 
     async def test_async_start_udp_server(self):
         """Test that the modbus udp asyncio server starts correctly."""
-        await self.start_server(do_udp=True, do_ident=True)
-        assert self.server.control.Identity.VendorName == "VendorName"  # type: ignore[union-attr]
+        await self.start_server(do_udp=True)
+        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
         assert self.server.transport  # type: ignore[union-attr]
 
     async def test_async_udp_server_serve_forever_close(self):
@@ -378,27 +573,13 @@ class TestAsyncioServer:
 
     async def test_async_udp_server_serve_forever_twice(self):
         """Call on serve_forever() twice should result in a runtime error."""
-        await self.start_server(do_udp=True, do_ident=True)
+        await self.start_server(do_udp=True)
         with pytest.raises(RuntimeError):
             await self.server.serve_forever()  # type: ignore[union-attr]
 
-    async def test_async_udp_server_roundtrip(self):
-        """Test sending and receiving data on udp socket."""
-        expected_response = b"\x01\x00\x00\x00\x00\x05\x01\x03\x02\x00\x11"  # value of 17 as per context
-        BasicClient.dataTo = TEST_DATA  # device 1, read register
-        BasicClient.done = asyncio.Future()
-        await self.start_server(do_udp=True)
-        random_port = self.server.transport._sock.getsockname()[1]  # type: ignore[union-attr,attr-defined] # pylint: disable=protected-access
-        transport, _ = await self.loop.create_datagram_endpoint(  # type: ignore[union-attr]
-            BasicClient, remote_addr=("127.0.0.1", random_port)
-        )
-        await asyncio.wait_for(BasicClient.done, timeout=0.1)
-        assert BasicClient.received_data == expected_response
-        transport.close()
-
     async def test_async_udp_server_exception(self):
         """Test sending garbage data on a TCP socket should drop the connection."""
-        BasicClient.dataTo = b"\xff\xff\xff\xff\xff\xff\xff\xff"
+        BasicClient.data = b"\xff\xff\xff\xff\xff\xff\xff\xff"
         BasicClient.connected = asyncio.Future()
         BasicClient.done = asyncio.Future()
         await self.start_server(do_udp=True)

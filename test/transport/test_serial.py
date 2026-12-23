@@ -3,7 +3,9 @@
 import asyncio
 import contextlib
 import os
+import select
 import sys
+import time
 from functools import partial
 from unittest import mock
 
@@ -86,10 +88,10 @@ class TestTransportSerial:
         comm.sync_serial.read = mock.MagicMock(return_value="abcd")  # type: ignore[method-assign]
         comm.sync_serial.write = mock.MagicMock(return_value=4)  # type: ignore[method-assign]
         comm.sync_serial.fileno = mock.MagicMock(return_value=2)  # type: ignore[method-assign]
-        comm.async_loop.add_writer = mock.MagicMock()
-        comm.async_loop.add_reader = mock.MagicMock()
-        comm.async_loop.remove_writer = mock.MagicMock()
-        comm.async_loop.remove_reader = mock.MagicMock()
+        comm.async_loop.add_writer = mock.MagicMock()  # type: ignore[method-assign]
+        comm.async_loop.add_reader = mock.MagicMock()  # type: ignore[method-assign]
+        comm.async_loop.remove_writer = mock.MagicMock()  # type: ignore[method-assign]
+        comm.async_loop.remove_reader = mock.MagicMock()  # type: ignore[method-assign]
         comm.sync_serial.in_waiting = False  # type: ignore[misc]
 
         methods = [
@@ -151,6 +153,29 @@ class TestTransportSerial:
         comm.sync_serial = None  # type: ignore[assignment]
         comm.close()
 
+    async def test_close_failing(self):
+        """Test the protocol is informed, even if pyserial close() fails."""
+        comm = SerialTransport(
+            asyncio.get_running_loop(),
+            mock.Mock(),
+            "dummy",
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        sync_serial = comm.sync_serial
+        sync_serial.close = mock.Mock(  # type: ignore[method-assign]
+            side_effect=RuntimeError("blocking call")
+        )
+        comm.poll_task = mock.Mock()
+        exc = serial.SerialException("test")
+        comm.close(exc=exc)
+        sync_serial.close.assert_called_once()
+        comm.intern_protocol.connection_lost.assert_called_once_with(exc)  # type: ignore[attr-defined]
+        assert comm.sync_serial is None
+
     @pytest.mark.skipif(os.name == "nt", reason="Windows not supported")
     async def test_polling(self):
         """Test polling."""
@@ -206,6 +231,33 @@ class TestTransportSerial:
         comm.sync_serial.read.side_effect = serial.SerialException("test")
         await comm.polling_task()
 
+    @pytest.mark.parametrize("failing", ["in_waiting", "write"])
+    async def test_poll_task_port_gone(self, failing):
+        """Test the protocol is informed, when the port is gone while polling."""
+        comm = SerialTransport(
+            asyncio.get_running_loop(),
+            mock.Mock(),
+            "dummy",
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        exc = serial.SerialException("ClearCommError failed")
+        comm.sync_serial = mock.MagicMock()
+        if failing == "in_waiting":
+            type(comm.sync_serial).in_waiting = mock.PropertyMock(side_effect=exc)
+        else:
+            comm.sync_serial.write.side_effect = exc
+            comm.intern_write_buffer.append(b"abcd")
+        comm.force_poll = True
+        comm.setup()
+        assert comm.poll_task
+        with contextlib.suppress(asyncio.CancelledError):
+            await asyncio.wait_for(comm.poll_task, 1)
+        comm.intern_protocol.connection_lost.assert_called_once_with(exc)  # type: ignore[attr-defined]
+
     @pytest.mark.skipif(os.name == "nt", reason="Windows not supported")
     async def test_write_exception(self):
         """Test write exception."""
@@ -258,7 +310,7 @@ class TestTransportSerial:
         )
         comm.sync_serial = mock.MagicMock()
         comm.sync_serial.write.return_value = 3
-        comm.async_loop.add_writer = mock.Mock()
+        comm.async_loop.add_writer = mock.Mock()  # type: ignore[method-assign]
         comm.intern_write_buffer.append(b"abcd")
         comm.intern_write_ready()
 
@@ -346,3 +398,30 @@ class TestTransportSerial:
                     None,
                     None,
                 )
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows not supported")
+async def test_read_ready_does_not_wait():
+    """A short frame must be delivered without waiting for more data."""
+    device, port = os.openpty()
+    protocol = mock.Mock()
+    comm = SerialTransport(
+        asyncio.get_running_loop(),
+        protocol,
+        os.ttyname(port),
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    os.write(device, b"abcd")
+    select.select([port], [], [], 1)
+    start = time.monotonic()
+    comm.intern_read_ready()
+    elapsed = time.monotonic() - start
+    comm.close()
+    os.close(device)
+    os.close(port)
+    protocol.data_received.assert_called_once_with(b"abcd")
+    assert elapsed < 0.5

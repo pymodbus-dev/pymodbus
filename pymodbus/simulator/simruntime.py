@@ -5,9 +5,13 @@
 
 from __future__ import annotations
 
-from typing import cast
+from collections.abc import Sequence
+from typing import Any, cast
+
+from pymodbus import __version__ as pymodbus_version
 
 from ..constants import ExcCodes
+from ..pdu import ModbusControlBlock, ModbusDeviceIdentification
 from .simdevice import SimDevice
 from .simutils import DataType, SimUtils
 
@@ -32,6 +36,20 @@ class SimRuntime:
     def __init__(self, device: SimDevice):
         """Build device memory."""
         self.action = device.action
+        if not device.mcb:
+            identity = ModbusDeviceIdentification(
+                info_name={
+                    "VendorName": "Pymodbus",
+                    "ProductCode": "PM",
+                    "VendorUrl": "https://github.com/pymodbus-dev/pymodbus/",
+                    "ProductName": "Pymodbus Server",
+                    "ModelName": "Pymodbus Server",
+                    "MajorMinorRevision": pymodbus_version,
+                }
+            )
+            self.mcb = ModbusControlBlock(identity=identity)
+        else:
+            self.mcb = device.mcb
         self.use_bit_addressing = device.use_bit_addressing
         build = device.build_device()
         self.block: dict[str, tuple[int, int, list[int], list[int]]] = {}
@@ -85,7 +103,7 @@ class SimRuntime:
         offset = (
             int(address / 16) if self.use_bit_addressing else address
         ) - start_address
-        bit_offset = address % 16
+        bit_offset = address % 16 if self.use_bit_addressing else 0
         reg_count = (bit_offset + count + 15) // 16
         if offset < 0 or offset + reg_count > register_count:
             return ExcCodes.ILLEGAL_ADDRESS
@@ -127,11 +145,12 @@ class SimRuntime:
         func_code: int,
         address: int,
         count: int,
-        values: list[int] | list[bool] | None,
+        values: Sequence[int] | Sequence[bool] | None,
     ) -> list[int] | list[bool] | ExcCodes:
         """Calculate offset."""
-        if values:
-            values = cast(list[int], values if isinstance(values, list) else [values])
+        if values and not isinstance(values, list):
+            given: Any = values
+            values = list(given) if isinstance(given, Sequence) else [given]
         if (fc_block := self._fx_mapper.get(func_code, "z")) == "z":
             raise AttributeError("Datastore, not supported function code")
         block_id = "x" if "x" in self.block else fc_block
@@ -143,6 +162,10 @@ class SimRuntime:
             block_id, func_code, address, count, cast(list[int], values)
         )
 
+    def getMCB(self) -> ModbusControlBlock:
+        """Get ModbusControlBlock assigned to device."""
+        return self.mcb
+
     async def async_getValues(
         self, func_code: int, address: int, count: int
     ) -> list[int] | list[bool] | ExcCodes:
@@ -150,7 +173,7 @@ class SimRuntime:
         return await self.get_block(func_code, address, count, None)
 
     async def async_setValues(
-        self, func_code: int, address: int, values: list[int] | list[bool]
+        self, func_code: int, address: int, values: Sequence[int] | Sequence[bool]
     ) -> ExcCodes | None:
         """Set the datastore with the supplied values."""
         block = await self.get_block(func_code, address, len(values), values)

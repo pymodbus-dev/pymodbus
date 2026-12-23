@@ -4,34 +4,51 @@ from __future__ import annotations
 
 import asyncio
 import traceback
+from collections.abc import Callable
+from copy import copy
 from functools import partial
+from time import monotonic
+from typing import TYPE_CHECKING, Any
 
 from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
 from ..logging import Log
-from ..pdu import ExceptionResponse, ModbusPDU
+from ..pdu import ModbusPdu, PDUexception
 from ..transaction import TransactionManager
 from ..transport import CommParams
+
+
+if TYPE_CHECKING:
+    from .base import ModbusBaseServer
 
 
 class ServerRequestHandler(TransactionManager):
     """Handle client connection."""
 
-    def __init__(self, owner, trace_packet, trace_pdu, trace_connect):
+    def __init__(
+        self,
+        owner: ModbusBaseServer,
+        trace_packet: Callable[[bool, bytes], bytes] | None,
+        trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None,
+        trace_connect: Callable[[bool], None] | None,
+    ) -> None:
         """Initialize."""
+        host, port = owner.comm_params.source_address or ("", 0)
         params = CommParams(
             comm_name="server",
             comm_type=owner.comm_params.comm_type,
             reconnect_delay=0.0,
             reconnect_delay_max=0.0,
             timeout_connect=0.0,
-            host=owner.comm_params.source_address[0],
-            port=owner.comm_params.source_address[1],
+            host=host,
+            port=port,
             handle_local_echo=owner.comm_params.handle_local_echo,
         )
         self.server = owner
         self.running = False
-        framer = owner.framer(owner.decoder)
+        self.last_request = 0.0
+        self.silence_task: asyncio.Task[None] | None = None
+        framer = owner.framer(True, self.server.context.getMCB)
         super().__init__(
             params,
             framer,
@@ -42,9 +59,32 @@ class ServerRequestHandler(TransactionManager):
             trace_connect,
         )
 
+    def callback_connected(self) -> None:
+        """Call when connection is made."""
+        super().callback_connected()
+        if self.server.comm_params.max_silence:
+            self.last_request = monotonic()
+            self.silence_task = asyncio.create_task(self.silence_timer())
+            self.silence_task.set_name("server silence timer")
+
+    async def silence_timer(self) -> None:
+        """Close the connection once it has been silent for max_silence."""
+        limit = self.server.comm_params.max_silence
+        while (left := limit - (monotonic() - self.last_request)) > 0.0:
+            await asyncio.sleep(left)
+        Log.info(
+            f"Closing silent connection {self.comm_params.comm_name}, "
+            f"nothing received for {limit} seconds"
+        )
+        self.silence_task = None
+        self.close()
+
     def callback_disconnected(self, exc: Exception | None) -> None:
         """Call when connection is lost."""
         super().callback_disconnected(exc)
+        if self.silence_task:
+            self.silence_task.cancel()
+            self.silence_task = None
         if exc is None:
             Log.debug(
                 "Handler for stream [{}] has been canceled", self.comm_params.comm_name
@@ -57,8 +97,9 @@ class ServerRequestHandler(TransactionManager):
             )
         self.running = False
 
-    def callback_data(self, data: bytes, addr: tuple | None = None) -> int:
+    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
+        self.last_request = monotonic()
         used_len = 0
         tot_len = len(data)
         while True:
@@ -68,11 +109,11 @@ class ServerRequestHandler(TransactionManager):
                 new_len = super().callback_data(data[used_len:], addr)
             except ModbusIOException as exc:
                 function_code = 0x00 if exc.fcode is None else exc.fcode
-                response = ExceptionResponse(
+                response = PDUexception(
+                    exc.dev_id,
                     function_code,
-                    exception_code=ExcCodes.ILLEGAL_FUNCTION,
-                    device_id=exc.dev_id,
-                    transaction=exc.transaction_id,
+                    ExcCodes.ILLEGAL_FUNCTION,
+                    transaction_id=exc.transaction_id,
                 )
                 new_len = exc.used_len
                 self.server_send(response, addr)
@@ -85,41 +126,46 @@ class ServerRequestHandler(TransactionManager):
                 break
         return used_len
 
-    def handle_later(self, pdu: ModbusPDU, addr: tuple | None) -> None:
+    def handle_later(self, pdu: ModbusPdu, addr: tuple[Any, ...] | None) -> None:
         """Change sync (async not allowed in call_soon) to async."""
         asyncio.run_coroutine_threadsafe(self.handle_request(pdu, addr), self.loop)
 
-    async def handle_request(self, pdu: ModbusPDU, addr: tuple | None = None) -> None:
+    async def handle_request(
+        self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None
+    ) -> None:
         """Handle request."""
         try:
+            pdu.control = self.server.context.getMCB(pdu.dev_id)
+            get_v = self.server.context.async_getValues
+            set_v = self.server.context.async_setValues
             if self.server.broadcast_enable and not pdu.dev_id:
                 # if broadcasting then execute on all device contexts,
                 # note response will be ignored
                 for dev_id in self.server.context.device_ids():
-                    await pdu.datastore_update(self.server.context, dev_id)
+                    dev_pdu = copy(pdu)
+                    dev_pdu.dev_id = dev_id
+                    await dev_pdu.build_response(get_v, set_v)
                 return
-            response = await pdu.datastore_update(self.server.context, pdu.dev_id)
+            response = await pdu.build_response(get_v, set_v)
 
         except NoSuchIdException:
             if self.server.ignore_missing_devices:
                 Log.debug("ignoring request for unknown device id: {}", pdu.dev_id)
                 return  # the client will simply timeout waiting for a response
             Log.error("requested device id does not exist: {}", pdu.dev_id)
-            response = ExceptionResponse(
-                pdu.function_code, ExcCodes.GATEWAY_NO_RESPONSE
-            )
-        except Exception as exc:  # pylint: disable=broad-except
+            response = PDUexception(0, pdu.function_code, ExcCodes.GATEWAY_NO_RESPONSE)
+        except Exception as exc:  # pylint: disable=broad-except  # pragma: no cover
             Log.error(
                 "Datastore unable to fulfill request: {}; {}",
                 exc,
                 traceback.format_exc(),
             )
-            response = ExceptionResponse(pdu.function_code, ExcCodes.DEVICE_FAILURE)
+            response = PDUexception(0, pdu.function_code, ExcCodes.DEVICE_FAILURE)
         response.transaction_id = pdu.transaction_id
         response.dev_id = pdu.dev_id
         self.server_send(response, addr)
 
-    def server_send(self, pdu, addr):
+    def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:
         """Send message."""
         if not pdu:
             Log.debug("Skipping sending response!!")

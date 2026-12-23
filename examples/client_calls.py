@@ -11,16 +11,8 @@ same register type (e.g. coils).
 All available modbus calls are present.
 
 If you are performing a request that is not available in the client
-mixin, you have to perform the request like this instead::
-
-    from pymodbus.pdu.diag_message import ClearCountersRequest
-    from pymodbus.pdu.diag_message import ClearCountersResponse
-
-    request  = ClearCountersRequest()
-    response = client.execute(request)
-    if isinstance(response, ClearCountersResponse):
-        ... do something with the response
-
+mixin, you can use client.execute directly, but the easiest way it to add
+a custom PDU class.
 
 This example uses client_async.py and client_sync.py to handle connection,
 and have the same options.
@@ -174,9 +166,7 @@ def handle_file_records(client):
     assert len(rr.records) == 2
     assert rr.records[0].record_data == b"SERVER DUMMY RECORD."
     assert rr.records[1].record_data == b"SERVER DUMMY RECORD."
-    record.record_data = b"Pure test "
-    record.record_length = len(record.record_data) // 2
-    record = FileRecord(file_number=14, record_number=12, record_data=b"Pure test ")
+    record = FileRecord(file_number=14, record_number=12, record_data=b"Pure test.")
     rr = client.write_file_record([record], device_id=1)
     assert not rr.isError()
 

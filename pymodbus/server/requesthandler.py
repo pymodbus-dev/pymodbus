@@ -100,13 +100,14 @@ class ServerRequestHandler(TransactionManager):
     def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""
         self.last_request = monotonic()
+        view = memoryview(data)  # a slice of a view is not a copy.
         used_len = 0
         tot_len = len(data)
         while True:
             if used_len >= tot_len:
                 break
             try:
-                new_len = super().callback_data(data[used_len:], addr)
+                new_len = super().callback_data(view[used_len:], addr)
             except ModbusIOException as exc:
                 function_code = 0x00 if exc.fcode is None else exc.fcode
                 response = PDUexception(

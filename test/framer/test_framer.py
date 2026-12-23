@@ -12,7 +12,7 @@ from pymodbus.framer.base import (
     FramerSocket,
     FramerType,
 )
-from pymodbus.pdu import ModbusControlBlock
+from pymodbus.pdu import DefinePDU, ModbusControlBlock, ModbusPdu
 from pymodbus.pdu.data_message import (
     PDUreadHoldingRegisters,
     PDUreadInputRegisters,
@@ -20,6 +20,7 @@ from pymodbus.pdu.data_message import (
     PDUwriteMultipleCoils,
     PDUwriteMultipleRegisters,
 )
+from pymodbus.pdu.diag_message import PDUreturnQueryData
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
 
@@ -932,6 +933,84 @@ class TestFramerType:
         used_len, pdu = framer.handleFrame(other + b"\x00", 2, 0)
         assert used_len == len(other)
         assert not pdu
+
+    @pytest.mark.parametrize(
+        ("entry", "other"),
+        [(FramerType.SOCKET, b"\x02\x03"), (FramerType.RTU, b"\x02\x07\x00")],
+    )
+    def test_skip_many_frames_without_copy(self, test_framer, other, peak_memory):
+        """Test the rest of the data is not copied for each skipped frame (#3219)."""
+        ours = test_framer.intern_encode(b"\x01\x07\x00", 1)
+        data = test_framer.intern_encode(other, 0x7777) * 8192 + ours
+        (used_len, pdu), peak = peak_memory(test_framer.handleFrame, data, 1, 0)
+        assert used_len == len(data)
+        assert pdu.dev_id == 1
+        assert peak < len(data) / 2
+
+    def test_rtu_zero_filled_without_copy(self, peak_memory):
+        """Test the rest of the data is not copied for each skipped byte (#3219)."""
+        data = b"\x00" * 65536
+        framer = FramerRTU(True, None)
+        (used_len, pdu), peak = peak_memory(framer.handleFrame, data, 0, 0)
+        assert not used_len
+        assert not pdu
+        assert peak < len(data) / 2
+
+    def test_ascii_garbage_without_copy(self, peak_memory):
+        """Test the rest of the data is not copied for each bad frame start (#3219)."""
+        data = b":" * 65536
+        framer = FramerAscii(True, None)
+        result, peak = peak_memory(framer.intern_decode, data)
+        assert result == (65529, 0, 0, framer.EMPTY)
+        assert peak < len(data) / 2
+
+    @pytest.mark.parametrize(
+        ("entry", "text_len"),
+        [
+            (FramerType.SOCKET, 10),
+            (FramerType.RTU, 10),
+            (FramerType.RTU, 300),
+            (FramerType.ASCII, 10),
+        ],
+    )
+    def test_custom_pdu_gets_bytes(self, test_framer, text_len):
+        """Test a custom PDU can use methods which only bytes have."""
+
+        class TextPdu(ModbusPdu):
+            """Zero terminated text."""
+
+            function_code = 0x41
+
+            @classmethod
+            def decode_sub_function_code(cls, data: bytes) -> int:
+                """Decode sub function code."""
+                return -1 if data.startswith(b"\x01\x41") else 0
+
+            @classmethod
+            def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
+                """Calculate the size of a PDU."""
+                return data.find(b"\x00") + 1
+
+            def from_bytes(self, data: bytes) -> str | None:
+                """Decode message."""
+                self.text = data[2:-1].decode()
+                return None
+
+        text = "x" * text_len
+        frame = test_framer.intern_encode(b"\x01\x41" + text.encode() + b"\x00", 1)
+        with mock.patch.dict(DefinePDU.pdu_table, {0x41: TextPdu}):
+            used_len, pdu = test_framer.handleFrame(frame * 2, 0, 0)
+        assert used_len == len(frame)
+        assert pdu.text == text
+
+    def test_rtu_pdu_without_fixed_length(self):
+        """Test a PDU which uses all data, can be longer than a normal frame."""
+        framer = FramerRTU(True, None)
+        frame = framer.buildFrame(PDUreturnQueryData(True, 1, message=b"x" * 300))
+        used_len, pdu = framer.handleFrame(frame, 0, 0)
+        assert used_len == len(frame)
+        assert isinstance(pdu, PDUreturnQueryData)
+        assert pdu.message == b"x" * 300
 
     def test_rtu_frame_after_stray_byte(self):
         """Test a stray byte before a frame does not hide the frame."""

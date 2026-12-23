@@ -88,16 +88,9 @@ The entry “framer” allows the following values:
 - “ascii” to use :class:`pymodbus.framer.FramerAscii`,
 - “rtu” to use :class:`pymodbus.framer.FramerRTU`,
 - “socket” to use :class:`pymodbus.framer.FramerSocket`.
-- “tls” to use :class:`pymodbus.framer.FramerTLS`,
 
 Optional entry "device_id" will limit server to only accept a single id. If
 not set, the server will accept all device id.
-
-.. warning::
-
-    not all "framer" types can be used with all “comm” types.
-
-    e.g. ``"framer": “tls”`` only works with ``“comm”: “tls”``!
 
 Server configuration examples
 -----------------------------

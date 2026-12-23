@@ -256,6 +256,41 @@ class TestPdu_alone:
         pdu.from_bytes(frame)
         assert text in str(pdu)
 
+    @pytest.mark.parametrize(
+        ("pdu", "text"),
+        [
+            (
+                PDUexception(1, 3, ExcCodes.ILLEGAL_ADDRESS, transaction_id=7),
+                "PDUexception-response (dev_id=1, function_code=131, transaction_id=7), "
+                "exception_code=2",
+            ),
+            (
+                reg_msg.PDUreadHoldingRegisters(
+                    False, 1, 7, address=5, registers=[17, 18]
+                ),
+                "PDUreadHoldingRegisters-response (dev_id=1, function_code=3, "
+                "transaction_id=7), address=5, count=2, registers=[17, 18]",
+            ),
+            (
+                reg_msg.PDUreadWriteMultipleRegisters(
+                    True, 1, 7, address=5, count=2, write_address=9, registers=[17]
+                ),
+                "PDUreadWriteMultipleRegisters-request (dev_id=1, function_code=23, "
+                "transaction_id=7), address=5, count=2, registers=[17], write_address=9",
+            ),
+            (
+                PDUreadDeviceInformation(True, 1, 7, read_code=2, object_id=3),
+                "PDUreadDeviceInformation-request (dev_id=1, function_code=43, "
+                "transaction_id=7), read_code=2, object_id=3, information={}, "
+                "number_of_objects=0, conformity=131, next_object_id=0, "
+                "more_follows=0, space_left=247",
+            ),
+        ],
+    )
+    def test_str(self, pdu, text):
+        """Test the text of a PDU, as shown in the debug log."""
+        assert str(pdu) == text
+
     @pytest.mark.parametrize("pack", ["pack", "pack8", "unpack"])
     @pytest.mark.parametrize(
         ("pack_run", "bytestream", "bitlist", "padding"),
@@ -473,10 +508,12 @@ class TestPdus:
 
             case "str":
                 x_str = str(pdu(False, 0, **params))
-                for x in (pdu.__name__, "dev_id", "function_code", "transaction_id"):
-                    assert x in x_str
+                assert x_str.startswith(
+                    f"{pdu.__name__}-response (dev_id=0, "
+                    f"function_code={pdu.function_code}, transaction_id=0), "
+                )
                 for key in params:
-                    assert key in x_str
+                    assert x_str.count(f", {key}=") == 1
             case _:  # pragma: no cover
                 raise TypeError("Test case not handled!")
 

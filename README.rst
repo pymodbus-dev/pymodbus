@@ -36,7 +36,7 @@ as well as the
 `API_changes <https://github.com/pymodbus-dev/pymodbus/blob/dev/API_changes.rst>`_
 files.
 
-Current release is `3.16.3 <https://github.com/pymodbus-dev/pymodbus/releases/tag/v3.16.3>`_.
+Current release is `3.17.0 <https://github.com/pymodbus-dev/pymodbus/releases/tag/v3.17.0>`_.
 
 Bleeding edge (not released) is `dev <https://github.com/pymodbus-dev/pymodbus/tree/dev>`_.
 
@@ -247,7 +247,7 @@ For those of you who just want to get started quickly, here you go::
     client = ModbusTcpClient('MyDevice.lan')
     client.connect()
     client.write_coil(1, True)
-    result = client.read_coils(1,1)
+    result = client.read_coils(1, count=1)
     print(result.bits[0])
     client.close()
 

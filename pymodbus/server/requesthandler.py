@@ -119,7 +119,9 @@ class ServerRequestHandler(TransactionManager):
                 if not self.is_listen_only(exc.dev_id):
                     self.server_send(response, addr)
             used_len += new_len
-            if self.last_pdu:
+            # a device in listen only mode runs nothing but a restart, so the
+            # request is dropped here, before it reaches the datastore
+            if self.last_pdu and self.runs_now(self.last_pdu):
                 self.loop.call_soon(
                     partial(self.handle_later, self.last_pdu, self.last_addr)
                 )

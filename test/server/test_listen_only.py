@@ -11,6 +11,7 @@ evidence that the server stayed quiet.
 """
 
 import asyncio
+from contextlib import suppress
 
 import pytest
 
@@ -19,7 +20,9 @@ from pymodbus.datastore import (
     ModbusSequentialDataBlock,
     ModbusServerContext,
 )
+from pymodbus.pdu.data_message import PDUreadHoldingRegisters
 from pymodbus.server import StartAsyncTcpServer
+from pymodbus.simulator import DataType, SimData, SimDevice
 
 
 PORT = 5099
@@ -36,6 +39,7 @@ def _frame(device_id: int, pdu: bytes) -> bytes:
 
 
 READ_ONE_REGISTER = b"\x03\x00\x00\x00\x01"
+WRITE_ONE_REGISTER = b"\x06\x00\x00\x00\x2a"
 FORCE_LISTEN_ONLY = b"\x08\x00\x04\x00\x00"
 RESTART_AND_CLEAR = b"\x08\x00\x01\xff\x00"
 ILLEGAL_FUNCTION = b"\x64"
@@ -47,17 +51,23 @@ def _context() -> ModbusServerContext:
     return ModbusServerContext(devices={1: store}, single=False)
 
 
+async def _reply(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter, pdu: bytes
+) -> bytes:
+    """Send one request and return the bytes that came back, empty when none."""
+    writer.write(_frame(1, pdu))
+    await writer.drain()
+    try:
+        return await asyncio.wait_for(reader.read(256), timeout=0.5)
+    except TimeoutError:
+        return b""
+
+
 async def _silent(
     reader: asyncio.StreamReader, writer: asyncio.StreamWriter, pdu: bytes
 ) -> bool:
     """Send one request and report whether nothing came back."""
-    writer.write(_frame(1, pdu))
-    await writer.drain()
-    try:
-        await asyncio.wait_for(reader.read(256), timeout=0.5)
-    except TimeoutError:
-        return True
-    return False
+    return not await _reply(reader, writer, pdu)
 
 
 @pytest.mark.asyncio
@@ -93,6 +103,27 @@ async def test_restart_communications_option_ends_listen_only():
         # and brings the port back.
         assert await _silent(reader, writer, RESTART_AND_CLEAR)
         assert not await _silent(reader, writer, READ_ONE_REGISTER)
+    finally:
+        writer.close()
+        server.cancel()
+
+
+@pytest.mark.asyncio
+async def test_a_write_is_not_applied_while_listen_only():
+    """A write sent to a silent device leaves the datastore alone."""
+    server = asyncio.create_task(
+        StartAsyncTcpServer(context=_context(), address=("127.0.0.1", PORT + 3))
+    )
+    await asyncio.sleep(1.0)
+    reader, writer = await asyncio.open_connection("127.0.0.1", PORT + 3)
+    try:
+        before = await _reply(reader, writer, READ_ONE_REGISTER)
+        assert before[-2:] == b"\x00\x00", "the register starts at zero"
+        assert await _silent(reader, writer, FORCE_LISTEN_ONLY)
+        assert await _silent(reader, writer, WRITE_ONE_REGISTER)
+        assert await _silent(reader, writer, RESTART_AND_CLEAR)
+        after = await _reply(reader, writer, READ_ONE_REGISTER)
+        assert after[-2:] == b"\x00\x00", "the write must not have reached the store"
     finally:
         writer.close()
         server.cancel()

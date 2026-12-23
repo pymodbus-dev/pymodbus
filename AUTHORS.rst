@@ -15,6 +15,7 @@ Thanks to
 - Abhinav
 - ahcm-dev
 - AKJ7
+- Akshay Ram
 - Alex
 - Alex Ruddick
 - Alexander Lanin
@@ -30,6 +31,7 @@ Thanks to
 - Anubhav Lal
 - Arjan
 - Arjan Wooning
+- Asim Al-harbi
 - Austin Brown
 - banana-sun
 - Beau Herger
@@ -48,6 +50,7 @@ Thanks to
 - Chrispine Tinega
 - Christian Krause
 - Christian Pfisterer
+- Claude Code
 - Claude Fable 5.2
 - Claude Opus 5.5
 - corollaries
@@ -95,6 +98,8 @@ Thanks to
 - James Hilliard
 - jan iversen
 - Jerome Velociter
+- jianx luo
+- Jivhesh
 - Joe Burmeister
 - John Miko
 - Jonathan Reichelt Gjertsen
@@ -113,7 +118,9 @@ Thanks to
 - Logan Gunthorpe
 - Lucas
 - Luke Hoggatt
+- m815
 - MAKOMO
+- marco8154
 - Mark Deneen
 - Marko Luther
 - Martyy
@@ -127,6 +134,7 @@ Thanks to
 - Mickaël Schoentgen
 - Mortal
 - MrAlaskan
+- Muhammad Ishar
 - Máté Szabó
 - Panda
 - Pavel Kostromitinov
@@ -156,15 +164,22 @@ Thanks to
 - tarfouss3
 - Thijs W
 - Thijs W.
+- ToBeUnkn0wn
 - Totally a booplicate
+- Trần Hoài Phú
 - ul-gh
 - Ulrich Lukas
+- Varun Bhandari
 - Vincent Gao
 - wanjinhao1
 - WouterTuinstra
 - wriswith
+- Yanis
+- yaroslavdudyk
 - Yash Jani
 - Yohrog
 - Yuvrajup
 - yyokusa
 - zaid bin saeed
+- Zé Pedro
+- Ömer Bektaş

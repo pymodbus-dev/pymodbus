@@ -36,7 +36,7 @@ as well as the
 `API_changes <https://github.com/pymodbus-dev/pymodbus/blob/dev/API_changes.rst>`_
 files.
 
-Current release is `3.16.3 <https://github.com/pymodbus-dev/pymodbus/releases/tag/v3.16.3>`_.
+Current release is `3.17.0 <https://github.com/pymodbus-dev/pymodbus/releases/tag/v3.17.0>`_.
 
 Bleeding edge (not released) is `dev <https://github.com/pymodbus-dev/pymodbus/tree/dev>`_.
 

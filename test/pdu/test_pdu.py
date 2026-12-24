@@ -104,6 +104,7 @@ class TestPdu_alone:
         pdu = pdu_data.PDUmaskWriteRegister(
             True, 1, address=1, and_mask=0xF2, or_mask=0x25
         )
+        pdu.control = ModbusControlBlock()
         v_get = mock.AsyncMock(return_value=[0x12])
         v_set = mock.AsyncMock(return_value=0)
         assert pdu == await pdu.build_response(v_get, v_set)
@@ -114,6 +115,7 @@ class TestPdu_alone:
         pdu = pdu_data.PDUreadWriteMultipleRegisters(
             True, 1, address=100, count=2, write_address=0, registers=[7, 8]
         )
+        pdu.control = ModbusControlBlock()
         v_get = mock.AsyncMock(return_value=ExcCodes.ILLEGAL_ADDRESS)
         v_set = mock.AsyncMock(return_value=None)
         response = await pdu.build_response(v_get, v_set)
@@ -126,6 +128,7 @@ class TestPdu_alone:
         pdu = pdu_data.PDUreadWriteMultipleRegisters(
             True, 1, address=0, count=2, write_address=0, registers=[7, 8]
         )
+        pdu.control = ModbusControlBlock()
         v_get = mock.AsyncMock(side_effect=[[0, 0], ExcCodes.DEVICE_FAILURE])
         v_set = mock.AsyncMock(return_value=None)
         response = await pdu.build_response(v_get, v_set)
@@ -555,6 +558,7 @@ class TestPdus:
                 assert x_fc == x.decode_sub_function_code(msg)
             case "store":
                 x = pdu(False, 0, **params)
+                x.control = ModbusControlBlock()
                 v_get = mock.AsyncMock(return_value=[0])
                 v_set = mock.AsyncMock(return_value=0)
                 assert await x.build_response(v_get, v_set)

@@ -50,7 +50,7 @@ class DefinePDU:
         return pdu
 
 
-class ModbusPdu:
+class ModbusPdu:  # pylint: disable=too-many-instance-attributes
     """Base class for all Modbus messages."""
 
     function_code: int = -1
@@ -71,7 +71,26 @@ class ModbusPdu:
         self.bits: Sequence[bool]
         self.address: int
         self.count: int
-        self.control: ModbusControlBlock | None = None
+        self.control: ModbusControlBlock
+        self.exception: int
+        self.message: bytes
+        self.getclear: bytes
+        self.read_code: int
+        self.object_id: int
+        self.information: dict[int, Any]
+        self.number_of_objects: int
+        self.conformity: int
+        self.next_object_id: int
+        self.more_follows: int
+        self.status: int
+        self.message_count: int
+        self.event_count: int
+        self.events: list[int]
+        self.identifier: bytes
+        self.records: list[FileRecord] | None
+        self.values: list[int]
+        self.exception_code: int
+
         if not 0 <= self.dev_id <= 255:
             self.raiseExp(f"Invalid device id({self.dev_id})")
         if not 0 <= self.transaction_id <= MAX_TRANSACTION_ID:

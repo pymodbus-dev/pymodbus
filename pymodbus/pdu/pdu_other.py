@@ -6,7 +6,7 @@ import struct
 from copy import deepcopy
 from typing import Any
 
-from ..constants import ExcCodes, ModbusStatus
+from ..constants import ModbusStatus
 from .device import DeviceInformationFactory
 from .pdu import DefinePDU, FileRecord, ModbusPdu, StoreGet, StoreSet
 
@@ -54,8 +54,6 @@ class PDUreadExceptionStatus(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        if self.control is None:
-            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         self.status = self.control.Counter.summary()
         self.is_request = False
         return self
@@ -106,8 +104,6 @@ class PDUgetCommEventCounter(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        if self.control is None:
-            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         self.count = self.control.Counter.Event
         self.is_request = False
         return self
@@ -180,8 +176,6 @@ class PDUgetCommEventLog(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        if self.control is None:
-            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         self.status = True
         self.message_count = self.control.Counter.BusMessage
         self.event_count = self.control.Counter.Event
@@ -251,8 +245,6 @@ class PDUreportDeviceId(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        if self.control is None:
-            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         information = DeviceInformationFactory.get(self.control)
         id_data = []
         for v_item in information.values():

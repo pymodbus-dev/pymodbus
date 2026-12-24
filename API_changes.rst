@@ -4,8 +4,9 @@ Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 
 API changes 3.18.0
 ------------------
-- SimDevice action= function, new parameter reg_count after count. count is the request count (bits for coils / discrete inputs), reg_count is the number of registers.
-- All PDUs are importable from pymodbus.pdu, please do not refer to the files within pymodbus/pdu
+- SimDevice action= function, new parameter reg_count is the number of registers, and count is the from the request.
+- All PDUs are importable from pymodbus.pdu, please do not refer to the files within pymodbus/pdu.
+- All data from PDUs are defined in ModbusPdu so a cast is no longer needed to get e.g. exception_code.
 
 Update to API changes 3.17.0
 ----------------------------

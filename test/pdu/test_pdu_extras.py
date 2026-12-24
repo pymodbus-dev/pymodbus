@@ -1,6 +1,5 @@
 """Singular tests."""
 
-from typing import cast
 from unittest import mock
 
 import pytest
@@ -33,6 +32,7 @@ class TestPDUExtras:
     async def test_bit_1(self, frame):
         """Test write multiple coils rejects inconsistent byte counts."""
         request = pdu_data.PDUwriteMultipleCoils(True, 0)
+        request.control = ModbusControlBlock()
         request.from_bytes(frame)
         mx = mock.AsyncMock(return_value=ExcCodes.ILLEGAL_VALUE)
         result = await request.build_response(mx, mx)
@@ -50,6 +50,7 @@ class TestPDUExtras:
             + bytes([byte]) * nbytes
         )
         request = pdu_data.PDUwriteMultipleCoils(True, 0)
+        request.control = ModbusControlBlock()
         assert request.from_bytes(frame) is None
         assert len(request.bits) == count
         set_mock = mock.AsyncMock(return_value=0)
@@ -75,6 +76,7 @@ class TestPDUExtras:
     async def test_bit_3(self, value, bit):
         """0xFF00 and 0x0000 are written as ON and OFF."""
         request = pdu_data.PDUwriteSingleCoil(False, 1)
+        request.control = ModbusControlBlock()
         request.from_bytes(b"\x01\x05\x00\x02" + value)
         x_set = mock.AsyncMock(return_value=0)
         result = await request.build_response(mock.AsyncMock(return_value=[bit]), x_set)
@@ -239,6 +241,7 @@ class TestPDUExtras:
     async def test_diag_2(self):
         """Detect diag message."""
         pdu = pdu_diag.PDUgetClearModbusPlus(True, 0, getclear=CLEAR_STATISTICS)
+        pdu.control = ModbusControlBlock()
         v = mock.AsyncMock()
         await pdu.build_response(v, v)
         pdu = pdu_diag.PDUgetClearModbusPlus(True, 0, getclear=b"\x00\xff")
@@ -291,16 +294,14 @@ class TestPDUExtras:
         )
         handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
-        assert cast(pdu_diag.PDUreadDeviceInformation, result).information == {
-            0x00: "Company"
-        }
+        assert result.information == {0x00: "Company"}
 
         handle = pdu_diag.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.EXTENDED, object_id=0x80
         )
         handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
-        assert cast(pdu_diag.PDUreadDeviceInformation, result).information[0x81] == [
+        assert result.information[0x81] == [
             "Test",
             "Repeated",
         ]
@@ -385,7 +386,7 @@ class TestPDUExtras:
         handle.read_code = 0x00
         handle.object_id = -1
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
-        assert cast(PDUexception, result).exception_code == ExcCodes.ILLEGAL_VALUE
+        assert result.exception_code == ExcCodes.ILLEGAL_VALUE
         assert (
             await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
         ).function_code == 0xAB
@@ -463,10 +464,7 @@ class TestPDUExtras:
             request = pdu_other.PDUreportDeviceId(True, 0)
             request.control = ModbusControlBlock()
             response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
-            assert (
-                cast(pdu_other.PDUreportDeviceId, response).identifier
-                == expected_identity
-            )
+            assert response.identifier == expected_identity
 
             # Change to byte strings and test again (final result should be the same)
             identity2 = {
@@ -485,10 +483,7 @@ class TestPDUExtras:
             request = pdu_other.PDUreportDeviceId(True, 0)
             request.control = ModbusControlBlock()
             response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
-            assert (
-                cast(pdu_other.PDUreportDeviceId, response).identifier
-                == expected_identity
-            )
+            assert response.identifier == expected_identity
 
     async def test_other_3(self):
         """Test report device_id."""
@@ -500,9 +495,8 @@ class TestPDUExtras:
             response = pdu_other.PDUreportDeviceId(
                 False,
                 0,
-                identifier=cast(
-                    pdu_other.PDUreportDeviceId,
-                    await request.build_response(mock.AsyncMock(), mock.AsyncMock()),
+                identifier=(
+                    await request.build_response(mock.AsyncMock(), mock.AsyncMock())
                 ).identifier,
                 status=True,
             )
@@ -515,24 +509,6 @@ class TestPDUExtras:
             assert response.identifier == b"\x12\x00"
             response.status = False
             assert response.to_bytes() == b"\x00\x11\x03\x12\x00\x00"
-
-    @pytest.mark.parametrize(
-        "pdu_class",
-        [
-            pdu_diag.PDUreturnQueryData,
-            pdu_diag.PDUreadDeviceInformation,
-            pdu_other.PDUreadExceptionStatus,
-            pdu_other.PDUgetCommEventCounter,
-            pdu_other.PDUgetCommEventLog,
-            pdu_other.PDUreportDeviceId,
-        ],
-    )
-    async def test_no_control_block(self, pdu_class):
-        """Test a request without control block is answered with device failure."""
-        response = await pdu_class(True, 1).build_response(
-            mock.AsyncMock(), mock.AsyncMock()
-        )
-        assert cast(PDUexception, response).exception_code == ExcCodes.DEVICE_FAILURE
 
     async def test_read_exception_status_after_event(self):
         """Test read exception status encodes when event counter is non-zero."""

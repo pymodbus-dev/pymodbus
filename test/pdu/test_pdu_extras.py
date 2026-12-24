@@ -418,6 +418,15 @@ class TestPDUExtras:
         size = handle.calculatePduSize(False, msg)
         assert size == len(msg)
 
+    @pytest.mark.parametrize(
+        ("status", "ready"), [(True, b"\x00\x00"), (False, b"\xff\xff")]
+    )
+    def test_get_comm_event_counter_status(self, status, ready):
+        """Test that the status of an event counter response is kept."""
+        response = other_msg.PDUgetCommEventCounter(False, 0, status=status, count=0x12)
+        assert response.status is status
+        assert response.to_bytes() == b"\x00\x0b" + ready + b"\x00\x12"
+
     def test_other_1(self):
         """Test get comm event log with events."""
         response = other_msg.PDUgetCommEventLog(False, 0, events=[0x12, 0x34, 0x56])

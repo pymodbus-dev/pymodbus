@@ -18,6 +18,13 @@ API changes 3.17.0
 - remove client/server register, please use @DefinePDU.add
 - ModbusSimulatorServer, http_host defaults to "localhost" as documented (was "0.0.0.0"), use http_host="0.0.0.0" to listen on all interfaces.
 - Removed identity from server calls, moved to SimDevice.
+- Documentation update (added after 3.17.0 was released, these are NOT changes in a later version):
+  the PDU refactoring in 3.17.0 renamed the PDU classes.
+
+  * ModbusPDU is renamed to ModbusPdu, please import it from pymodbus.
+  * the <Name>Request / <Name>Response classes are replaced by one class PDU<name>,
+    e.g. ReadHoldingRegistersRequest / ReadHoldingRegistersResponse are now PDUreadHoldingRegisters.
+  * ExceptionResponse is renamed to PDUexception.
 
 API changes 3.16.0
 ------------------

@@ -530,6 +530,9 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
         """Get bits from datastore."""
         if not self.store_write_allowed():
             return self.respondExp(ExcCodes.DEVICE_FAILURE)
+        values = await v_get(self.dev_id, self.function_code, self.address, self.count)
+        if isinstance(values, ExcCodes):
+            return self.respondExp(values)
         rc = await v_set(
             self.dev_id, self.function_code, self.write_address, self.registers
         )

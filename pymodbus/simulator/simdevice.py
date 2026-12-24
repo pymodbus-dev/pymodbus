@@ -14,7 +14,7 @@ from .simutils import DataType, SimUtils
 
 
 SimAction: TypeAlias = Callable[
-    [int, int, int, int, list[int], list[int] | list[bool] | None],
+    [int, int, int, int, int, list[int], list[int] | list[bool] | None],
     Coroutine[None, None, ExcCodes | None],
 ]
 SimRegs: TypeAlias = tuple[int, list[int], list[int]]
@@ -95,10 +95,22 @@ class SimDevice:
     #:         function_code: int,    # request function code
     #:         start_address: int,    # address of current_registers[0]
     #:         address: int,          # request address
-    #:         count: int,            # request count
+    #:         count: int,            # request count, see below
+    #:         reg_count: int,        # number of registers accessed, see below
     #:         current_registers: list[int],  # current registers (modify inline)
     #:         set_values: list[int] | list[bool] | None  # request values to be written (None for read requests)
     #:     ) -> ExcCodes | None:
+    #:
+    #: count is the count from the request:
+    #:
+    #: - coils / discrete inputs: number of bits
+    #:
+    #: - holding / input registers: number of registers
+    #:
+    #: reg_count is always the number of 16 bit registers the request accesses.
+    #: It is equal to count for holding / input registers.
+    #:
+    #: Example: read_coils(0, count=20) calls action with count=20 and reg_count=2.
     #:
     #: action can:
     #:

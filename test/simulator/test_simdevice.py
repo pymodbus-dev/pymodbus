@@ -24,6 +24,7 @@ class TestSimDevice:
         _start_address: int,
         _address: int,
         _count: int,
+        _reg_count: int,
         _current_registers: list[int],
         _set_values: list[int] | list[bool] | None,
     ):
@@ -35,6 +36,7 @@ class TestSimDevice:
         _start_address: int,
         _address: int,
         _count: int,
+        _reg_count: int,
         _current_registers: list[int],
         _set_values: list[int] | list[bool] | None,
     ):
@@ -126,8 +128,8 @@ class TestSimDevice:
 
     async def test_simdevice_action(self):
         """Test action."""
-        await self.my_action(0, 0, 0, 0, [], None)
-        self.my_sync_action(0, 0, 0, 0, [], None)
+        await self.my_action(0, 0, 0, 0, 0, [], None)
+        self.my_sync_action(0, 0, 0, 0, 0, [], None)
         SimDevice(1, simdata=[SimData(1)], action=self.my_action)
         SimDevice(
             0,

@@ -316,6 +316,13 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def callback_disconnected(self, exc: Exception | None) -> None:
         """Call when connection is lost."""
         self.trace_connect(False)
+        if self.is_server or self.is_sync or self.response_future.done():
+            return
+        self.response_future.set_exception(
+            ConnectionException("Connection lost before a response was received")
+        )
+        # Mark as retrieved, asyncio logs an error if no request is waiting.
+        self.response_future.exception()
 
     def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""

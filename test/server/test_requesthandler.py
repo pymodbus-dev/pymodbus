@@ -12,6 +12,7 @@ from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
+from pymodbus.simulator.simcore import SimCore
 from pymodbus.transport import CommParams, CommType
 
 
@@ -292,6 +293,18 @@ class TestRequesthandler:
         assert isinstance(response, PDUexception)
         assert response.exception_code == ExcCodes.GATEWAY_NO_RESPONSE
         assert response.dev_id == 9
+
+    @pytest.mark.parametrize(("ignore", "sent"), [(False, 1), (True, 0)])
+    async def test_rh_unknown_function_code_unknown_device(
+        self, requesthandler, ignore, sent
+    ):
+        """Test ignore_missing_devices also covers an unknown function code."""
+        requesthandler.server.context = SimCore(
+            SimDevice(1, SimData(0, datatype=DataType.REGISTERS))
+        )
+        requesthandler.server.ignore_missing_devices = ignore
+        requesthandler.callback_data(bytes.fromhex("000100000006096300000001"), None)
+        assert requesthandler.pdu_send.call_count == sent
 
     async def test_rh_broadcast_same_request_to_all_devices(self):
         """Test each device gets the broadcast request as it was received."""

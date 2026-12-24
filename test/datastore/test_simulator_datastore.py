@@ -393,7 +393,10 @@ class TestDatastoreSimulator:
         await exc_simulator.async_OLD_setValues(FX_WRITE_BIT, 88, [False])
         result = await exc_simulator.async_OLD_getValues(FX_READ_BIT, 86, 3)
         assert result == [True, False, False]
-        await exc_simulator.async_OLD_setValues(FX_WRITE_BIT, 80, [True] * 17)
+        rc = await exc_simulator.async_OLD_setValues(FX_WRITE_BIT, 112, [True] * 17)
+        assert not rc
+        result = await exc_simulator.async_OLD_getValues(FX_READ_REG, 7, 2)
+        assert result == [0xFFFF, 0x0709]
 
     async def test_simulator_set_values_not(self, device):
         """Test simulator set values."""
@@ -403,6 +406,56 @@ class TestDatastoreSimulator:
         assert rc == ExcCodes.ILLEGAL_ADDRESS
         rc = await exc_simulator.async_OLD_setValues(FX_WRITE_BIT, 5000, value)
         assert rc == ExcCodes.ILLEGAL_ADDRESS
+
+    @pytest.mark.parametrize("type_exception", [False, True])
+    async def test_simulator_set_multi_register_values(self, device, type_exception):
+        """Test writing values that use more than one register."""
+        device["setup"]["type exception"] = type_exception
+        device["write"].append([51, 52])
+        exc_simulator = ModbusSimulatorContext(device, None)
+        for address, count in ((21, 4), (43, 4), (51, 2)):
+            values = list(range(1, count + 1))
+            rc = await exc_simulator.async_OLD_setValues(FX_WRITE_REG, address, values)
+            assert not rc
+            result = await exc_simulator.async_OLD_getValues(
+                FX_READ_REG, address, count
+            )
+            assert result == values
+
+    @pytest.mark.parametrize("type_exception", [False, True])
+    async def test_simulator_set_values_partly_protected(self, device, type_exception):
+        """Test that nothing is written when a part of the range is protected."""
+        device["setup"]["type exception"] = type_exception
+        # first register of a uint32 and of a string
+        device["write"].extend([27, 51])
+        exc_simulator = ModbusSimulatorContext(device, None)
+        for func_code, address, values, registers in (
+            (FX_WRITE_REG, 27, [1, 2], (27, 28)),
+            (FX_WRITE_REG, 51, [1, 2], (51, 52)),
+            (FX_WRITE_BIT, 8 * 16, [True] * 32, (8, 9)),
+            (FX_WRITE_BIT, 8 * 16 + 15, [True] * 2, (8, 9)),
+        ):
+            before = [exc_simulator.registers[i].value for i in registers]
+            rc = await exc_simulator.async_OLD_setValues(func_code, address, values)
+            assert rc == ExcCodes.ILLEGAL_ADDRESS
+            assert [exc_simulator.registers[i].value for i in registers] == before
+
+    async def test_simulator_get_bits_across_registers(self, simulator):
+        """Test that reading bits checks all registers touched."""
+        rc = await simulator.async_OLD_getValues(FX_READ_BIT, 8 * 16 + 15, 2)
+        assert rc == ExcCodes.ILLEGAL_ADDRESS
+
+    async def test_simulator_past_last_register(self, simulator):
+        """Test requests that start inside and end outside the registers."""
+        last = simulator.register_count - 1
+        simulator.registers[last].type = CellType.UINT16
+        simulator.registers[last].access = True
+        assert await simulator.async_OLD_getValues(FX_READ_REG, last, 1) == [0]
+        rc = await simulator.async_OLD_getValues(FX_READ_REG, last, 2)
+        assert rc == ExcCodes.ILLEGAL_ADDRESS
+        rc = await simulator.async_OLD_setValues(FX_WRITE_REG, last, [1, 2])
+        assert rc == ExcCodes.ILLEGAL_ADDRESS
+        assert not simulator.registers[last].value
 
     def test_simulator_get_text(self, simulator):
         """Test get_text_register()."""

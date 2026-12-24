@@ -20,6 +20,7 @@ from pymodbus.pdu.data_message import (
     PDUwriteMultipleCoils,
     PDUwriteMultipleRegisters,
 )
+from pymodbus.pdu.diag_message import PDUreturnQueryData
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
 
@@ -909,6 +910,48 @@ class TestFramerType:
         used_len, pdu = framer.handleFrame(frame, 0, 0)
         assert used_len == len(frame)
         assert pdu
+
+    @pytest.mark.parametrize("is_request", [True, False])
+    @pytest.mark.parametrize(
+        "message", [b"\xa5\x37", b"\xde\xad\xbe\xef", bytes(range(32))]
+    )
+    def test_rtu_partial_query_data_waits_for_more_data(self, is_request, message):
+        """Test a Return Query Data frame cut anywhere waits for the rest."""
+        framer = FramerRTU(is_request, None)
+        frame = framer.buildFrame(PDUreturnQueryData(is_request, 1, message=message))
+        for size in range(1, len(frame)):
+            used_len, pdu = framer.handleFrame(frame[:size], 0, 0)
+            assert not used_len, f"cut {size}"
+            assert not pdu, f"cut {size}"
+        used_len, pdu = framer.handleFrame(frame, 0, 0)
+        assert used_len == len(frame)
+        assert isinstance(pdu, PDUreturnQueryData)
+        assert pdu.message == message
+
+    def test_rtu_frame_after_garbled_query_data(self):
+        """Test a bad Return Query Data frame does not hide the frame after it."""
+        framer = FramerRTU(False, None)
+        bad = bytearray(
+            framer.buildFrame(PDUreturnQueryData(False, 1, message=b"\xa5\x37"))
+        )
+        bad[-1] ^= 0x01
+        good = framer.buildFrame(PDUreadHoldingRegisters(False, 1, registers=[17]))
+        used_len, pdu = framer.handleFrame(bytes(bad) + good, 0, 0)
+        assert used_len == len(bad) + len(good)
+        assert pdu
+        assert pdu.registers == [17]
+
+    def test_rtu_garbled_query_data_above_max_size(self):
+        """Test a bad Return Query Data frame above the frame size is discarded."""
+        framer = FramerRTU(False, None)
+        bad = bytearray(
+            framer.buildFrame(PDUreturnQueryData(False, 1, message=bytes(300)))
+        )
+        assert len(bad) > framer.MAX_SIZE
+        bad[-1] ^= 0x01
+        used_len, pdu = framer.handleFrame(bytes(bad), 0, 0)
+        assert used_len > 0
+        assert not pdu
 
     def test_rtu_skip_frame_for_other_device(self):
         """Test a frame for another device does not hide the frame after it."""

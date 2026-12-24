@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+import gc
 from unittest import mock
 
 import pytest
@@ -132,6 +133,52 @@ class TestTransaction:
         transact.trace_connect.assert_called_once_with(False)
         transact.trace_packet.assert_not_called()
         transact.trace_pdu.assert_not_called()
+
+    async def test_transaction_disconnect_during_request(self, use_clc):
+        """Test a waiting request fails at once when the connection is lost."""
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            5,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.comm_params.timeout_connect = 30
+        transact.comm_params.reconnect_delay = 0
+        transport = mock.Mock()
+        transact.connection_made(transport)
+        resp = asyncio.create_task(
+            transact.execute(
+                False, PDUreadHoldingRegisters(True, 1, address=10, count=4)
+            )
+        )
+        await asyncio.sleep(0.1)
+        assert not resp.done()
+        transact.connection_lost(None)
+        with pytest.raises(ConnectionException):
+            await asyncio.wait_for(resp, timeout=5)
+        transport.write.assert_called_once()
+
+    @pytest.mark.parametrize("is_server", [False, True])
+    async def test_transaction_disconnect_idle(self, use_clc, is_server):
+        """Test asyncio logs no error when the connection is lost without a request."""
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            5,
+            is_server,
+            None,
+            None,
+            None,
+        )
+        handler = mock.Mock()
+        asyncio.get_running_loop().set_exception_handler(handler)
+        transact.callback_disconnected(None)
+        transact.response_future = asyncio.Future()
+        gc.collect()
+        handler.assert_not_called()
 
     @pytest.mark.parametrize(
         ("test", "is_server"), [(True, False), (False, False), (True, True)]

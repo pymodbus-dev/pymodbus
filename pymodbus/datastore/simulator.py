@@ -12,6 +12,7 @@ from typing import Any
 
 from ..constants import ExcCodes
 from ..logging import Log
+from ..pdu import ModbusControlBlock
 
 
 WORD_SIZE = 16
@@ -503,6 +504,9 @@ class ModbusSimulatorContext:
         }
     """
 
+    #: Control block of this device, listen only and the counters live here.
+    mcb: ModbusControlBlock
+
     # --------------------------------------------
     # External interfaces
     # --------------------------------------------
@@ -514,6 +518,7 @@ class ModbusSimulatorContext:
         custom_actions: dict[str, Callable[..., Any]] | None,
     ) -> None:
         """Initialize."""
+        self.mcb = ModbusControlBlock()
         self.registers: list[Cell] = []
         self.fc_offset: dict[int, int] = {}
         self.register_count = 0
@@ -533,6 +538,10 @@ class ModbusSimulatorContext:
     # --------------------------------------------
     # Simulator server interface
     # --------------------------------------------
+    def getMCB(self) -> ModbusControlBlock:
+        """Return the control block of this device."""
+        return self.mcb
+
     def get_text_register(self, register: int) -> tuple[str, TextCell]:
         """Get raw register."""
         reg = self.registers[register]
@@ -588,11 +597,16 @@ class ModbusSimulatorContext:
 
         :meta private:
         """
+        if fx_write and not all(
+            reg.access for reg in self.registers[address:end_address]
+        ):
+            return False
+
         i = address
         while i < end_address:
             reg = self.registers[i]
 
-            if (fx_write and not reg.access) or reg.type == CellType.INVALID:
+            if reg.type == CellType.INVALID:
                 return False
 
             if not self.type_exception:
@@ -625,11 +639,11 @@ class ModbusSimulatorContext:
         """
         if func_code in self._bits_func_code:
             # Bit count, correct to register count
-            count = (count + WORD_SIZE - 1) // WORD_SIZE
+            count = (address % WORD_SIZE + count + WORD_SIZE - 1) // WORD_SIZE
             address //= 16
 
         real_address = self.fc_offset[func_code] + address
-        if real_address < 0 or real_address > self.register_count:
+        if real_address < 0 or real_address + count > self.register_count:
             return False
 
         fx_write = func_code in self._write_func_code
@@ -680,23 +694,20 @@ class ModbusSimulatorContext:
 
         :meta private:
         """
+        if not self.validate(func_code, address, len(values)):
+            return ExcCodes.ILLEGAL_ADDRESS
         if func_code not in self._bits_func_code:
             real_address = self.fc_offset[func_code] + address
             for value in values:
-                if not self.validate(func_code, address):
-                    return ExcCodes.ILLEGAL_ADDRESS
                 self.registers[real_address].value = value
                 self.registers[real_address].count_write += 1
                 real_address += 1
-                address += 1
             return None
 
         # bit access
         real_address = self.fc_offset[func_code] + int(address / 16)
         bit_index = address % 16
         for value in values:
-            if not self.validate(func_code, address):
-                return ExcCodes.ILLEGAL_ADDRESS
             bit_mask = 2**bit_index
             if bool(value):
                 self.registers[real_address].value |= bit_mask
@@ -707,7 +718,6 @@ class ModbusSimulatorContext:
             if bit_index == 16:
                 bit_index = 0
                 real_address += 1
-                address += 1
         return None
 
     # --------------------------------------------

@@ -2,6 +2,22 @@ API changes
 ===========
 Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 
+API changes 3.18.0
+------------------
+- SimDevice action= function, new parameter reg_count after count. count is the request count (bits for coils / discrete inputs), reg_count is the number of registers.
+
+Update to API changes 3.17.0
+----------------------------
+Documentation only, the changes below were made in 3.17.0 and are NOT changes in a later version.
+
+The PDU refactoring in 3.17.0 replaced the PDU classes, the new classes have a different functionality:
+
+- ModbusPDU is renamed to ModbusPdu, please import it from pymodbus.
+- the <Name>Request / <Name>Response classes are replaced by one class PDU<name>,
+  e.g. PDUreadHoldingRegisters replaces ReadHoldingRegistersRequest / ReadHoldingRegistersResponse.
+- PDUexception replaces ExceptionResponse.
+- please use isError() to test if a response is an exception, not isinstance().
+
 API changes 3.17.0
 ------------------
 - SimDevice accepts an optional mcb parameter (default None, the builtin control block) to configure its ModbusControlBlock.

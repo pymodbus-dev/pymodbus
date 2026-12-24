@@ -137,7 +137,7 @@ class ModbusTlsClient(ModbusTcpClient):
     """
 
     # The TLS client keeps its sync communication code for now.
-    _run_async = False
+    _run_async = True
 
     def __init__(
         self,

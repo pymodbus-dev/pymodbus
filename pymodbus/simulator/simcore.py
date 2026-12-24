@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
+import struct
 from collections.abc import Sequence
 
 from ..constants import ExcCodes
-from ..exceptions import NoSuchIdException
+from ..exceptions import NoSuchIdException, ParameterException
 from ..pdu import ModbusControlBlock
 from .simdevice import SimDevice
 from .simruntime import SimRuntime
@@ -74,6 +75,12 @@ class SimCore:
         values: Sequence[int] | Sequence[bool],
     ) -> ExcCodes | None:
         """Set the datastore with the supplied values."""
+        try:
+            struct.pack(f">{len(values)}H", *values)
+        except struct.error as exc:
+            raise ParameterException(
+                f"values {values} are not all integers 0..65535"
+            ) from exc
         return await self.__get_device(device_id).async_setValues(
             func_code, address, values
         )

@@ -98,6 +98,12 @@ class PDUrestartCommunicationsOption(PDUdiagnostic):
 
     sub_function_code = 0x0001
 
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        control.ListenOnly = False
+        if self.message == b"\xff\x00":
+            control.clearEvents()
+
 
 @DefinePDU.add
 class PDUreturnDiagnosticRegister(PDUdiagnostic):

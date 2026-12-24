@@ -118,6 +118,16 @@ class ModbusPdu:
         _ = data, is_request
         return 2
 
+    def store_write_allowed(self) -> bool:
+        """Say whether the request may write to the store.
+
+        A device in listen only mode answers nothing and accepts nothing, so a
+        write must not reach the datastore. The block is asked here, at the
+        request, rather than by the handler, so a PDU this code has never seen
+        gets the same protection.
+        """
+        return self.control is None or not self.control.ListenOnly
+
     def preamble(self) -> bytes:
         """Encode the message."""
         return struct.pack(">BB", self.dev_id, self.function_code)

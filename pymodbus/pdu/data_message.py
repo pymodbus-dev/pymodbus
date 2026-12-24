@@ -148,6 +148,8 @@ class PDUwriteSingleCoil(PDUreadCoils):
         """Get bits from datastore."""
         if not self.bits:
             return self.respondExp(ExcCodes.ILLEGAL_VALUE)
+        if not self.store_write_allowed():
+            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         if rc := await v_set(self.dev_id, self.function_code, self.address, self.bits):
             return self.respondExp(rc)
         values = await v_get(self.dev_id, self.function_code, self.address, self.count)
@@ -206,6 +208,8 @@ class PDUwriteMultipleCoils(PDUreadCoils):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get bits from datastore."""
+        if not self.store_write_allowed():
+            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         if rc := await v_set(self.dev_id, self.function_code, self.address, self.bits):
             return self.respondExp(rc)
         values = await v_get(self.dev_id, self.function_code, self.address, self.count)
@@ -350,6 +354,8 @@ class PDUwriteSingleRegister(PDUreadHoldingRegisters):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get registers from datastore."""
+        if not self.store_write_allowed():
+            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         if rc := await v_set(
             self.dev_id, self.function_code, self.address, self.registers
         ):
@@ -419,6 +425,8 @@ class PDUwriteMultipleRegisters(PDUreadHoldingRegisters):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get bits from datastore."""
+        if not self.store_write_allowed():
+            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         if rc := await v_set(
             self.dev_id, self.function_code, self.address, self.registers
         ):
@@ -520,6 +528,8 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get bits from datastore."""
+        if not self.store_write_allowed():
+            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         rc = await v_set(
             self.dev_id, self.function_code, self.write_address, self.registers
         )
@@ -591,6 +601,8 @@ class PDUmaskWriteRegister(PDUreadHoldingRegisters):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get bits from datastore."""
+        if not self.store_write_allowed():
+            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         values = await v_get(self.dev_id, self.function_code, self.address, self.count)
         if isinstance(values, ExcCodes):
             return self.respondExp(values)

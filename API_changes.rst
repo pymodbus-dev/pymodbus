@@ -2,6 +2,18 @@ API changes
 ===========
 Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 
+Update to API changes 3.17.0
+----------------------------
+Documentation only, the changes below were made in 3.17.0 and are NOT changes in a later version.
+
+The PDU refactoring in 3.17.0 replaced the PDU classes, the new classes have a different functionality:
+
+- ModbusPDU is renamed to ModbusPdu, please import it from pymodbus.
+- the <Name>Request / <Name>Response classes are replaced by one class PDU<name>,
+  e.g. PDUreadHoldingRegisters replaces ReadHoldingRegistersRequest / ReadHoldingRegistersResponse.
+- PDUexception replaces ExceptionResponse.
+- please use isError() to test if a response is an exception, not isinstance().
+
 API changes 3.17.0
 ------------------
 - SimDevice accepts an optional mcb parameter (default None, the builtin control block) to configure its ModbusControlBlock.
@@ -18,13 +30,6 @@ API changes 3.17.0
 - remove client/server register, please use @DefinePDU.add
 - ModbusSimulatorServer, http_host defaults to "localhost" as documented (was "0.0.0.0"), use http_host="0.0.0.0" to listen on all interfaces.
 - Removed identity from server calls, moved to SimDevice.
-- Documentation update (added after 3.17.0 was released, these are NOT changes in a later version):
-  the PDU refactoring in 3.17.0 renamed the PDU classes.
-
-  * ModbusPDU is renamed to ModbusPdu, please import it from pymodbus.
-  * the <Name>Request / <Name>Response classes are replaced by one class PDU<name>,
-    e.g. ReadHoldingRegistersRequest / ReadHoldingRegistersResponse are now PDUreadHoldingRegisters.
-  * ExceptionResponse is renamed to PDUexception.
 
 API changes 3.16.0
 ------------------

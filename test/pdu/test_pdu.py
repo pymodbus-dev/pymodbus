@@ -119,6 +119,18 @@ class TestPdu_alone:
         assert response.exception_code == ExcCodes.ILLEGAL_ADDRESS
         v_set.assert_not_awaited()
 
+    async def test_read_write_registers_read_fails_after_write(self):
+        """Test FC23 returns the error of the read that follows the write."""
+        pdu = reg_msg.PDUreadWriteMultipleRegisters(
+            True, 1, address=0, count=2, write_address=0, registers=[7, 8]
+        )
+        v_get = mock.AsyncMock(side_effect=[[0, 0], ExcCodes.DEVICE_FAILURE])
+        v_set = mock.AsyncMock(return_value=None)
+        response = await pdu.build_response(v_get, v_set)
+        assert isinstance(response, PDUexception)
+        assert response.exception_code == ExcCodes.DEVICE_FAILURE
+        v_set.assert_awaited_once_with(1, 0x17, 0, [7, 8])
+
     @pytest.mark.parametrize(
         ("msg", "result"),
         [

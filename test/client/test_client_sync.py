@@ -309,7 +309,7 @@ class TestSyncClientTls:
         client = ModbusTlsClient("127.0.0.1")
         rep = (
             f"<{client.__class__.__name__} at {hex(id(client))} socket={client.socket}, "
-            f"ipaddr={client.comm_params.host}, port={client.comm_params.port}, sslctx={client.comm_params.sslctx}, "
+            f"ipaddr={client.comm_params.host}, port={client.comm_params.port}, "
             f"timeout={client.comm_params.timeout_connect}>"
         )
         assert repr(client) == rep

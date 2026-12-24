@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import struct
 from copy import deepcopy
-from dataclasses import dataclass
 from typing import Any
 
 from ..constants import ExcCodes, ModbusStatus
-from ..exceptions import ModbusException
 from .device import DeviceInformationFactory
-from .pdu import DefinePDU, ModbusPdu, StoreGet, StoreSet
+from .pdu import DefinePDU, FileRecord, ModbusPdu, StoreGet, StoreSet
 
 
 @DefinePDU.add
@@ -267,26 +265,6 @@ class PDUreportDeviceId(ModbusPdu):
         self.identifier = identifier or b"Pymodbus"
         self.is_request = False
         return self
-
-
-@dataclass
-class FileRecord:
-    """Represents a file record and its relevant data."""
-
-    file_number: int = 0
-    record_number: int = 0
-    record_data: bytes = b""
-    record_length: int = 0
-
-    def __post_init__(self) -> None:
-        """Initialize a new instance."""
-        if self.record_data:
-            if self.record_length:
-                raise ModbusException("Use either record_data= or record_length=")
-            self.record_length = len(self.record_data)
-        if self.record_length % 2:
-            raise ModbusException("length of record_data must be a multiple of 2")
-        self.record_length //= 2
 
 
 @DefinePDU.add

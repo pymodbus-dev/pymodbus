@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import struct
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from typing import Any, TypeAlias
 
 from ..constants import MAX_TRANSACTION_ID, ExcCodes
-from ..exceptions import ModbusIOException
+from ..exceptions import ModbusException, ModbusIOException
 from .device import ModbusControlBlock
 
 
@@ -188,3 +189,23 @@ class PDUexception(ModbusPdu):
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get from datastore."""
         return self
+
+
+@dataclass
+class FileRecord:
+    """Represents a file record and its relevant data."""
+
+    file_number: int = 0
+    record_number: int = 0
+    record_data: bytes = b""
+    record_length: int = 0
+
+    def __post_init__(self) -> None:
+        """Initialize a new instance."""
+        if self.record_data:
+            if self.record_length:
+                raise ModbusException("Use either record_data= or record_length=")
+            self.record_length = len(self.record_data)
+        if self.record_length % 2:
+            raise ModbusException("length of record_data must be a multiple of 2")
+        self.record_length //= 2

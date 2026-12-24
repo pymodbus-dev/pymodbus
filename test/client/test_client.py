@@ -9,15 +9,12 @@ from unittest import mock
 import pytest
 
 import pymodbus.client as lib_client
-import pymodbus.pdu.data_message as pdu_data
-import pymodbus.pdu.diag_message as pdu_diag
-import pymodbus.pdu.other_message as pdu_other
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import FramerType
 from pymodbus.client.base import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
 from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOException
-from pymodbus.pdu import ModbusControlBlock, ModbusPdu
+from pymodbus.pdu import ModbusControlBlock, ModbusPdu, pdu_data, pdu_diag, pdu_other
 from pymodbus.transport import CommParams, CommType
 
 

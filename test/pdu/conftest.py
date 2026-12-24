@@ -2,10 +2,8 @@
 
 import pytest
 
-import pymodbus.pdu.data_message as pdu_data
-import pymodbus.pdu.diag_message as pdu_diag
-import pymodbus.pdu.other_message as pdu_other
 from pymodbus.constants import CLEAR_STATISTICS, GET_STATISTICS
+from pymodbus.pdu import FileRecord, pdu_data, pdu_diag, pdu_other
 
 
 @pytest.fixture(
@@ -119,12 +117,12 @@ from pymodbus.constants import CLEAR_STATISTICS, GET_STATISTICS
             pdu_other.PDUreadFileRecord,
             "read_file_record",
             (
-                {"records": [pdu_other.FileRecord(), pdu_other.FileRecord()]},
+                {"records": [FileRecord(), FileRecord()]},
                 b"\x01\x14\x0e\x06\x00\x00\x00\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00",
                 {
                     "records": [
-                        pdu_other.FileRecord(),
-                        pdu_other.FileRecord(),
+                        FileRecord(),
+                        FileRecord(),
                     ]
                 },
                 b"\x01\x14\x04\x01\x06\x01\x06",
@@ -134,9 +132,9 @@ from pymodbus.constants import CLEAR_STATISTICS, GET_STATISTICS
             pdu_other.PDUwriteFileRecord,
             "write_file_record",
             (
-                {"records": [pdu_other.FileRecord(), pdu_other.FileRecord()]},
+                {"records": [FileRecord(), FileRecord()]},
                 b"\x01\x15\x0e\x06\x00\x00\x00\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00",
-                {"records": [pdu_other.FileRecord(), pdu_other.FileRecord()]},
+                {"records": [FileRecord(), FileRecord()]},
                 b"\x01\x15\x0e\x06\x00\x00\x00\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00",
             ),
         ),

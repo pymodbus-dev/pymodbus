@@ -6,7 +6,7 @@ import pytest
 
 from pymodbus import FramerType, PDUexception
 from pymodbus.client import ModbusFrameGenerator
-from pymodbus.pdu.data_message import PDUreadInputRegisters
+from pymodbus.pdu import PDUreadInputRegisters
 
 
 class TestFrameGenerator:

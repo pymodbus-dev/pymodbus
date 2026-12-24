@@ -22,7 +22,8 @@ from pymodbus.datastore import (
     ModbusSequentialDataBlock,
     ModbusServerContext,
 )
-from pymodbus.pdu.data_message import (
+from pymodbus.pdu import (
+    PDUexception,
     PDUmaskWriteRegister,
     PDUreadHoldingRegisters,
     PDUreadWriteMultipleRegisters,
@@ -30,7 +31,6 @@ from pymodbus.pdu.data_message import (
     PDUwriteMultipleRegisters,
     PDUwriteSingleCoil,
 )
-from pymodbus.pdu.pdu import PDUexception
 from pymodbus.server import StartAsyncTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 

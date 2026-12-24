@@ -14,6 +14,7 @@ __all__ = [
     "ModbusException",
     "ModbusIOException",
     "ModbusPdu",
+    "PDUexception",
     "SimData",
     "SimDevice",
     "StoreGet",
@@ -32,6 +33,7 @@ from .pdu import (
     ModbusControlBlock,
     ModbusDeviceIdentification,
     ModbusPdu,
+    PDUexception,
     StoreGet,
     StoreSet,
 )

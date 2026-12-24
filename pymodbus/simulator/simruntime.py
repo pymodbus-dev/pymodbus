@@ -85,7 +85,13 @@ class SimRuntime:
                     return ExcCodes.ILLEGAL_ADDRESS
         if self.action and (
             result := await self.action(
-                func_code, start_address, address, count, registers, values
+                func_code,
+                start_address,
+                address,
+                count,
+                reg_count,
+                registers,
+                values,
             )
         ):
             return result

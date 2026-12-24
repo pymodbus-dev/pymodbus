@@ -17,6 +17,7 @@ API changes 3.17.0
 - remove client/server register, please use @DefinePDU.add
 - ModbusSimulatorServer, http_host defaults to "localhost" as documented (was "0.0.0.0"), use http_host="0.0.0.0" to listen on all interfaces.
 - Removed identity from server calls, moved to SimDevice.
+- SimDevice action= function, new parameter reg_count after count. count is the request count (bits for coils / discrete inputs), reg_count is the number of registers.
 
 API changes 3.16.0
 ------------------

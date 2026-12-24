@@ -17,6 +17,7 @@ class TestSimRuntime:
         _start_address,
         _address,
         _count,
+        _reg_count,
         current_registers,
         set_values,
     ):
@@ -109,16 +110,28 @@ class TestSimRuntime:
 
     @pytest.mark.parametrize("bit_addressing", [None, False, True])
     @pytest.mark.parametrize(
-        ("fc", "count"),
-        [(1, 1), (1, 20), (2, 20), (3, 3), (4, 3), (5, 1), (15, 20), (16, 3)],
+        ("fc", "count", "reg_count", "reg_count_bit"),
+        [
+            (1, 1, 1, 1),
+            (1, 16, 1, 2),
+            (1, 20, 2, 2),
+            (2, 20, 2, 2),
+            (3, 3, 3, 3),
+            (4, 3, 3, 3),
+            (5, 1, 1, 1),
+            (15, 20, 2, 2),
+            (16, 3, 3, 3),
+        ],
     )
-    async def test_simruntime_action_count(self, bit_addressing, fc, count):
-        """Test that action gets the request count, also for coils/discrete inputs."""
+    async def test_simruntime_action_count(
+        self, bit_addressing, fc, count, reg_count, reg_count_bit
+    ):
+        """Test that action gets both the request count and the register count."""
         calls = []
 
-        async def my_action(_fc, _start, address, count, _regs, _values):
+        async def my_action(_fc, _start, address, count, reg_count, _regs, _values):
             """Run action."""
-            calls.append((address, count))
+            calls.append((address, count, reg_count))
 
         regs = [SimData(0, count=4, datatype=DataType.REGISTERS)]
         bits = [SimData(0, count=4, datatype=DataType.BITS)]
@@ -136,7 +149,9 @@ class TestSimRuntime:
             assert await rt.async_setValues(fc, 1, [17] * count) is None
         else:
             assert not isinstance(await rt.async_getValues(fc, 1, count), ExcCodes)
-        assert calls == [(1, count)]
+        # Bit addressing starts at bit 1, so 16 bits touch 2 registers.
+        expect = reg_count if bit_addressing is False else reg_count_bit
+        assert calls == [(1, count, expect)]
 
     @pytest.mark.parametrize("block", [True, False])
     @pytest.mark.parametrize(

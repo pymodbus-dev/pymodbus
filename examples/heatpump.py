@@ -154,6 +154,7 @@ class Heatpump:
         _start_address: int,
         _address: int,
         _count: int,
+        _reg_count: int,
         registers: list[int],
         _set_values: list[int] | list[bool] | None,
     ) -> ExcCodes | None:

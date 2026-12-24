@@ -116,7 +116,7 @@ class ServerRequestHandler(TransactionManager):
                     transaction_id=exc.transaction_id,
                 )
                 new_len = exc.used_len
-                if not self.is_listen_only(exc.dev_id):
+                if not self.is_silent(exc.dev_id):
                     self.server_send(response, addr)
             used_len += new_len
             if self.last_pdu:
@@ -180,12 +180,12 @@ class ServerRequestHandler(TransactionManager):
             return None
         return response
 
-    def is_listen_only(self, dev_id: int) -> bool:
-        """Check if the device is in listen only mode."""
+    def is_silent(self, dev_id: int) -> bool:
+        """Check if the device is in listen only mode, or missing and ignored."""
         try:
             return self.server.context.getMCB(dev_id).ListenOnly
         except NoSuchIdException:
-            return False
+            return self.server.ignore_missing_devices
 
     def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:
         """Send message."""

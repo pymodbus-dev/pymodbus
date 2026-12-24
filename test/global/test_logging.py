@@ -136,6 +136,25 @@ class TestLogging:
         pymodbus_apply_logging_config("debug")
         Log.transport_dump(Log.SEND_DATA, b"123", b"4")
 
+    def test_get_frames_repeated(self):
+        """Test equal messages in the dump give one repeat line."""
+        Log.setLevel(logging.ERROR)
+        pymodbus_get_last_frames()
+        for _ in range(4):
+            Log.transport_dump(Log.SEND_DATA, b"\x01\x03", b"")
+        assert pymodbus_get_last_frames() == (
+            "\n>>>>> send: 0x1 0x3\n>>>>> Repeating...."
+        )
+
+    def test_transport_dump_repeated(self):
+        """Test equal messages never log None."""
+        Log.setLevel(logging.DEBUG)
+        with mock.patch.object(Log._logger, "debug") as debug:  # pylint: disable=protected-access
+            for _ in range(4):
+                Log.transport_dump(Log.SEND_DATA, b"\x02\x04", b"")
+        messages = [call.args[0] for call in debug.call_args_list]
+        assert messages == ["send: 0x2 0x4", "Repeating...."]
+
     def test_build_frame_log_line(self):
         """Test build_frame_log_line."""
         Log.build_frame_log_line(Log.SEND_DATA, b"123", b"4")

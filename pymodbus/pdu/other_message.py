@@ -72,13 +72,13 @@ class PDUgetCommEventCounter(ModbusPdu):
     def __init__(
         self,
         *args: Any,
-        status: int = 0,
+        status: bool = True,
         count: int = 0,
         **kwargs: Any,
     ) -> None:
         """Initialize."""
         super().__init__(*args, **kwargs)
-        self.status: int = status or True
+        self.status = status
         self.count: int = count
 
     def __str__(self) -> str:

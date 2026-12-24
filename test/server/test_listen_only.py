@@ -12,6 +12,7 @@ evidence that the server stayed quiet.
 
 import asyncio
 from contextlib import suppress
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -252,9 +253,9 @@ async def test_every_write_pdu_asks_the_block_before_the_store(pdu):
     """Each write PDU refuses the write itself when the device is silent."""
     pdu.control = _SilentBlock()
 
-    async def refuse(*args, **kwargs):
-        raise AssertionError("the store must not be touched while listen only")
+    store = AsyncMock()
 
-    result = await pdu.build_response(refuse, refuse)
+    result = await pdu.build_response(store, store)
     assert isinstance(result, PDUexception)
     assert result.exception_code == ExcCodes.DEVICE_FAILURE
+    store.assert_not_called()

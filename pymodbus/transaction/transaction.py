@@ -91,11 +91,13 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         self, data: bytes, dev_id: int, tid: int
     ) -> tuple[int, ModbusPdu | None]:
         """Return next PDU, responses with another function code are skipped."""
+        view = memoryview(data)  # a slice of a view is not a copy.
         used_len = 0
         while used_len < len(data):
-            frame_len, pdu = self.framer.handleFrame(
-                self.trace_packet(False, data[used_len:]), dev_id, tid
-            )
+            packet: bytes = view[used_len:]
+            if self.trace_packet != self.dummy_trace_packet:  # pylint: disable=comparison-with-callable
+                packet = self.trace_packet(False, bytes(packet))
+            frame_len, pdu = self.framer.handleFrame(packet, dev_id, tid)
             used_len += frame_len
             if not pdu:
                 break

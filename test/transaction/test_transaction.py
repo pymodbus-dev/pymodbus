@@ -203,6 +203,48 @@ class TestTransaction:
         assert not transact.recv_buffer
         transport.write.assert_called_once()
 
+    async def test_transaction_skip_many_without_copy(self, use_clc, peak_memory):
+        """Test the rest of the data is not copied for each skipped response (#3219)."""
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.request_function_code = 3
+        data = transact.framer.intern_encode(b"\x01\x07\x00", 1) * 8192
+        used_len, peak = peak_memory(transact.callback_data, data)
+        assert used_len == len(data)
+        assert not transact.last_pdu
+        assert peak < len(data) / 2
+
+    async def test_transaction_trace_packet_gets_bytes(self, use_clc):
+        """Test trace_packet is called with the rest of the data as bytes."""
+        packets = []
+
+        def trace_packet(sending: bool, data: bytes) -> bytes:
+            """Keep packet."""
+            packets.append((sending, data))
+            return data
+
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            0,
+            False,
+            trace_packet,
+            None,
+            None,
+        )
+        transact.request_function_code = 3
+        frame = transact.framer.intern_encode(b"\x01\x07\x00", 1)
+        assert transact.callback_data(frame * 2) == len(frame) * 2
+        assert packets == [(False, frame * 2), (False, frame)]
+        assert all(isinstance(data, bytes) for _, data in packets)
+
     @pytest.mark.parametrize("test", [True, False])
     async def test_transaction_data_2(self, use_clc, test):
         """Test tracers in disconnect."""

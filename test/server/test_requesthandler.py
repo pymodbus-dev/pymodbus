@@ -1,6 +1,7 @@
 """Test server asyncio."""
 
 import asyncio
+import itertools
 from unittest import mock
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from pymodbus import FramerType
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
+from pymodbus.framer import FRAMER_NAME_TO_CLASS
 from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
 from pymodbus.server import ModbusBaseServer
@@ -133,6 +135,20 @@ class TestRequesthandler:
         assert exp_len == requesthandler.callback_data(data, None)
         await asyncio.sleep(0.1)
         assert exp_send == requesthandler.pdu_send.call_count
+
+    @pytest.mark.parametrize("framer", [FramerType.SOCKET, FramerType.RTU])
+    async def test_rh_many_frames_without_copy(
+        self, requesthandler, framer, peak_memory
+    ):
+        """Test the rest of the data is not copied for each request (#3219)."""
+        requesthandler.framer = FRAMER_NAME_TO_CLASS[framer](True, None)
+        count = itertools.count()
+        requesthandler.loop = mock.Mock(call_soon=lambda _: next(count))
+        data = requesthandler.framer.intern_encode(b"\x01\x07", 1) * 8192
+        used_len, peak = peak_memory(requesthandler.callback_data, data, None)
+        assert used_len == len(data)
+        assert next(count) == 8192
+        assert peak < len(data) / 2
 
     @pytest.mark.parametrize(
         "second",

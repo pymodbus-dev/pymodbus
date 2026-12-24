@@ -48,6 +48,8 @@ class FramerBase:
     def intern_decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU.
 
+        data can be a memoryview, the returned request/response is always bytes.
+
         returns:
             used_len (int) or 0 to read more
             dev_id,
@@ -83,12 +85,13 @@ class FramerBase:
         self, data: bytes, exp_devid: int, exp_tid: int
     ) -> tuple[int, ModbusPdu | None]:
         """Process incoming data."""
+        view = memoryview(data)  # a slice of a view is not a copy.
         used_len = 0
         while True:
             if used_len >= len(data):
                 return used_len, None
             Log.debug("Processing: {}", data, ":hex")
-            data_len, dev_id, tid, frame_data = self.intern_decode(data[used_len:])
+            data_len, dev_id, tid, frame_data = self.intern_decode(view[used_len:])
             used_len += data_len
             if not data_len or not frame_data:
                 return used_len, None
@@ -162,7 +165,7 @@ class FramerSocket(FramerBase):
             return 0, 0, 0, self.EMPTY
         if msg_len == 8 and data_len == 9:
             msg_len = 9
-        return msg_len, dev_id, tid, data[6:msg_len]
+        return msg_len, dev_id, tid, bytes(data[6:msg_len])
 
     def next_transaction_id(self, transaction_id: int) -> int:
         """Return the transaction id to use for the next request.
@@ -257,19 +260,19 @@ class FramerRTU(FramerBase):
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
                 return void_len, 0, 0, self.EMPTY
             dev_id = int(data[used_len])
-            if not (pdu_class := DefinePDU.lookupPduClass(data[used_len:])):
+            # PDU classes get bytes, limited to avoid copying all data for each byte.
+            pdu_data = bytes(data[used_len : used_len + self.MAX_SIZE])
+            if not (pdu_class := DefinePDU.lookupPduClass(pdu_data)):
                 Log.error(
                     "Frame - unknown function code, skipping 1 byte to try again."
                 )
                 continue
-            if (
-                not (
-                    size := pdu_class.calculatePduSize(
-                        self.is_request, data[used_len:-2]
-                    )
-                )
-                or data_len < used_len + size + 2
-            ):
+            rest = data[used_len:-2]
+            pdu_data = bytes(rest[: self.MAX_SIZE])
+            size = pdu_class.calculatePduSize(self.is_request, pdu_data)
+            if not 0 < size < self.MAX_SIZE:
+                size = pdu_class.calculatePduSize(self.is_request, bytes(rest))
+            if not size or data_len < used_len + size + 2:
                 if void_len:
                     continue
                 Log.debug(
@@ -279,12 +282,13 @@ class FramerRTU(FramerBase):
             crc_start = used_len + size
             crc = data[crc_start : crc_start + 2]
             crc_val = (int(crc[0]) << 8) + int(crc[1])
-            if not FramerRTU.check_CRC(data[used_len:crc_start], crc_val):
+            frame = bytes(data[used_len:crc_start])
+            if not FramerRTU.check_CRC(frame, crc_val):
                 Log.debug("Frame CRC check failed, possible garbage")
                 void_len = data_len
                 hunt_end = hunt_end or used_len + self.MAX_SIZE
                 continue
-            return crc_start + 2, dev_id, 0, data[used_len:crc_start]
+            return crc_start + 2, dev_id, 0, frame
         return 0, 0, 0, self.EMPTY
 
     def intern_encode(self, payload: bytes, _tid: int) -> bytes:
@@ -351,38 +355,39 @@ class FramerAscii(FramerBase):
 
     def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
+        data = bytes(data)  # a memoryview has no find()
         used_len = 0
         data_len = len(data)
         while True:
             if data_len - used_len < self.MIN_SIZE:
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
                 return used_len, 0, 0, self.EMPTY
-            buffer = data[used_len:]
-            if buffer[0:1] != self.START:
-                if (i := buffer.find(self.START)) == -1:
+            if not data.startswith(self.START, used_len):
+                if (start := data.find(self.START, used_len)) == -1:
                     Log.debug("No frame start in data: {}, wait for data", data, ":hex")
                     return data_len, 0, 0, self.EMPTY
-                used_len += i
+                used_len = start
                 continue
             try:
-                dev_id = int.from_bytes(a2b_hex(buffer[1:3]))
+                dev_id = int.from_bytes(a2b_hex(data[used_len + 1 : used_len + 3]))
             except ValueError:
                 Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
                 used_len += 3
                 continue
             end_marker = b"\r" + self.delimiter(dev_id)
-            if (end := buffer.find(end_marker)) == -1:
+            if (end := data.find(end_marker, used_len)) == -1:
                 Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
                 return used_len, 0, 0, self.EMPTY
-            if (restart := buffer.find(self.START, 1, end)) != -1:
+            if (restart := data.find(self.START, used_len + 1, end)) != -1:
                 Log.debug("Frame restarted before end: {} skipping", data, ":hex")
-                used_len += restart
+                used_len = restart
                 continue
-            used_len += end + len(end_marker)
+            frame = data[used_len:end]
+            used_len = end + len(end_marker)
             try:
-                dev_id = int(buffer[1:3], 16)
-                lrc = int(buffer[end - 2 : end], 16)
-                msg = a2b_hex(buffer[1 : end - 2])
+                dev_id = int(frame[1:3], 16)
+                lrc = int(frame[-2:], 16)
+                msg = a2b_hex(frame[1:-2])
             except ValueError:
                 Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
                 continue

@@ -1,8 +1,10 @@
 """Configure pytest."""
 
 import asyncio
+import logging
 import platform
 import sys
+import tracemalloc
 from collections import deque
 from threading import enumerate as thread_enumerate
 
@@ -107,6 +109,27 @@ def prepare_commparams_client(use_port, use_host, use_comm_type):
         parity="E",
         stopbits=2,
     )
+
+
+@pytest.fixture(name="peak_memory")
+def define_peak_memory(caplog):
+    """Return function to call a function and measure its peak memory usage.
+
+    Copying the rest of the received data for each frame uses at least as much
+    memory as the rest, so a low peak shows it is not copied. Measuring time
+    would show the same, but depends on how busy the computer is.
+    """
+    # debug logging formats all received data.
+    caplog.set_level(logging.ERROR, logger="pymodbus.logging")
+
+    def measure(func, *args):
+        tracemalloc.start()
+        try:
+            return func(*args), tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+
+    return measure
 
 
 @pytest.fixture(name="mock_clc")

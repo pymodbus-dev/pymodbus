@@ -27,16 +27,18 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
 
     Simple modbus message call::
 
-        response = client.read_coils(1, 10)
+        response = client.read_coils(1, count=10)
         # or
-        response = await client.read_coils(1, 10)
+        response = await client.read_coils(1, count=10)
 
     Advanced modbus message call::
 
-        request = ReadCoilsRequest(1,10)
+        from pymodbus.pdu.data_message import PDUreadCoils
+
+        request = PDUreadCoils(True, 1, address=1, count=10)
         response = client.execute(False, request)
         # or
-        request = ReadCoilsRequest(1,10)
+        request = PDUreadCoils(True, 1, address=1, count=10)
         response = await client.execute(False, request)
 
     .. tip::

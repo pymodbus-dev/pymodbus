@@ -107,6 +107,30 @@ class TestPdu_alone:
         assert pdu == await pdu.build_response(v_get, v_set)
         v_set.assert_awaited_once_with(1, 0x16, 1, [0x17])
 
+    async def test_read_write_registers_bad_read_address(self):
+        """Test FC23 writes nothing when the read range is invalid (spec 6.17)."""
+        pdu = reg_msg.PDUreadWriteMultipleRegisters(
+            True, 1, address=100, count=2, write_address=0, registers=[7, 8]
+        )
+        v_get = mock.AsyncMock(return_value=ExcCodes.ILLEGAL_ADDRESS)
+        v_set = mock.AsyncMock(return_value=None)
+        response = await pdu.build_response(v_get, v_set)
+        assert isinstance(response, PDUexception)
+        assert response.exception_code == ExcCodes.ILLEGAL_ADDRESS
+        v_set.assert_not_awaited()
+
+    async def test_read_write_registers_read_fails_after_write(self):
+        """Test FC23 returns the error of the read that follows the write."""
+        pdu = reg_msg.PDUreadWriteMultipleRegisters(
+            True, 1, address=0, count=2, write_address=0, registers=[7, 8]
+        )
+        v_get = mock.AsyncMock(side_effect=[[0, 0], ExcCodes.DEVICE_FAILURE])
+        v_set = mock.AsyncMock(return_value=None)
+        response = await pdu.build_response(v_get, v_set)
+        assert isinstance(response, PDUexception)
+        assert response.exception_code == ExcCodes.DEVICE_FAILURE
+        v_set.assert_awaited_once_with(1, 0x17, 0, [7, 8])
+
     @pytest.mark.parametrize(
         ("msg", "result"),
         [
@@ -255,6 +279,41 @@ class TestPdu_alone:
         pdu = pdu_class(is_server, 1)
         pdu.from_bytes(frame)
         assert text in str(pdu)
+
+    @pytest.mark.parametrize(
+        ("pdu", "text"),
+        [
+            (
+                PDUexception(1, 3, ExcCodes.ILLEGAL_ADDRESS, transaction_id=7),
+                "PDUexception-response (dev_id=1, function_code=131, transaction_id=7), "
+                "exception_code=2",
+            ),
+            (
+                reg_msg.PDUreadHoldingRegisters(
+                    False, 1, 7, address=5, registers=[17, 18]
+                ),
+                "PDUreadHoldingRegisters-response (dev_id=1, function_code=3, "
+                "transaction_id=7), address=5, count=2, registers=[17, 18]",
+            ),
+            (
+                reg_msg.PDUreadWriteMultipleRegisters(
+                    True, 1, 7, address=5, count=2, write_address=9, registers=[17]
+                ),
+                "PDUreadWriteMultipleRegisters-request (dev_id=1, function_code=23, "
+                "transaction_id=7), address=5, count=2, registers=[17], write_address=9",
+            ),
+            (
+                PDUreadDeviceInformation(True, 1, 7, read_code=2, object_id=3),
+                "PDUreadDeviceInformation-request (dev_id=1, function_code=43, "
+                "transaction_id=7), read_code=2, object_id=3, information={}, "
+                "number_of_objects=0, conformity=131, next_object_id=0, "
+                "more_follows=0, space_left=247",
+            ),
+        ],
+    )
+    def test_str(self, pdu, text):
+        """Test the text of a PDU, as shown in the debug log."""
+        assert str(pdu) == text
 
     @pytest.mark.parametrize("pack", ["pack", "pack8", "unpack"])
     @pytest.mark.parametrize(
@@ -473,10 +532,12 @@ class TestPdus:
 
             case "str":
                 x_str = str(pdu(False, 0, **params))
-                for x in (pdu.__name__, "dev_id", "function_code", "transaction_id"):
-                    assert x in x_str
+                assert x_str.startswith(
+                    f"{pdu.__name__}-response (dev_id=0, "
+                    f"function_code={pdu.function_code}, transaction_id=0), "
+                )
                 for key in params:
-                    assert key in x_str
+                    assert x_str.count(f", {key}=") == 1
             case _:  # pragma: no cover
                 raise TypeError("Test case not handled!")
 

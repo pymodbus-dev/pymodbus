@@ -252,9 +252,12 @@ class FramerRTU(FramerBase):
         """Decode ADU."""
         data_len = len(data)
         void_len = hunt_end = 0
+        open_end = False
         for used_len in range(data_len):
             if data_len - used_len < self.MIN_SIZE or 0 < hunt_end < used_len:
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
+                if open_end and data_len <= self.MAX_SIZE:
+                    return 0, 0, 0, self.EMPTY
                 return void_len, 0, 0, self.EMPTY
             dev_id = int(data[used_len])
             if not (pdu_class := DefinePDU.lookupPduClass(data[used_len:])):
@@ -281,6 +284,9 @@ class FramerRTU(FramerBase):
             crc_val = (int(crc[0]) << 8) + int(crc[1])
             if not FramerRTU.check_CRC(data[used_len:crc_start], crc_val):
                 Log.debug("Frame CRC check failed, possible garbage")
+                if not void_len:
+                    # FC8/00 has no fixed length, the frame may be incomplete.
+                    open_end = not pdu_class.sub_function_code
                 void_len = data_len
                 hunt_end = hunt_end or used_len + self.MAX_SIZE
                 continue

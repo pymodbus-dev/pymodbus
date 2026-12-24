@@ -159,6 +159,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             dev_id=request.dev_id,
         )
 
+    def set_max_no_responses(self, max_count: int) -> None:
+        """Set limit for aborted requests, requests already aborted still count."""
+        self.count_until_disconnect += max_count - self.max_until_disconnect
+        self.max_until_disconnect = max_count
+
     def _no_response(self, request: ModbusPdu) -> ModbusIOException:
         """Count a request that got no response, and build the exception to raise."""
         if self.count_until_disconnect < 0:
@@ -195,7 +200,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                         request.dev_id, request.transaction_id
                     )
                     self.count_until_disconnect = self.max_until_disconnect
-                    if response.dev_id != request.dev_id:
+                    if request.dev_id and response.dev_id != request.dev_id:
                         raise self._io_exception_from_request(
                             f"ERROR: request uses device id={request.dev_id} but received {response.dev_id}.",
                             request,
@@ -303,6 +308,13 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def callback_disconnected(self, exc: Exception | None) -> None:
         """Call when connection is lost."""
         self.trace_connect(False)
+        if self.is_server or self.is_sync or self.response_future.done():
+            return
+        self.response_future.set_exception(
+            ConnectionException("Connection lost before a response was received")
+        )
+        # Mark as retrieved, asyncio logs an error if no request is waiting.
+        self.response_future.exception()
 
     def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
         """Handle received data."""

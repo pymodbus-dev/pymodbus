@@ -2,14 +2,16 @@
 
 import asyncio
 import copy
+import gc
 from unittest import mock
 
 import pytest
 
 from pymodbus import FramerType
 from pymodbus.client import ModbusBaseSyncClient
+from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ConnectionException, ModbusIOException
-from pymodbus.framer.base import FramerRTU, FramerSocket
+from pymodbus.framer.base import FramerAscii, FramerRTU, FramerSocket
 from pymodbus.pdu import PDUexception
 from pymodbus.pdu.data_message import (
     PDUreadCoils,
@@ -131,6 +133,52 @@ class TestTransaction:
         transact.trace_connect.assert_called_once_with(False)
         transact.trace_packet.assert_not_called()
         transact.trace_pdu.assert_not_called()
+
+    async def test_transaction_disconnect_during_request(self, use_clc):
+        """Test a waiting request fails at once when the connection is lost."""
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            5,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.comm_params.timeout_connect = 30
+        transact.comm_params.reconnect_delay = 0
+        transport = mock.Mock()
+        transact.connection_made(transport)
+        resp = asyncio.create_task(
+            transact.execute(
+                False, PDUreadHoldingRegisters(True, 1, address=10, count=4)
+            )
+        )
+        await asyncio.sleep(0.1)
+        assert not resp.done()
+        transact.connection_lost(None)
+        with pytest.raises(ConnectionException):
+            await asyncio.wait_for(resp, timeout=5)
+        transport.write.assert_called_once()
+
+    @pytest.mark.parametrize("is_server", [False, True])
+    async def test_transaction_disconnect_idle(self, use_clc, is_server):
+        """Test asyncio logs no error when the connection is lost without a request."""
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            5,
+            is_server,
+            None,
+            None,
+            None,
+        )
+        handler = mock.Mock()
+        asyncio.get_running_loop().set_exception_handler(handler)
+        transact.callback_disconnected(None)
+        transact.response_future = asyncio.Future()
+        gc.collect()
+        handler.assert_not_called()
 
     @pytest.mark.parametrize(
         ("test", "is_server"), [(True, False), (False, False), (True, True)]
@@ -937,6 +985,37 @@ class TestSyncTransaction:
         transact.sync_client.recv = mock.Mock(return_value=resp_bytes)
         resp = transact.sync_execute(False, request)
         assert not resp.isError()
+
+    @pytest.mark.parametrize("framer", [FramerRTU, FramerAscii])
+    @pytest.mark.parametrize(
+        "response",
+        [
+            PDUreadCoils(False, 2, bits=[True] * 8),
+            PDUexception(2, 1, ExcCodes.ILLEGAL_ADDRESS),
+        ],
+    )
+    def test_sync_execute_request_id0(self, use_clc, framer, response):
+        """Test a request to device id 0 accepts the response of any device."""
+        client = self.dummy_client(use_clc)
+        transact = TransactionManager(
+            use_clc,
+            framer(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+            sync_client=client,
+        )
+        transact.sync_client.connect = mock.Mock(return_value=True)
+        transact.sync_client.send = mock.Mock()
+        transact.sync_client.recv = mock.Mock(
+            return_value=transact.framer.buildFrame(response)
+        )
+        transact.transport = 1  # type: ignore[assignment]
+        resp = transact.sync_execute(False, PDUreadCoils(True, 0, address=1, count=8))
+        assert resp.dev_id == 2
+        assert str(resp) == str(response)
 
     def test_transaction_sync_get_response(self, use_clc):
         """Test id 0 in sync."""

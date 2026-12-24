@@ -76,13 +76,13 @@ class SimDevice:
     #: effictive address is register_address * 16 + bit_offset.
     #:
     #: Example:
-    #:    SimData(200, value=True, datatype=DataType.BITS)
+    #:    SimData(200, values=[True] + [False] * 15, datatype=DataType.BITS)
     #: with use_bit_addressing=False:
     #:    read_coils(200) returns [True] + [False] * 7
     #:    read_coils(200, count=16) returns [True] + [False] * 15
     #: with use_bit_addressing=True:
-    #:    read_coils(200*16+15) returns [True] + [False] * 7
-    #:    read_coils(200*16, count=16) returns [False] * 15 + [True]
+    #:    read_coils(200*16) returns [True] + [False] * 7
+    #:    read_coils(200*16, count=16) returns [True] + [False] * 15
     use_bit_addressing: bool | None = None
 
     #: Function to call when registers are being accessed.

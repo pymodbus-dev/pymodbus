@@ -2,16 +2,29 @@ API changes
 ===========
 Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 
+Update to API changes 3.17.0
+----------------------------
+Documentation only, the changes below were made in 3.17.0 and are NOT changes in a later version.
+
+The PDU refactoring in 3.17.0 replaced the PDU classes, the new classes have a different functionality:
+
+- ModbusPDU is renamed to ModbusPdu, please import it from pymodbus.
+- the <Name>Request / <Name>Response classes are replaced by one class PDU<name>,
+  e.g. PDUreadHoldingRegisters replaces ReadHoldingRegistersRequest / ReadHoldingRegistersResponse.
+- PDUexception replaces ExceptionResponse.
+- please use isError() to test if a response is an exception, not isinstance().
+
 API changes 3.17.0
 ------------------
 - SimDevice accepts an optional mcb parameter (default None, the builtin control block) to configure its ModbusControlBlock.
-- the sync client converts automatically to async, this is not a API change, but it is a major change.
+- the sync client (except serial) converts automatically to async, this is not a API change, but it is a major change.
+  in case of problems do client._run_async = False, and you will be using the old code.
 - PDU have been refactored, this is not a API change, but it is a major change.
 - the pymodbus package is checked with strict typing, this is not a API change, but it is a major change.
 - ModbusTcpServer / ModbusTlsServer / ModbusUdpServer, new parameter max_connections=10 (0 = no limit).
 - diag_getclear_modbus_response, added parameter getclear = GET_STATISTICS or CLEAR_STATISTICS
-- ModbusControlBlock is no longer a singleton, a server has one for each connection (the identity is shared).
-- The ASCII delimiter of a client is changed in the control block of its framer (framer.control.Delimiter).
+- ModbusControlBlock is no longer a singleton, a server has one for each device.
+- The ASCII delimiter of a client is changed in the control block of its framer.
 - removed dict_property from pymodbus.utilities, the device identification and counters use @property instead.
 - removed framer TLS it is identical to SOCKET. ModbusTlsClient/Server uses TLS with any framer.
 - remove client/server register, please use @DefinePDU.add

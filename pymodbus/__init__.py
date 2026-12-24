@@ -14,6 +14,7 @@ __all__ = [
     "ModbusException",
     "ModbusIOException",
     "ModbusPdu",
+    "PDUexception",
     "SimData",
     "SimDevice",
     "StoreGet",
@@ -32,11 +33,12 @@ from .pdu import (
     ModbusControlBlock,
     ModbusDeviceIdentification,
     ModbusPdu,
+    PDUexception,
     StoreGet,
     StoreSet,
 )
 from .simulator import DataType, SimData, SimDevice
 
 
-__version__ = "4.0.0dev18"
+__version__ = "4.0.0dev19"
 __version_full__ = f"[pymodbus, version {__version__}]"

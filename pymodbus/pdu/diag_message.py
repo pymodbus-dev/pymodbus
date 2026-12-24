@@ -98,6 +98,12 @@ class PDUrestartCommunicationsOption(PDUdiagnostic):
 
     sub_function_code = 0x0001
 
+    def sub_build_response(self, control: ModbusControlBlock) -> None:
+        """Get/set info in control."""
+        control.ListenOnly = False
+        if self.message == b"\xff\x00":
+            control.clearEvents()
+
 
 @DefinePDU.add
 class PDUreturnDiagnosticRegister(PDUdiagnostic):
@@ -369,15 +375,14 @@ class PDUreadDeviceInformation(ModbusPdu):
     def __str__(self) -> str:
         """Build representation of pdu."""
         return super().__str__() + (
-            ",  "
-            + f"read_code={self.read_code}, "
+            f", read_code={self.read_code}, "
             + f"object_id={self.object_id}, "
             + f"information={self.information}, "
             + f"number_of_objects={self.number_of_objects}, "
             + f"conformity={self.conformity}, "
             + f"next_object_id={self.next_object_id}, "
             + f"more_follows={self.more_follows}, "
-            + f"space_left={self.space_left}, "
+            + f"space_left={self.space_left}"
         )
 
     @classmethod

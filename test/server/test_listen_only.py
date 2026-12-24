@@ -15,13 +15,12 @@ from contextlib import suppress
 
 import pytest
 
+from pymodbus.constants import ExcCodes
 from pymodbus.datastore import (
     ModbusDeviceContext,
     ModbusSequentialDataBlock,
     ModbusServerContext,
 )
-from pymodbus.constants import ExcCodes
-from pymodbus.pdu.pdu import PDUexception
 from pymodbus.pdu.data_message import (
     PDUmaskWriteRegister,
     PDUreadHoldingRegisters,
@@ -30,6 +29,7 @@ from pymodbus.pdu.data_message import (
     PDUwriteMultipleRegisters,
     PDUwriteSingleCoil,
 )
+from pymodbus.pdu.pdu import PDUexception
 from pymodbus.server import StartAsyncTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 
@@ -241,7 +241,9 @@ class _SilentBlock:
         PDUwriteSingleCoil(True, 0, address=1, bits=[True]),
         PDUwriteMultipleCoils(True, 0, address=1, bits=[True, False]),
         PDUwriteMultipleRegisters(True, 0, address=1, registers=[1, 2]),
-        PDUreadWriteMultipleRegisters(True, 0, address=1, write_address=1, registers=[1]),
+        PDUreadWriteMultipleRegisters(
+            True, 0, address=1, write_address=1, registers=[1]
+        ),
         PDUmaskWriteRegister(True, 0, address=1, and_mask=0x00FF, or_mask=0x0100),
     ],
     ids=lambda pdu: type(pdu).__name__,

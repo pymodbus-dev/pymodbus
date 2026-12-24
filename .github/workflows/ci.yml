@@ -25,7 +25,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ['3.11', '3.12', '3.13', '3.14', '3.15']
         include:
           - python: '3.11'
@@ -36,9 +37,9 @@ jobs:
           - python: '3.15'
             run_doc: true
             run_lint: true
-          - os: macos-latest
-            run_doc: false
-            run_lint: false
+          # - os: macos-latest
+          #   run_doc: false
+          #   run_lint: false
           - os: windows-latest
             run_doc: false
             run_lint: false

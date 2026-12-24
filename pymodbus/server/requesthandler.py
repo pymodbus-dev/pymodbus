@@ -116,7 +116,8 @@ class ServerRequestHandler(TransactionManager):
                     transaction_id=exc.transaction_id,
                 )
                 new_len = exc.used_len
-                self.server_send(response, addr)
+                if not self.is_listen_only(exc.dev_id):
+                    self.server_send(response, addr)
             used_len += new_len
             if self.last_pdu:
                 self.loop.call_soon(
@@ -135,18 +136,16 @@ class ServerRequestHandler(TransactionManager):
     ) -> None:
         """Handle request."""
         try:
-            pdu.control = self.server.context.getMCB(pdu.dev_id)
-            get_v = self.server.context.async_getValues
-            set_v = self.server.context.async_setValues
             if self.server.broadcast_enable and not pdu.dev_id:
                 # if broadcasting then execute on all device contexts,
                 # note response will be ignored
                 for dev_id in self.server.context.device_ids():
                     dev_pdu = copy(pdu)
                     dev_pdu.dev_id = dev_id
-                    await dev_pdu.build_response(get_v, set_v)
+                    await self.execute_pdu(dev_pdu)
                 return
-            response = await pdu.build_response(get_v, set_v)
+            if (response := await self.execute_pdu(pdu)) is None:
+                return
 
         except NoSuchIdException:
             if self.server.ignore_missing_devices:
@@ -164,6 +163,29 @@ class ServerRequestHandler(TransactionManager):
         response.transaction_id = pdu.transaction_id
         response.dev_id = pdu.dev_id
         self.server_send(response, addr)
+
+    async def execute_pdu(self, pdu: ModbusPdu) -> ModbusPdu | None:
+        """Execute request on its device, None means the device does not answer."""
+        control = self.server.context.getMCB(pdu.dev_id)
+        pdu.control = control
+        was_silent = control.ListenOnly
+        response = await pdu.build_response(
+            self.server.context.async_getValues, self.server.context.async_setValues
+        )
+        # the block decides the answer: a device that was or is silent answers
+        # nothing, neither the request that put it there nor the restart that
+        # took it out. A write never reaches the store, because the request
+        # itself asks the block first (ModbusPdu.store_write_allowed).
+        if was_silent or control.ListenOnly:
+            return None
+        return response
+
+    def is_listen_only(self, dev_id: int) -> bool:
+        """Check if the device is in listen only mode."""
+        try:
+            return self.server.context.getMCB(dev_id).ListenOnly
+        except NoSuchIdException:
+            return False
 
     def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:
         """Send message."""

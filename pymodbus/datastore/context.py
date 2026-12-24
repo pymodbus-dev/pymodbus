@@ -75,6 +75,12 @@ class ModbusDeviceContext:  # pylint: disable=too-few-public-methods
             "Please read https://pymodbus.readthedocs.io/en/dev/source/upgrade_40.html#convert-to-simdata-simdevice"
         )
 
+    def getMCB(self) -> ModbusControlBlock:
+        """Get the ModbusControlBlock assigned to this device."""
+        if self.simdevice.mcb is None:
+            self.simdevice.mcb = ModbusControlBlock()
+        return self.simdevice.mcb
+
 
 class ModbusServerContext:
     """This represents a master collection of device contexts.
@@ -143,8 +149,7 @@ class ModbusServerContext:
 
     def getMCB(self, device_id: int) -> ModbusControlBlock:
         """Get ModbusControlBlock assigned to device."""
-        _ = device_id
-        return ModbusControlBlock()
+        return self.__get_device(device_id).getMCB()
 
     async def async_getValues(
         self, device_id: int, func_code: int, address: int, count: int = 1

@@ -2,11 +2,13 @@
 
 import pytest
 
+from pymodbus import ModbusControlBlock
 from pymodbus.constants import ExcCodes
 from pymodbus.datastore import (
     ModbusDeviceContext,
     ModbusSequentialDataBlock,
     ModbusServerContext,
+    ModbusSimulatorContext,
 )
 from pymodbus.exceptions import NoSuchIdException
 
@@ -70,3 +72,22 @@ class TestContextDataStore:
         dev = ModbusDeviceContext(di=block, co=block, hr=block, ir=block)
         srv = ModbusServerContext(devices={0: dev}, single=False)
         await srv.async_getValues(15, 0x03, 0)
+
+    def test_getmcb_creates_the_device_block_once(self):
+        """A device without a block gets one, and the same one every time."""
+        dev = ModbusDeviceContext()
+        dev.simdevice.mcb = None
+        srv = ModbusServerContext(devices={1: dev}, single=False)
+        block = srv.getMCB(1)
+        assert isinstance(block, ModbusControlBlock)
+        assert srv.getMCB(1) is block
+        assert dev.simdevice.mcb is block
+
+    def test_getmcb_keeps_a_block_on_the_old_simulator(self):
+        """The deprecated simulator has no SimDevice, so it carries its own."""
+        sim = ModbusSimulatorContext(None, None)
+        srv = ModbusServerContext(devices=sim, single=True)
+        block = srv.getMCB(0)
+        assert isinstance(block, ModbusControlBlock)
+        assert srv.getMCB(0) is block
+        assert sim.mcb is block

@@ -20,7 +20,16 @@ from pymodbus.datastore import (
     ModbusSequentialDataBlock,
     ModbusServerContext,
 )
-from pymodbus.pdu.data_message import PDUreadHoldingRegisters
+from pymodbus.constants import ExcCodes
+from pymodbus.pdu.pdu import PDUexception
+from pymodbus.pdu.data_message import (
+    PDUmaskWriteRegister,
+    PDUreadHoldingRegisters,
+    PDUreadWriteMultipleRegisters,
+    PDUwriteMultipleCoils,
+    PDUwriteMultipleRegisters,
+    PDUwriteSingleCoil,
+)
 from pymodbus.server import StartAsyncTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 
@@ -218,3 +227,32 @@ def test_control_block_is_per_device_on_the_legacy_context():
     assert context.getMCB(1).ListenOnly
     block.Counter.BusMessage += 1
     assert context.getMCB(1).Counter.BusMessage == 1
+
+
+class _SilentBlock:
+    """The part of a device control block the store gate reads."""
+
+    ListenOnly = True
+
+
+@pytest.mark.parametrize(
+    "pdu",
+    [
+        PDUwriteSingleCoil(True, 0, address=1, bits=[True]),
+        PDUwriteMultipleCoils(True, 0, address=1, bits=[True, False]),
+        PDUwriteMultipleRegisters(True, 0, address=1, registers=[1, 2]),
+        PDUreadWriteMultipleRegisters(True, 0, address=1, write_address=1, registers=[1]),
+        PDUmaskWriteRegister(True, 0, address=1, and_mask=0x00FF, or_mask=0x0100),
+    ],
+    ids=lambda pdu: type(pdu).__name__,
+)
+async def test_every_write_pdu_asks_the_block_before_the_store(pdu):
+    """Each write PDU refuses the write itself when the device is silent."""
+    pdu.control = _SilentBlock()
+
+    async def refuse(*args, **kwargs):
+        raise AssertionError("the store must not be touched while listen only")
+
+    result = await pdu.build_response(refuse, refuse)
+    assert isinstance(result, PDUexception)
+    assert result.exception_code == ExcCodes.DEVICE_FAILURE

@@ -90,12 +90,20 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def _next_pdu(
         self, data: bytes, dev_id: int, tid: int
     ) -> tuple[int, ModbusPdu | None]:
-        """Return next PDU, responses with another function code are skipped."""
+        """Return next PDU, invalid responses and other function codes are skipped."""
         used_len = 0
         while used_len < len(data):
-            frame_len, pdu = self.framer.handleFrame(
-                self.trace_packet(False, data[used_len:]), dev_id, tid
-            )
+            try:
+                frame_len, pdu = self.framer.handleFrame(
+                    self.trace_packet(False, data[used_len:]), dev_id, tid
+                )
+            except ModbusIOException as exc:
+                # raised for an unknown function code or a wrong length
+                if self.is_server:
+                    raise
+                Log.error(f"ERROR: received an invalid response: {exc}, Skipping.")
+                used_len += exc.used_len
+                continue
             used_len += frame_len
             if not pdu:
                 break

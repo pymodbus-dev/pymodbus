@@ -250,6 +250,39 @@ class TestTransaction:
         assert not transact.recv_buffer
         transport.write.assert_called_once()
 
+    @pytest.mark.parametrize("joined", [False, True])
+    async def test_transaction_skips_invalid_response(self, use_clc, joined):
+        """An invalid response is skipped, the next one is used."""
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.comm_params.timeout_connect = 0.2
+        transport = mock.Mock()
+        transact.connection_made(transport)
+        response = PDUreadCoils(False, 1, bits=[True] * 8, transaction_id=1)
+        data = [
+            b"\x00\x01\x00\x00\x00\x04\x01\x01\x02\xff",  # byte count 2, but 1 byte
+            transact.framer.buildFrame(response),
+        ]
+        if joined:
+            data = [b"".join(data)]
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        task = asyncio.create_task(transact.execute(False, request))
+        await asyncio.sleep(0.05)
+        for packet in data:
+            transact.data_received(packet)
+        resp = await task
+        assert isinstance(resp, PDUreadCoils)
+        assert resp.bits == response.bits
+        assert not transact.recv_buffer
+        transport.write.assert_called_once()
+
     @pytest.mark.parametrize("test", [True, False])
     async def test_transaction_data_2(self, use_clc, test):
         """Test tracers in disconnect."""
@@ -875,6 +908,38 @@ class TestSyncTransaction:
         )
         data = [
             transact.framer.buildFrame(late),
+            transact.framer.buildFrame(response),
+        ]
+        if joined:
+            data = [b"".join(data)]
+        transact.sync_client.recv = mock.Mock(side_effect=[*data, b""])
+        request = PDUreadCoils(True, 1, address=117, count=5)
+        resp = transact.sync_execute(False, request)
+        assert isinstance(resp, PDUreadCoils)
+        assert response.bits == resp.bits
+
+    @pytest.mark.parametrize("joined", [False, True])
+    def test_sync_execute_skips_invalid_response(self, use_clc, joined):
+        """An invalid response is skipped, like async."""
+        client = self.dummy_client(use_clc)
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            5,
+            False,
+            None,
+            None,
+            None,
+            sync_client=client,
+        )
+        transact.sync_client.connect = mock.Mock(return_value=True)
+        transact.sync_client.send = mock.Mock()
+        transact.retries = 0
+        transact.transport = 1  # type: ignore[assignment]
+        transact.comm_params.timeout_connect = 0.2
+        response = PDUreadCoils(False, 1, bits=[True] * 8, transaction_id=1)
+        data = [
+            b"\x00\x01\x00\x00\x00\x04\x01\x01\x02\xff",  # byte count 2, but 1 byte
             transact.framer.buildFrame(response),
         ]
         if joined:

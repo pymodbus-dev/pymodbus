@@ -12,15 +12,15 @@ from pymodbus.framer.base import (
     FramerSocket,
     FramerType,
 )
-from pymodbus.pdu import ModbusControlBlock
-from pymodbus.pdu.data_message import (
+from pymodbus.pdu import (
+    ModbusControlBlock,
     PDUreadHoldingRegisters,
     PDUreadInputRegisters,
     PDUreadWriteMultipleRegisters,
+    PDUreturnQueryData,
     PDUwriteMultipleCoils,
     PDUwriteMultipleRegisters,
 )
-from pymodbus.pdu.diag_message import PDUreturnQueryData
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
 

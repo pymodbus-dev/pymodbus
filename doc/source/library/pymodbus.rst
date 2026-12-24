@@ -25,28 +25,7 @@ Extra functions
 PDU classes
 ===========
 
-.. automodule:: pymodbus.pdu.data_message
+.. automodule:: pymodbus.pdu
     :members:
     :undoc-members:
     :show-inheritance:
-
-.. automodule:: pymodbus.pdu.device
-    :members:
-    :undoc-members:
-    :show-inheritance:
-
-.. automodule:: pymodbus.pdu.diag_message
-    :members:
-    :undoc-members:
-    :show-inheritance:
-
-.. automodule:: pymodbus.pdu.other_message
-    :members:
-    :undoc-members:
-    :show-inheritance:
-
-.. automodule:: pymodbus.pdu.pdu
-    :members:
-    :undoc-members:
-    :show-inheritance:
-    :noindex:

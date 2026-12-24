@@ -8,8 +8,7 @@ import pytest
 from pymodbus import FramerType
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
-from pymodbus.pdu import PDUexception
-from pymodbus.pdu.data_message import PDUreadWriteMultipleRegisters
+from pymodbus.pdu import PDUexception, PDUreadWriteMultipleRegisters
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore

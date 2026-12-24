@@ -5,13 +5,16 @@ from unittest import mock
 
 import pytest
 
-import pymodbus.pdu.data_message as data_msg
-import pymodbus.pdu.diag_message as diag_msg
-import pymodbus.pdu.other_message as file_msg
-import pymodbus.pdu.other_message as other_msg
 from pymodbus import DefinePDU, ModbusException, ModbusIOException
 from pymodbus.constants import CLEAR_STATISTICS, DeviceInformation, ExcCodes
-from pymodbus.pdu import ModbusControlBlock, PDUexception
+from pymodbus.pdu import (
+    FileRecord,
+    ModbusControlBlock,
+    PDUexception,
+    pdu_data,
+    pdu_diag,
+    pdu_other,
+)
 from pymodbus.pdu.device import RemoteReceiveEvent
 
 
@@ -29,7 +32,7 @@ class TestPDUExtras:
     )
     async def test_bit_1(self, frame):
         """Test write multiple coils rejects inconsistent byte counts."""
-        request = data_msg.PDUwriteMultipleCoils(True, 0)
+        request = pdu_data.PDUwriteMultipleCoils(True, 0)
         request.from_bytes(frame)
         mx = mock.AsyncMock(return_value=ExcCodes.ILLEGAL_VALUE)
         result = await request.build_response(mx, mx)
@@ -46,7 +49,7 @@ class TestPDUExtras:
             + bytes([nbytes])
             + bytes([byte]) * nbytes
         )
-        request = data_msg.PDUwriteMultipleCoils(True, 0)
+        request = pdu_data.PDUwriteMultipleCoils(True, 0)
         assert request.from_bytes(frame) is None
         assert len(request.bits) == count
         set_mock = mock.AsyncMock(return_value=0)
@@ -57,7 +60,7 @@ class TestPDUExtras:
     @pytest.mark.parametrize("value", [b"\x00\x01", b"\x00\xff", b"\xff\xff"])
     async def test_bit_2(self, value):
         """A value other than 0x0000 or 0xFF00 must answer 0x03 and leave the coil."""
-        request = data_msg.PDUwriteSingleCoil(True, 0)
+        request = pdu_data.PDUwriteSingleCoil(True, 0)
         request.from_bytes(b"\x00\x05\x00\x02" + value)
         result = await request.build_response(
             mock.AsyncMock(return_value=[True]), mock.AsyncMock(return_value=0)
@@ -71,7 +74,7 @@ class TestPDUExtras:
     )
     async def test_bit_3(self, value, bit):
         """0xFF00 and 0x0000 are written as ON and OFF."""
-        request = data_msg.PDUwriteSingleCoil(False, 1)
+        request = pdu_data.PDUwriteSingleCoil(False, 1)
         request.from_bytes(b"\x01\x05\x00\x02" + value)
         x_set = mock.AsyncMock(return_value=0)
         result = await request.build_response(mock.AsyncMock(return_value=[bit]), x_set)
@@ -80,23 +83,23 @@ class TestPDUExtras:
 
     def test_bit_4(self):
         """Detect conflict byte and bit count."""
-        pdu = data_msg.PDUreadCoils(False, 0)
+        pdu = pdu_data.PDUreadCoils(False, 0)
         assert pdu.from_bytes(b"\x00\x01\x02\x03")
 
     def test_bit_5(self):
         """Detect write with multiple coils."""
-        pdu = data_msg.PDUwriteSingleCoil(True, 0, address=1, bits=[True, True])
+        pdu = pdu_data.PDUwriteSingleCoil(True, 0, address=1, bits=[True, True])
         pdu.count = 1
         with pytest.raises(ModbusIOException):
             pdu.to_bytes()
 
     def test_bit_6(self):
         """The largest write count must keep the PDU within 253 bytes."""
-        assert data_msg.PDUwriteMultipleCoils.MAX_COUNT == 0x07B0
-        pdu = data_msg.PDUwriteMultipleCoils(True, 0, address=0, bits=[True] * 0x07B0)
+        assert pdu_data.PDUwriteMultipleCoils.MAX_COUNT == 0x07B0
+        pdu = pdu_data.PDUwriteMultipleCoils(True, 0, address=0, bits=[True] * 0x07B0)
         assert len(pdu.to_bytes()) == 253
         with pytest.raises(ModbusIOException, match="count"):
-            data_msg.PDUwriteMultipleCoils(
+            pdu_data.PDUwriteMultipleCoils(
                 True, 0, address=0, bits=[True] * (0x07B0 + 1)
             ).to_bytes()
 
@@ -112,24 +115,24 @@ class TestPDUExtras:
 
     def test_reg_1(self):
         """Detect read with wrong byte count."""
-        pdu = data_msg.PDUreadHoldingRegisters(False, 0)
+        pdu = pdu_data.PDUreadHoldingRegisters(False, 0)
         assert pdu.from_bytes(b"\x01\x03\x00\x75\x00\x03\x00\x03")
-        pdu = data_msg.PDUwriteMultipleRegisters(True, 0)
+        pdu = pdu_data.PDUwriteMultipleRegisters(True, 0)
         assert pdu.from_bytes(b"\x01\x10\x00\x75\x00\x03\x08\x00\x6f\x00\x79\x00\x83")
         assert pdu.from_bytes(b"\x01\x10\x00\x75\x00\x03\x04\x00\x6f\x00\x79\x00\x83")
 
     @pytest.mark.parametrize(
         ("pdu_class", "frame"),
         [
-            (data_msg.PDUreadHoldingRegisters, b"\x01\x03\x00\x00\x00\x00"),
-            (data_msg.PDUreadInputRegisters, b"\x01\x04\x00\x00\x00\x00"),
-            (data_msg.PDUwriteMultipleRegisters, b"\x01\x10\x00\x00\x00\x00\x00"),
+            (pdu_data.PDUreadHoldingRegisters, b"\x01\x03\x00\x00\x00\x00"),
+            (pdu_data.PDUreadInputRegisters, b"\x01\x04\x00\x00\x00\x00"),
+            (pdu_data.PDUwriteMultipleRegisters, b"\x01\x10\x00\x00\x00\x00\x00"),
             (
-                data_msg.PDUwriteMultipleRegisters,
+                pdu_data.PDUwriteMultipleRegisters,
                 b"\x01\x10\x00\x00\x00\x05\x04\x00\x01\x00\x02",
             ),
             (
-                data_msg.PDUwriteMultipleRegisters,
+                pdu_data.PDUwriteMultipleRegisters,
                 b"\x01\x10\x00\x00\x00\x01\x04\x00\x01\x00\x02",
             ),
         ],
@@ -141,8 +144,8 @@ class TestPDUExtras:
     def test_reg_2(self):
         """Detect write with multiple registers."""
         for pdu in (
-            data_msg.PDUwriteSingleRegister(True, 0, address=1, registers=[True, True]),
-            data_msg.PDUwriteMultipleRegisters(
+            pdu_data.PDUwriteSingleRegister(True, 0, address=1, registers=[True, True]),
+            pdu_data.PDUwriteMultipleRegisters(
                 True, 0, address=1, registers=[True, True]
             ),
         ):
@@ -153,20 +156,20 @@ class TestPDUExtras:
     def test_reg_3(self):
         """Detect write with multiple registers."""
         for regs in ([], [False] * 122):
-            pdu = data_msg.PDUreadWriteMultipleRegisters(
+            pdu = pdu_data.PDUreadWriteMultipleRegisters(
                 True, 0, address=1, registers=regs
             )
             with pytest.raises(ModbusIOException):
                 pdu.to_bytes()
         for addr in (-1, 65536):
-            pdu = data_msg.PDUreadWriteMultipleRegisters(
+            pdu = pdu_data.PDUreadWriteMultipleRegisters(
                 True, 0, address=1, write_address=addr, registers=[123]
             )
             with pytest.raises(ModbusIOException):
                 pdu.to_bytes()
-        pdu = data_msg.PDUreadWriteMultipleRegisters(False, 0)
+        pdu = pdu_data.PDUreadWriteMultipleRegisters(False, 0)
         assert pdu.from_bytes(b"\x01\x17\x02\x00\x6f\x00\x70")
-        pdu = data_msg.PDUreadWriteMultipleRegisters(True, 0)
+        pdu = pdu_data.PDUreadWriteMultipleRegisters(True, 0)
         assert pdu.from_bytes(b"\x01\x17\x00\x11\x00\x02\x00\x19\x00\x02\x04\x00\x6f")
         assert pdu.from_bytes(
             b"\x01\x17\x00\x11\x00\x02\x00\x19\x00\x03\x04\x00\x6f\x00\x70"
@@ -176,7 +179,7 @@ class TestPDUExtras:
         """Test read count up to 125 and a one register response."""
         for count in (1, 2, 122, 125):
             frame = b"\x01\x17" + bytes([count * 2]) + b"\x00\x01" * count
-            pdu_class = data_msg.PDUreadWriteMultipleRegisters
+            pdu_class = pdu_data.PDUreadWriteMultipleRegisters
             pdu = pdu_class(False, 0)
             assert pdu_class.calculatePduSize(False, frame) == len(frame)
             assert not pdu.from_bytes(frame)
@@ -202,7 +205,7 @@ class TestPDUExtras:
         assert pdu_class
         pdu = pdu_class(True, 1)
         assert pdu.from_bytes(msg)
-        pdu = data_msg.PDUreadWriteMultipleRegisters(
+        pdu = pdu_data.PDUreadWriteMultipleRegisters(
             True, 1, address=0, count=1, write_address=0, registers=[]
         )
         with pytest.raises(ModbusIOException, match="write count"):
@@ -211,7 +214,7 @@ class TestPDUExtras:
     def test_reg_4(self):
         """Detect write with multiple registers."""
         for masks in ((-1, 0), (0, -1), (0x1FFFF, 0), (0, 0x1FFFF)):
-            pdu = data_msg.PDUmaskWriteRegister(
+            pdu = pdu_data.PDUmaskWriteRegister(
                 True, 0, address=1, and_mask=masks[0], or_mask=masks[1]
             )
             with pytest.raises(ModbusIOException):
@@ -219,29 +222,29 @@ class TestPDUExtras:
 
     def test_diag_1(self):
         """Detect diag message."""
-        pdu = diag_msg.PDUdiagnostic(True, 0, message=123)
+        pdu = pdu_diag.PDUdiagnostic(True, 0, message=123)
         assert pdu.message == b"\x00\x7b"
-        pdu = diag_msg.PDUdiagnostic(True, 0, message=[123, 0])
+        pdu = pdu_diag.PDUdiagnostic(True, 0, message=[123, 0])
         assert pdu.message == b"\x00\x7b\x00\x00"
 
     async def test_diag_register(self):
         """Test the 16-bit diagnostic register is returned high byte first."""
         control = ModbusControlBlock()
         control.setDiagnostic({0: True, 9: True})
-        request = diag_msg.PDUreturnDiagnosticRegister(True, 1)
+        request = pdu_diag.PDUreturnDiagnosticRegister(True, 1)
         request.control = control
         response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
         assert response.to_bytes() == b"\x01\x08\x00\x02\x02\x01"
 
     async def test_diag_2(self):
         """Detect diag message."""
-        pdu = diag_msg.PDUgetClearModbusPlus(True, 0, getclear=CLEAR_STATISTICS)
+        pdu = pdu_diag.PDUgetClearModbusPlus(True, 0, getclear=CLEAR_STATISTICS)
         v = mock.AsyncMock()
         await pdu.build_response(v, v)
-        pdu = diag_msg.PDUgetClearModbusPlus(True, 0, getclear=b"\x00\xff")
+        pdu = pdu_diag.PDUgetClearModbusPlus(True, 0, getclear=b"\x00\xff")
         with pytest.raises(ModbusIOException):
             pdu.to_bytes()
-        pdu = diag_msg.PDUgetClearModbusPlus(False, 0, getclear=CLEAR_STATISTICS)
+        pdu = pdu_diag.PDUgetClearModbusPlus(False, 0, getclear=CLEAR_STATISTICS)
         msg = b"\x01\x08\x00\x15\x00\x07\x00\x6c" + bytes([0] * 108)
         assert isinstance(pdu.from_bytes(msg), str)
         msg = b"\x01\x08\x00\x15\x00\x03\x00\x60" + bytes([0] * 108)
@@ -252,7 +255,7 @@ class TestPDUExtras:
         msg = b"\x00\x2b\x0e\x01\x00\x01\x00\x01\x00\x01\x00"
         pdu_class = DefinePDU.lookupPduClass(msg[:5])
         assert pdu_class
-        assert pdu_class == diag_msg.PDUreadDeviceInformation
+        assert pdu_class == pdu_diag.PDUreadDeviceInformation
         pdu = pdu_class(True, 1)
         assert not pdu.from_bytes(msg[:5])
         assert isinstance(pdu, pdu_class)
@@ -273,31 +276,31 @@ class TestPDUExtras:
         control.Identity.MajorMinorRevision = TEST_VERSION
         control.Identity.update({0x81: ["Test", "Repeated"]})
 
-        handle = diag_msg.PDUreadDeviceInformation(True, 0)
+        handle = pdu_diag.PDUreadDeviceInformation(True, 0)
         handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
-        assert isinstance(result, diag_msg.PDUreadDeviceInformation)
+        assert isinstance(result, pdu_diag.PDUreadDeviceInformation)
         assert result.information[0x00] == "Company"
         assert result.information[0x01] == "Product"
         assert result.information[0x02] == TEST_VERSION
         with pytest.raises(KeyError):
             _ = result.information[0x81]
 
-        handle = diag_msg.PDUreadDeviceInformation(
+        handle = pdu_diag.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.SPECIFIC, object_id=0x00
         )
         handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
-        assert cast(diag_msg.PDUreadDeviceInformation, result).information == {
+        assert cast(pdu_diag.PDUreadDeviceInformation, result).information == {
             0x00: "Company"
         }
 
-        handle = diag_msg.PDUreadDeviceInformation(
+        handle = pdu_diag.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.EXTENDED, object_id=0x80
         )
         handle.control = control
         result = await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
-        assert cast(diag_msg.PDUreadDeviceInformation, result).information[0x81] == [
+        assert cast(pdu_diag.PDUreadDeviceInformation, result).information[0x81] == [
             "Test",
             "Repeated",
         ]
@@ -308,7 +311,7 @@ class TestPDUExtras:
             0x01: "Product",
             0x02: TEST_VERSION,
         }
-        handle = diag_msg.PDUreadDeviceInformation(
+        handle = pdu_diag.PDUreadDeviceInformation(
             False, 0, read_code=DeviceInformation.BASIC, information=dataset
         )
         result = handle.to_bytes()
@@ -325,7 +328,7 @@ class TestPDUExtras:
         message = b"\x00\x2b\x0e\x03\x83\x00\x00\x06"
         message += TEST_MESSAGE
         message += b"\x81\x04Test\x81\x08Repeated\x82\x03\x00\x81\x00"
-        handle = diag_msg.PDUreadDeviceInformation(
+        handle = pdu_diag.PDUreadDeviceInformation(
             False,
             0,
             read_code=DeviceInformation.EXTENDED,
@@ -348,7 +351,7 @@ class TestPDUExtras:
             0x02: TEST_VERSION,
             0x80: longstring,
         }
-        handle = diag_msg.PDUreadDeviceInformation(
+        handle = pdu_diag.PDUreadDeviceInformation(
             False, 0, read_code=DeviceInformation.BASIC, information=dataset
         )
         result = handle.to_bytes()
@@ -357,7 +360,7 @@ class TestPDUExtras:
         message = b"\x00\x2b\x0e\x01\x01\x00\x00\x05"
         message += TEST_MESSAGE
         message += b"\x81\x04Test\x81\x08Repeated\x81\x07Another"
-        handle = diag_msg.PDUreadDeviceInformation(
+        handle = pdu_diag.PDUreadDeviceInformation(
             False, 0, read_code=0x00, information={}
         )
         handle.from_bytes(message)
@@ -370,7 +373,7 @@ class TestPDUExtras:
 
     async def test_diag_5(self):
         """Test basic bit message encoding/decoding."""
-        handle = diag_msg.PDUreadDeviceInformation(True, 0)
+        handle = pdu_diag.PDUreadDeviceInformation(True, 0)
         handle.read_code = -1
         assert (
             await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
@@ -391,7 +394,7 @@ class TestPDUExtras:
             await handle.build_response(mock.AsyncMock(), mock.AsyncMock())
         ).function_code == 0xAB
         control = ModbusControlBlock()
-        handle = diag_msg.PDUreadDeviceInformation(
+        handle = pdu_diag.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.SPECIFIC, object_id=0x54
         )
         handle.control = control
@@ -400,7 +403,7 @@ class TestPDUExtras:
         assert result.exception_code == ExcCodes.ILLEGAL_ADDRESS
 
         control.Identity[0xFE] = ""
-        handle = diag_msg.PDUreadDeviceInformation(
+        handle = pdu_diag.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.SPECIFIC, object_id=0xFE
         )
         handle.control = control
@@ -410,7 +413,7 @@ class TestPDUExtras:
 
     def test_diag_6(self):
         """Test ReadDeviceInformation, half message."""
-        handle = diag_msg.PDUreadDeviceInformation(False, 0)
+        handle = pdu_diag.PDUreadDeviceInformation(False, 0)
         msg = b"\x01\x2b\x0e\x01\x83\x00\x00\x03\x00\x08\x50\x79\x6d\x6f\x64\x62\x75\x73\x01\x02\x50\x4d\x02\x0a\x34\x2e"
         size = handle.calculatePduSize(False, msg)
         assert not size
@@ -423,13 +426,13 @@ class TestPDUExtras:
     )
     def test_get_comm_event_counter_status(self, status, ready):
         """Test that the status of an event counter response is kept."""
-        response = other_msg.PDUgetCommEventCounter(False, 0, status=status, count=0x12)
+        response = pdu_other.PDUgetCommEventCounter(False, 0, status=status, count=0x12)
         assert response.status is status
         assert response.to_bytes() == b"\x00\x0b" + ready + b"\x00\x12"
 
     def test_other_1(self):
         """Test get comm event log with events."""
-        response = other_msg.PDUgetCommEventLog(False, 0, events=[0x12, 0x34, 0x56])
+        response = pdu_other.PDUgetCommEventLog(False, 0, events=[0x12, 0x34, 0x56])
         assert (
             response.to_bytes() == b"\x00\x0c\x09\x00\x00\x00\x00\x00\x00\x12\x34\x56"
         )
@@ -441,7 +444,7 @@ class TestPDUExtras:
 
     async def test_other_2(self):
         """Test report device_id request."""
-        with mock.patch("pymodbus.pdu.other_message.DeviceInformationFactory") as dif:
+        with mock.patch("pymodbus.pdu.pdu_other.DeviceInformationFactory") as dif:
             # First test regular identity strings
             identity = {
                 0x00: "VN",  # VendorName
@@ -457,11 +460,11 @@ class TestPDUExtras:
             dif.get.return_value = identity
             expected_identity = "-".join(identity.values()).encode()
 
-            request = other_msg.PDUreportDeviceId(True, 0)
+            request = pdu_other.PDUreportDeviceId(True, 0)
             request.control = ModbusControlBlock()
             response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
             assert (
-                cast(other_msg.PDUreportDeviceId, response).identifier
+                cast(pdu_other.PDUreportDeviceId, response).identifier
                 == expected_identity
             )
 
@@ -479,26 +482,26 @@ class TestPDUExtras:
             }
             dif.get.return_value = identity2
 
-            request = other_msg.PDUreportDeviceId(True, 0)
+            request = pdu_other.PDUreportDeviceId(True, 0)
             request.control = ModbusControlBlock()
             response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
             assert (
-                cast(other_msg.PDUreportDeviceId, response).identifier
+                cast(pdu_other.PDUreportDeviceId, response).identifier
                 == expected_identity
             )
 
     async def test_other_3(self):
         """Test report device_id."""
-        with mock.patch("pymodbus.pdu.other_message.DeviceInformationFactory") as dif:
+        with mock.patch("pymodbus.pdu.DeviceInformationFactory") as dif:
             dif.get.return_value = {}
-            request = other_msg.PDUreportDeviceId(True, 0)
+            request = pdu_other.PDUreportDeviceId(True, 0)
             request.control = ModbusControlBlock()
             request.from_bytes(b"\x00\x11\x12")
-            response = other_msg.PDUreportDeviceId(
+            response = pdu_other.PDUreportDeviceId(
                 False,
                 0,
                 identifier=cast(
-                    other_msg.PDUreportDeviceId,
+                    pdu_other.PDUreportDeviceId,
                     await request.build_response(mock.AsyncMock(), mock.AsyncMock()),
                 ).identifier,
                 status=True,
@@ -516,12 +519,12 @@ class TestPDUExtras:
     @pytest.mark.parametrize(
         "pdu_class",
         [
-            diag_msg.PDUreturnQueryData,
-            diag_msg.PDUreadDeviceInformation,
-            other_msg.PDUreadExceptionStatus,
-            other_msg.PDUgetCommEventCounter,
-            other_msg.PDUgetCommEventLog,
-            other_msg.PDUreportDeviceId,
+            pdu_diag.PDUreturnQueryData,
+            pdu_diag.PDUreadDeviceInformation,
+            pdu_other.PDUreadExceptionStatus,
+            pdu_other.PDUgetCommEventCounter,
+            pdu_other.PDUgetCommEventLog,
+            pdu_other.PDUreportDeviceId,
         ],
     )
     async def test_no_control_block(self, pdu_class):
@@ -536,87 +539,87 @@ class TestPDUExtras:
         control = ModbusControlBlock()
         control.addEvent(RemoteReceiveEvent())
         control.Counter.BusMessage += 1
-        request = other_msg.PDUreadExceptionStatus(True, 1)
+        request = pdu_other.PDUreadExceptionStatus(True, 1)
         request.control = control
         response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
-        assert isinstance(response, other_msg.PDUreadExceptionStatus)
+        assert isinstance(response, pdu_other.PDUreadExceptionStatus)
         assert response.to_bytes() == b"\x01\x07\x01"
         assert response.status == 0x01
 
     def test_other_4(self):
         """Test decode( to_bytes()) keeps identifier and status unchanged."""
         for identifier, status in ((b"Pymodbus", True), (b"\x12", False)):
-            sent = other_msg.PDUreportDeviceId(
+            sent = pdu_other.PDUreportDeviceId(
                 False, 0, identifier=identifier, status=status
             )
-            received = other_msg.PDUreportDeviceId(False, 0)
+            received = pdu_other.PDUreportDeviceId(False, 0)
             received.from_bytes(sent.to_bytes())
             assert received.identifier == identifier
             assert received.status == status
 
     def test_other_5(self):
         """Test byte count pointing outside the received data raises."""
-        response = other_msg.PDUreportDeviceId(False, 0)
+        response = pdu_other.PDUreportDeviceId(False, 0)
         for frame in (b"\x00\x11\x00\x12\xff", b"\x00\x11\x04\x12\xff"):
             assert response.from_bytes(frame)
 
     def test_other_6(self):
         """Test byte count pointing outside the received data raises."""
-        response = other_msg.PDUreadFifoQueue(False, 0)
+        response = pdu_other.PDUreadFifoQueue(False, 0)
         assert response.calculatePduSize(False, b"\x01\x18\x00") == 0
 
     def test_file_1(self):
         """Test file record length generation."""
         assert (
-            file_msg.FileRecord(
+            FileRecord(
                 file_number=0x01, record_number=0x02, record_data=b"\x00\x01\x02\x04"
             ).record_length
             == 0x02
         )
         with pytest.raises(ModbusException):
-            file_msg.FileRecord(record_length=12, record_data=b"\x00\x01\x02\x04")
+            FileRecord(record_length=12, record_data=b"\x00\x01\x02\x04")
         with pytest.raises(ModbusException):
-            file_msg.FileRecord(record_length=11)
+            FileRecord(record_length=11)
 
     @pytest.mark.parametrize("server", [True, False])
     def test_file_2(self, server):
         """Test basic bit message encoding/decoding."""
         records = [
-            file_msg.FileRecord(
+            FileRecord(
                 file_number=0x01, record_number=0x02, record_data=b"\x00\x01\x02\x03"
             )
         ]
-        result = file_msg.PDUreadFileRecord(server, 0, records=records).to_bytes()
+        result = pdu_other.PDUreadFileRecord(server, 0, records=records).to_bytes()
         if server:
             assert result == b"\x00\x14\x07\x06\x00\x01\x00\x02\x00\x02"
         else:
             assert result == b"\x00\x14\x06\x05\x06\x00\x01\x02\x03"
 
     def test_file_3(self):
-        """Test file_msg.PDUreadFileRecord raises ModbusException on oversized byte_count."""
-        handle = file_msg.PDUreadFileRecord(False, 0)
+        """Test pdu_other.PDUreadFileRecord raises ModbusException on oversized byte_count."""
+        handle = pdu_other.PDUreadFileRecord(False, 0)
         assert handle.from_bytes(b"\x00\x15\xff\x06\x00\x01\x00\x01\x00\x01")
         assert handle.from_bytes(b"\x00\x15\xff\x06\x00\x01\x00\x00\x00\x01\x00\x00")
 
     def test_file_4(self):
-        """Test file_msg.PDUreadFifoQueue raises ModbusException on oversized count."""
-        handle = file_msg.PDUreadFileRecord(True, 0)
+        """Test pdu_other.PDUreadFifoQueue raises ModbusException on oversized count."""
+        handle = pdu_other.PDUreadFileRecord(True, 0)
         assert handle.from_bytes(b"\x00\x14\x07\x06\x00\x01\x00\x02\x00\x00\x00\x00")
 
     def test_file_5(self):
         """Test basic bit message encoding/decoding."""
         records = [
-            file_msg.FileRecord(
+            FileRecord(
                 file_number=0x01, record_number=0x02, record_data=b"\x00\x01\x02\x03"
             )
         ]
-        handle = file_msg.PDUwriteFileRecord(False, 0, records=records)
+        handle = pdu_other.PDUwriteFileRecord(False, 0, records=records)
         result = handle.to_bytes()
         assert result == b"\x00\x15\x0b\x06\x00\x01\x00\x02\x00\x02\x00\x01\x02\x03"
 
     def test_file_6(self):
-        """Test file_msg.PDUreadFifoQueue raises ModbusException on oversized count."""
-        handle = file_msg.PDUwriteFileRecord(True, 0)
+        """Test pdu_other.PDUreadFifoQueue raises ModbusException on oversized count."""
+        handle = pdu_other.PDUwriteFileRecord(True, 0)
         assert handle.from_bytes(
             b"\x01\x15\x0e\x06\x00\x00\x00\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00"
         )
@@ -638,7 +641,7 @@ class TestPDUExtras:
     )
     def test_file_6_record_data(self, server, frame, records):
         """Test write file record decodes the record data of each record."""
-        handle = file_msg.PDUwriteFileRecord(server, 1)
+        handle = pdu_other.PDUwriteFileRecord(server, 1)
         assert not handle.from_bytes(frame)
         assert [
             (rec.file_number, rec.record_number, rec.record_length, rec.record_data)
@@ -647,13 +650,13 @@ class TestPDUExtras:
         assert handle.to_bytes() == frame
 
     def test_file_7(self):
-        """Test file_msg.PDUreadFifoQueue raises ModbusException on oversized count."""
-        handle = file_msg.PDUreadFifoQueue(False, 0)
+        """Test pdu_other.PDUreadFifoQueue raises ModbusException on oversized count."""
+        handle = pdu_other.PDUreadFifoQueue(False, 0)
         assert handle.from_bytes(bytes([0x00, 0x18, 0x00, 0x00, 0xFF, 0xFF]))
 
     def test_file_8(self):
-        """Test file_msg.PDUreadFifoQueue raises ModbusException on oversized count."""
-        handle = file_msg.PDUreadFifoQueue(False, 0)
+        """Test pdu_other.PDUreadFifoQueue raises ModbusException on oversized count."""
+        handle = pdu_other.PDUreadFifoQueue(False, 0)
         assert handle.from_bytes(b"\x01\x18\x00\x06\x00\x02\x00\x7b\x01\xc8\x00")
         assert handle.from_bytes(b"\x01\x18\x00\x06\x00\x04\x00\x7b\x01\xc8")
 
@@ -681,7 +684,7 @@ class TestPDUExtras:
         request = (
             b"\x00\x14\x0e\x06\x00\x04\x00\x01\x00\x02\x06\x00\x03\x00\x09\x00\x02"
         )
-        handle = file_msg.PDUreadFileRecord(True, 0)
+        handle = pdu_other.PDUreadFileRecord(True, 0)
         handle.from_bytes(request)
         # assert handle.records[0] == record
         assert [

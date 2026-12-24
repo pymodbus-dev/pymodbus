@@ -7,6 +7,7 @@ __all__ = [
     "DataType",
     "DefinePDU",
     "ExcCodes",
+    "FileRecord",
     "FramerType",
     "Log",
     "ModbusControlBlock",
@@ -30,6 +31,7 @@ from .framer.base import FramerType
 from .logging import Log, pymodbus_apply_logging_config
 from .pdu import (
     DefinePDU,
+    FileRecord,
     ModbusControlBlock,
     ModbusDeviceIdentification,
     ModbusPdu,

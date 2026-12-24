@@ -9,10 +9,15 @@ from typing import Generic, Literal, TypeVar, cast
 
 from ..constants import GET_STATISTICS
 from ..exceptions import ModbusException
-from ..pdu import ModbusPdu, pack_bitstring, unpack_bitstring
-from ..pdu import data_message as pdu_data
-from ..pdu import diag_message as pdu_diag
-from ..pdu import other_message as pdu_other
+from ..pdu import (
+    FileRecord,
+    ModbusPdu,
+    pack_bitstring,
+    pdu_data,
+    pdu_diag,
+    pdu_other,
+    unpack_bitstring,
+)
 
 
 T = TypeVar("T", covariant=False)
@@ -33,7 +38,7 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
 
     Advanced modbus message call::
 
-        from pymodbus.pdu.data_message import PDUreadCoils
+        from pymodbus.pdu import PDUreadCoils
 
         request = PDUreadCoils(True, 1, address=1, count=10)
         response = client.execute(False, request)
@@ -694,7 +699,7 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
 
     def read_file_record(
         self,
-        records: list[pdu_other.FileRecord],
+        records: list[FileRecord],
         *,
         device_id: int = 1,
         no_response_expected: bool = False,
@@ -733,7 +738,7 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
 
     def write_file_record(
         self,
-        records: list[pdu_other.FileRecord],
+        records: list[FileRecord],
         *,
         device_id: int = 1,
         no_response_expected: bool = False,

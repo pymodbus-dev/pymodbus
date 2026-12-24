@@ -12,8 +12,8 @@ from pymodbus.client import ModbusBaseSyncClient
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ConnectionException, ModbusIOException
 from pymodbus.framer.base import FramerAscii, FramerRTU, FramerSocket
-from pymodbus.pdu import PDUexception
-from pymodbus.pdu.data_message import (
+from pymodbus.pdu import (
+    PDUexception,
     PDUreadCoils,
     PDUreadHoldingRegisters,
     PDUreadInputRegisters,

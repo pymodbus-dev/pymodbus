@@ -333,7 +333,7 @@ class TestAsyncioServer:
         BasicClient.data = TEST_DATA
         await self.start_server()
         with mock.patch(
-            "pymodbus.pdu.data_message.PDUreadHoldingRegisters.build_response",
+            "pymodbus.pdu.PDUreadHoldingRegisters.build_response",
             side_effect=NoSuchIdException,
         ):
             await self.connect_server()

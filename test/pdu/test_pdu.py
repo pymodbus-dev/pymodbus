@@ -5,8 +5,6 @@ from unittest import mock
 
 import pytest
 
-import pymodbus.pdu.data_message as reg_msg
-import pymodbus.pdu.other_message as other_msg
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException
 from pymodbus.pdu import (
@@ -14,11 +12,14 @@ from pymodbus.pdu import (
     ModbusControlBlock,
     ModbusPdu,
     PDUexception,
+    PDUgetClearModbusPlus,
+    PDUreadCoils,
+    PDUreadDeviceInformation,
     pack_bitstring,
+    pdu_data,
+    pdu_other,
     unpack_bitstring,
 )
-from pymodbus.pdu.data_message import PDUreadCoils
-from pymodbus.pdu.diag_message import PDUgetClearModbusPlus, PDUreadDeviceInformation
 
 
 class TestPdu_alone:
@@ -99,7 +100,7 @@ class TestPdu_alone:
 
     async def test_mask_write_register_store(self):
         """Test mask write register stores the masked value (spec 6.16 example)."""
-        pdu = reg_msg.PDUmaskWriteRegister(
+        pdu = pdu_data.PDUmaskWriteRegister(
             True, 1, address=1, and_mask=0xF2, or_mask=0x25
         )
         v_get = mock.AsyncMock(return_value=[0x12])
@@ -109,7 +110,7 @@ class TestPdu_alone:
 
     async def test_read_write_registers_bad_read_address(self):
         """Test FC23 writes nothing when the read range is invalid (spec 6.17)."""
-        pdu = reg_msg.PDUreadWriteMultipleRegisters(
+        pdu = pdu_data.PDUreadWriteMultipleRegisters(
             True, 1, address=100, count=2, write_address=0, registers=[7, 8]
         )
         v_get = mock.AsyncMock(return_value=ExcCodes.ILLEGAL_ADDRESS)
@@ -121,7 +122,7 @@ class TestPdu_alone:
 
     async def test_read_write_registers_read_fails_after_write(self):
         """Test FC23 returns the error of the read that follows the write."""
-        pdu = reg_msg.PDUreadWriteMultipleRegisters(
+        pdu = pdu_data.PDUreadWriteMultipleRegisters(
             True, 1, address=0, count=2, write_address=0, registers=[7, 8]
         )
         v_get = mock.AsyncMock(side_effect=[[0, 0], ExcCodes.DEVICE_FAILURE])
@@ -165,25 +166,29 @@ class TestPdu_alone:
     @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
         [
-            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x01\xff"),
-            (reg_msg.PDUreadInputRegisters, False, b"\x01\x04\x01\xff"),
+            (pdu_data.PDUreadHoldingRegisters, False, b"\x01\x03\x01\xff"),
+            (pdu_data.PDUreadInputRegisters, False, b"\x01\x04\x01\xff"),
             (
-                reg_msg.PDUwriteMultipleRegisters,
+                pdu_data.PDUwriteMultipleRegisters,
                 True,
                 b"\x01\x10\x00\x00\x00\x02\x03\x00\x01\x00",
             ),
-            (reg_msg.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x03\x00\x01\x00"),
-            (other_msg.PDUgetCommEventLog, False, b"\x01\x0c\x05\x00\x00\x00\x00\x00"),
             (
-                other_msg.PDUreadFileRecord,
+                pdu_data.PDUreadWriteMultipleRegisters,
+                False,
+                b"\x01\x17\x03\x00\x01\x00",
+            ),
+            (pdu_other.PDUgetCommEventLog, False, b"\x01\x0c\x05\x00\x00\x00\x00\x00"),
+            (
+                pdu_other.PDUreadFileRecord,
                 True,
                 b"\x01\x14\x08\x06\x00\x01\x00\x02\x00\x03\x00",
             ),
-            (other_msg.PDUreadFileRecord, False, b"\x01\x14\x03\x03\x06\x00"),
-            (other_msg.PDUreadFileRecord, False, b"\x01\x14\x03\x05\x06\x00"),
-            (other_msg.PDUwriteFileRecord, True, b"\x01\x15\x05\x06\x00\x01\x00\x02"),
+            (pdu_other.PDUreadFileRecord, False, b"\x01\x14\x03\x03\x06\x00"),
+            (pdu_other.PDUreadFileRecord, False, b"\x01\x14\x03\x05\x06\x00"),
+            (pdu_other.PDUwriteFileRecord, True, b"\x01\x15\x05\x06\x00\x01\x00\x02"),
             (
-                other_msg.PDUwriteFileRecord,
+                pdu_other.PDUwriteFileRecord,
                 True,
                 b"\x01\x15\x07\x06\x00\x01\x00\x02\x00\x01",
             ),
@@ -196,15 +201,15 @@ class TestPdu_alone:
     @pytest.mark.parametrize(
         ("pdu", "kwargs"),
         [
-            (reg_msg.PDUwriteSingleRegister, {"address": 0, "registers": [65536]}),
-            (reg_msg.PDUwriteSingleRegister, {"address": 0, "registers": [-1]}),
+            (pdu_data.PDUwriteSingleRegister, {"address": 0, "registers": [65536]}),
+            (pdu_data.PDUwriteSingleRegister, {"address": 0, "registers": [-1]}),
             (
-                reg_msg.PDUwriteMultipleRegisters,
+                pdu_data.PDUwriteMultipleRegisters,
                 {"address": 0, "registers": [1, 70000]},
             ),
-            (reg_msg.PDUwriteMultipleRegisters, {"address": 0, "registers": [-1, 1]}),
+            (pdu_data.PDUwriteMultipleRegisters, {"address": 0, "registers": [-1, 1]}),
             (
-                reg_msg.PDUreadWriteMultipleRegisters,
+                pdu_data.PDUreadWriteMultipleRegisters,
                 {"address": 0, "count": 1, "write_address": 0, "registers": [70000]},
             ),
         ],
@@ -217,18 +222,18 @@ class TestPdu_alone:
     @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
         [
-            (reg_msg.PDUreadCoils, False, b"\x01\x01\x01\x01"),
-            (reg_msg.PDUreadDiscreteInputs, False, b"\x01\x02\x01\x01"),
-            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x02\x00\x01"),
-            (reg_msg.PDUreadInputRegisters, False, b"\x01\x04\x02\x00\x01"),
-            (reg_msg.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x02\x00\x01"),
+            (pdu_data.PDUreadCoils, False, b"\x01\x01\x01\x01"),
+            (pdu_data.PDUreadDiscreteInputs, False, b"\x01\x02\x01\x01"),
+            (pdu_data.PDUreadHoldingRegisters, False, b"\x01\x03\x02\x00\x01"),
+            (pdu_data.PDUreadInputRegisters, False, b"\x01\x04\x02\x00\x01"),
+            (pdu_data.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x02\x00\x01"),
             (
-                other_msg.PDUgetCommEventLog,
+                pdu_other.PDUgetCommEventLog,
                 False,
                 b"\x01\x0c\x06\x00\x00\x00\x00\x00\x00",
             ),
-            (other_msg.PDUreportDeviceId, False, b"\x01\x11\x01\xff"),
-            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x02\x00\x00"),
+            (pdu_other.PDUreportDeviceId, False, b"\x01\x11\x01\xff"),
+            (pdu_other.PDUreadFifoQueue, False, b"\x01\x18\x00\x02\x00\x00"),
         ],
     )
     def test_calculate_pdu_size_minimum(self, pdu, is_request, frame):
@@ -240,14 +245,14 @@ class TestPdu_alone:
     @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
         [
-            (reg_msg.PDUreadCoils, False, b"\x01\x01\x00"),
-            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x00"),
-            (reg_msg.PDUreadHoldingRegisters, False, b"\x01\x03\x01\xff"),
-            (reg_msg.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x00"),
-            (other_msg.PDUgetCommEventLog, False, b"\x01\x0c\x03\x00\x00\x00"),
-            (other_msg.PDUreportDeviceId, False, b"\x01\x11\x00"),
-            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x00"),
-            (other_msg.PDUreadFifoQueue, False, b"\x01\x18\x00\x01\x00"),
+            (pdu_data.PDUreadCoils, False, b"\x01\x01\x00"),
+            (pdu_data.PDUreadHoldingRegisters, False, b"\x01\x03\x00"),
+            (pdu_data.PDUreadHoldingRegisters, False, b"\x01\x03\x01\xff"),
+            (pdu_data.PDUreadWriteMultipleRegisters, False, b"\x01\x17\x00"),
+            (pdu_other.PDUgetCommEventLog, False, b"\x01\x0c\x03\x00\x00\x00"),
+            (pdu_other.PDUreportDeviceId, False, b"\x01\x11\x00"),
+            (pdu_other.PDUreadFifoQueue, False, b"\x01\x18\x00\x00"),
+            (pdu_other.PDUreadFifoQueue, False, b"\x01\x18\x00\x01\x00"),
             (PDUgetClearModbusPlus, False, b"\x01\x08\x00\x15\x00\x03\x00\x04"),
         ],
     )
@@ -289,14 +294,14 @@ class TestPdu_alone:
                 "exception_code=2",
             ),
             (
-                reg_msg.PDUreadHoldingRegisters(
+                pdu_data.PDUreadHoldingRegisters(
                     False, 1, 7, address=5, registers=[17, 18]
                 ),
                 "PDUreadHoldingRegisters-response (dev_id=1, function_code=3, "
                 "transaction_id=7), address=5, count=2, registers=[17, 18]",
             ),
             (
-                reg_msg.PDUreadWriteMultipleRegisters(
+                pdu_data.PDUreadWriteMultipleRegisters(
                     True, 1, 7, address=5, count=2, write_address=9, registers=[17]
                 ),
                 "PDUreadWriteMultipleRegisters-request (dev_id=1, function_code=23, "
@@ -452,7 +457,7 @@ class TestPdu_alone:
         """Test verify functions."""
         registers = [int.from_bytes(b"ab", "big"), int.from_bytes(b"cd", "big")]
         # NOT ALLOWED, NO conversion.
-        req = reg_msg.PDUreadHoldingRegisters(
+        req = pdu_data.PDUreadHoldingRegisters(
             False, 0, address=117, registers=registers, count=3
         )
         assert len(req.registers) == 2

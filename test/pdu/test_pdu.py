@@ -107,6 +107,18 @@ class TestPdu_alone:
         assert pdu == await pdu.build_response(v_get, v_set)
         v_set.assert_awaited_once_with(1, 0x16, 1, [0x17])
 
+    async def test_read_write_registers_bad_read_address(self):
+        """Test FC23 writes nothing when the read range is invalid (spec 6.17)."""
+        pdu = reg_msg.PDUreadWriteMultipleRegisters(
+            True, 1, address=100, count=2, write_address=0, registers=[7, 8]
+        )
+        v_get = mock.AsyncMock(return_value=ExcCodes.ILLEGAL_ADDRESS)
+        v_set = mock.AsyncMock(return_value=None)
+        response = await pdu.build_response(v_get, v_set)
+        assert isinstance(response, PDUexception)
+        assert response.exception_code == ExcCodes.ILLEGAL_ADDRESS
+        v_set.assert_not_awaited()
+
     @pytest.mark.parametrize(
         ("msg", "result"),
         [

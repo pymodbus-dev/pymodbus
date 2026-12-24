@@ -2,6 +2,10 @@ API changes
 ===========
 Versions (X.Y.Z) where Z == 0 e.g. 3.0.1 do NOT have API changes!
 
+API changes 3.18.0
+------------------
+- SimDevice action= function, new parameter reg_count after count. count is the request count (bits for coils / discrete inputs), reg_count is the number of registers.
+
 Update to API changes 3.17.0
 ----------------------------
 Documentation only, the changes below were made in 3.17.0 and are NOT changes in a later version.

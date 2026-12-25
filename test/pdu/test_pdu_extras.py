@@ -33,11 +33,31 @@ class TestPDUExtras:
         """Test write multiple coils rejects inconsistent byte counts."""
         request = pdu_data.PDUwriteMultipleCoils(True, 0)
         request.control = ModbusControlBlock()
-        request.from_bytes(frame)
+        assert request.from_bytes(frame)
         mx = mock.AsyncMock(return_value=ExcCodes.ILLEGAL_VALUE)
         result = await request.build_response(mx, mx)
         assert isinstance(result, PDUexception)
         assert result.exception_code == ExcCodes.ILLEGAL_VALUE
+
+    def test_write_coils_default_count(self):
+        """Test write multiple coils calculates count when omitted."""
+        pdu = pdu_data.PDUwriteMultipleCoils(True, 0, address=1, bits=[True, False])
+        assert pdu.count == 2
+        assert pdu.to_bytes() == b"\x00\x0f\x00\x01\x00\x02\x01\x01"
+
+    @pytest.mark.parametrize(
+        ("count", "bits"),
+        [
+            (8, []),
+            (16, [True]),
+            (1, [True, True]),
+        ],
+    )
+    def test_write_coils_count_mismatch(self, count, bits):
+        """Test write multiple coils rejects mismatched bits and count."""
+        pdu = pdu_data.PDUwriteMultipleCoils(True, 0, address=1, count=count, bits=bits)
+        with pytest.raises(ModbusIOException, match="Invalid bits"):
+            pdu.to_bytes()
 
     @pytest.mark.parametrize(("count", "byte"), [(3, 0xFF), (10, 0xFF), (8, 0xFF)])
     async def test_write_coils_padding(self, count, byte):
@@ -122,6 +142,20 @@ class TestPDUExtras:
         pdu = pdu_data.PDUwriteMultipleRegisters(True, 0)
         assert pdu.from_bytes(b"\x01\x10\x00\x75\x00\x03\x08\x00\x6f\x00\x79\x00\x83")
         assert pdu.from_bytes(b"\x01\x10\x00\x75\x00\x03\x04\x00\x6f\x00\x79\x00\x83")
+
+    @pytest.mark.parametrize(
+        "frame",
+        [
+            b"\x01\x10\x00\x00\x00\x01\x02\x00\x01\xff",
+            b"\x01\x10\x00\x00\x00\x01\x02\x00\x01\x00\x02",
+        ],
+    )
+    def test_write_registers_trailing_bytes(self, frame):
+        """Test write multiple registers rejects trailing bytes without raising."""
+        pdu = pdu_data.PDUwriteMultipleRegisters(True, 0)
+        error = pdu.from_bytes(frame)
+        assert error is not None
+        assert "packet length" in error
 
     @pytest.mark.parametrize(
         ("pdu_class", "frame"),

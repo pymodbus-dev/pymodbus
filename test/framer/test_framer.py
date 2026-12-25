@@ -1028,6 +1028,19 @@ class TestFramerType:
         assert used_len == len(msg)
         assert not pdu
 
+    @pytest.mark.parametrize(
+        "stub", [b":", b":0", b":Z", b":01:", b":01:0", b":ZZ", b":0Z"]
+    )
+    def test_ascii_frame_after_stray_start(self, stub):
+        """Test a stray start before a valid ASCII frame does not hide the frame."""
+        frame = b":010304000A0102EB\r\n"
+        data = stub + frame
+        used_len, pdu = FramerAscii(False, None).handleFrame(data, 0, 0)
+        assert used_len == len(data)
+        assert pdu
+        assert pdu.dev_id == 1
+        assert pdu.registers == [10, 258]
+
     @pytest.mark.parametrize(("is_server"), [True])
     @pytest.mark.parametrize(("half"), [False, True])
     @pytest.mark.parametrize(

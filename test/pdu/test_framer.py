@@ -1039,6 +1039,33 @@ class TestFramerType:
         assert pdu.dev_id == 1
         assert pdu.registers == [10, 258]
 
+    @pytest.mark.parametrize("fc", [0x07, 0x0B, 0x0C, 0x11])
+    def test_socket_short_request_before_next_frame_byte(self, fc):
+        """Test a 2-byte-PDU request with one byte of the next frame buffered."""
+        frame = b"\x00\x01\x00\x00\x00\x02\x01" + bytes([fc]) + b"\x00"
+        used_len, pdu = FramerSocket(True, None).handleFrame(frame, 0, 0)
+        assert used_len == 8
+        assert pdu
+        assert pdu.transaction_id == 1
+        assert pdu.dev_id == 1
+        assert pdu.function_code == fc
+
+    @pytest.mark.parametrize(
+        ("is_request", "frame", "exp_len", "exp_data"),
+        [
+            (True, b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02", 8, b"\xff\x83"),
+            (False, b"\x00\x01\x00\x00\x00\x02\x01\x07\x00", 8, b"\x01\x07"),
+            (False, b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02", 9, b"\xff\x83\x02"),
+        ],
+    )
+    def test_socket_nine_byte_leniency_only_for_exception_response(
+        self, is_request, frame, exp_len, exp_data
+    ):
+        """Test the 9-byte leniency applies only to client-side exception responses."""
+        used_len, _, _, res_data = FramerSocket(is_request, None).intern_decode(frame)
+        assert used_len == exp_len
+        assert res_data == exp_data
+
     @pytest.mark.parametrize(("is_server"), [True])
     @pytest.mark.parametrize(("half"), [False, True])
     @pytest.mark.parametrize(

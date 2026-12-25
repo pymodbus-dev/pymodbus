@@ -161,7 +161,7 @@ class FramerSocket(FramerBase):
         if data_len < msg_len:
             Log.debug("Short frame: {} wait for more data", data, ":hex")
             return 0, 0, 0, self.EMPTY
-        if msg_len == 8 and data_len == 9:
+        if msg_len == 8 and data_len == 9 and not self.is_request and data[7] & 0x80:
             msg_len = 9
         return msg_len, dev_id, tid, data[6:msg_len]
 

@@ -30,7 +30,7 @@ Garbage before or inside a frame is not covered, the spec does not define it.
 import pytest
 
 from pymodbus.pdu import FramerAscii, FramerRTU
-from test.pdu.conformance_table import DEVICE_ID, SPEC_TABLE
+from test.pdu.test_spec import DEVICE_ID, SPEC_TABLE
 
 
 # Rows that are not a framing question: the PDU is malformed on purpose

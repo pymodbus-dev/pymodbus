@@ -37,8 +37,8 @@ class TestFrameGenerator:
             (FramerType.ASCII, b":010400000002F9\r\n", b":01040400010002F4\r\n"),
             (
                 FramerType.SOCKET,
-                bytes.fromhex("000000000006010400000002"),
-                bytes.fromhex("00000000000701040400010002"),
+                bytes.fromhex("000100000006010400000002"),
+                bytes.fromhex("00010000000701040400010002"),
             ),
         ],
     )
@@ -50,6 +50,36 @@ class TestFrameGenerator:
             assert isinstance(result, PDUreadInputRegisters)
             result = generator.parse_request(frame_req)
             assert isinstance(result, PDUreadInputRegisters)
+
+    @pytest.mark.parametrize("kind", list(FramerType))
+    @pytest.mark.parametrize(
+        ("dev_id", "call_id", "expected"), [(5, 1, 5), (5, 7, 5), (0, 1, 1), (0, 7, 7)]
+    )
+    def test_dev_id(self, kind, dev_id, call_id, expected):
+        """Use dev_id of the generator, or of the call when it is not set."""
+        generator = ModbusFrameGenerator(framer=kind, dev_id=dev_id)
+        frame_req, frame_resp = generator.read_coils(0, count=2, device_id=call_id)
+        assert generator.parse_request(frame_req).dev_id == expected
+        assert generator.parse_response(frame_resp).dev_id == expected
+
+    @pytest.mark.parametrize(
+        ("start_tid", "expected"), [(1, [1, 2, 3]), (64999, [64999, 65000, 1])]
+    )
+    def test_start_tid(self, start_tid, expected):
+        """Count the transaction id from start_tid, as the clients do."""
+        generator = ModbusFrameGenerator(framer=FramerType.SOCKET, start_tid=start_tid)
+        for tid in expected:
+            frame_req, frame_resp = generator.read_coils(0, count=2)
+            assert generator.parse_request(frame_req).transaction_id == tid
+            assert generator.parse_response(frame_resp).transaction_id == tid
+
+    def test_pdu_transaction_id(self):
+        """Keep a transaction id set in the PDU."""
+        generator = ModbusFrameGenerator(framer=FramerType.SOCKET)
+        pdu = PDUreadInputRegisters(True, 1, transaction_id=33, address=0, count=2)
+        frame_req, frame_resp = generator.execute(False, pdu)
+        assert generator.parse_request(frame_req).transaction_id == 33
+        assert generator.parse_response(frame_resp).transaction_id == 33
 
     def test_invalid_rtu_response(self):
         """Reject truncated data and frames with invalid checksums."""
@@ -76,6 +106,8 @@ class TestFrameGenerator:
         """Test keyerror."""
         with pytest.raises(TypeError):
             ModbusFrameGenerator(dev_id=500)
+        with pytest.raises(TypeError):
+            ModbusFrameGenerator(start_tid=65536)
         with pytest.raises(TypeError):
             ModbusFrameGenerator(framer=cast(FramerType, "dummy"))
         generator = ModbusFrameGenerator()

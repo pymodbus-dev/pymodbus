@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
+from ..constants import MAX_TRANSACTION_ID
 from ..framer import FRAMER_NAME_TO_CLASS
 from ..framer.base import FramerBase, FramerType
 from ..pdu import ModbusPdu
@@ -27,7 +28,7 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
         """Initialize an offline RTU or ASCII generator.
 
         :param framer: Type of frameer to use (encapsulation of modbus message)
-        :param dev_id: overwrites dev_id in the individual calls
+        :param dev_id: overwrites dev_id in the individual calls, 0 (default) to keep it
         :param start_tid: First transaxction id to use for SOCKET frame
         """
         super().__init__()
@@ -38,6 +39,8 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
             raise TypeError("Unknown framer") from exc
         if not 0 <= dev_id <= 255:
             raise TypeError("illegal dev_id")
+        if not 0 <= start_tid <= MAX_TRANSACTION_ID:
+            raise TypeError("illegal start_tid")
         self.dev_id = dev_id
         self.tid = start_tid
 
@@ -46,6 +49,11 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
     ) -> tuple[bytes, bytes]:
         """Return the encoded request/response for offline use."""
         _ = no_response_expected
+        if self.dev_id:
+            request.dev_id = self.dev_id
+        if not request.transaction_id:
+            request.transaction_id = self.tid
+            self.tid = self.framer_client.next_transaction_id(self.tid)
         bytes_req = self.framer_client.buildFrame(request)
         if hasattr(request, "registers"):
             request.registers = [x + 1 for x in range(request.count)]

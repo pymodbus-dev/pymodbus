@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Self
 
 from ..constants import MAX_TRANSACTION_ID
-from ..pdu import ModbusPdu
 from ..pdu import FRAMER_NAME_TO_CLASS, FramerBase, FramerType, ModbusPdu
 from .mixin import ModbusClientMixin
 

@@ -602,3 +602,19 @@ class TestSimDevice:
         """Test empty blocks build to a single invalid entry."""
         sd = SimDevice(id=1, simdata=block)
         assert sd.build_device() == result
+
+    @pytest.mark.parametrize("reg_count", [1, 2])
+    def test_simdevice_shared_bits_count(self, reg_count):
+        """Test bits defined with count= in a shared block."""
+        sd = SimDevice(
+            id=1,
+            simdata=[
+                SimData(100, count=16 * reg_count, values=True, datatype=DataType.BITS),
+                SimData(100 + reg_count, values=7, datatype=DataType.REGISTERS),
+            ],
+        )
+        assert sd.build_device() == (
+            100,
+            [0xFFFF] * reg_count + [7, 0],
+            [DataType.BITS] * reg_count + [DataType.REGISTERS, DataType.INVALID],
+        )

@@ -206,12 +206,14 @@ class SimData:
 
     def build_registers_bits_shared(self) -> list[int]:
         """Convert values= to registers from bits (16 bits in each register)."""
-        x_values = self.values if isinstance(self.values, list) else [self.values]
+        x_values = (
+            self.values if isinstance(self.values, list) else [self.values]
+        ) * self.count
         if not isinstance(x_values[0], bool):
             return cast(list[int], x_values)
         if len(x_values) % 16:
             raise TypeError(
-                f"SimData address={self.address} values= must be a multiple of 16"
+                f"SimData address={self.address} values= * count= must be a multiple of 16"
             )
         return SimUtils.bitsToRegisters(cast(list[bool], x_values))
 
@@ -240,7 +242,7 @@ class SimData:
         if block_bits:
             return self.build_registers_bits_block() * self.count
         if self.datatype == DataType.BITS:
-            return self.build_registers_bits_shared() * self.count
+            return self.build_registers_bits_shared()
 
         x_values = self.values if isinstance(self.values, list) else [self.values]
         _x_datatype, x_struct, _x_len = SimUtils.DATATYPE_STRUCT[self.datatype]

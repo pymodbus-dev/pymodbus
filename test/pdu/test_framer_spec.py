@@ -29,11 +29,8 @@ Garbage before or inside a frame is not covered, the spec does not define it.
 
 import pytest
 
-from pymodbus.framer.base import FramerAscii, FramerRTU
-from test.pdu.test_spec import (  # pylint: disable=wrong-import-order
-    DEVICE_ID,
-    SPEC_TABLE,
-)
+from pymodbus.pdu import FramerAscii, FramerRTU
+from test.pdu.conformance_table import DEVICE_ID, SPEC_TABLE
 
 
 # Rows that are not a framing question: the PDU is malformed on purpose

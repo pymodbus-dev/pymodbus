@@ -27,11 +27,11 @@ __all__ = [
 
 from .constants import ExcCodes
 from .exceptions import ModbusException, ModbusIOException
-from .framer.base import FramerType
 from .logging import Log, pymodbus_apply_logging_config
 from .pdu import (
     DefinePDU,
     FileRecord,
+    FramerType,
     ModbusControlBlock,
     ModbusDeviceIdentification,
     ModbusPdu,

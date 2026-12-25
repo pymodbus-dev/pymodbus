@@ -10,9 +10,8 @@ from functools import partial
 from typing import Any
 
 from ..exceptions import ConnectionException
-from ..framer.base import FramerType
 from ..logging import Log
-from ..pdu import ModbusPdu
+from ..pdu import FramerType, ModbusPdu
 from ..transport import CommParams, CommType
 from .base import ModbusBaseClient, ModbusBaseSyncClient
 

@@ -6,7 +6,7 @@ import pytest
 
 from pymodbus.client import AsyncModbusTcpClient, ModbusTcpClient
 from pymodbus.exceptions import ModbusIOException
-from pymodbus.framer.base import FramerRTU, FramerSocket
+from pymodbus.pdu import FramerRTU, FramerSocket
 
 
 class TestFaultyResponses:

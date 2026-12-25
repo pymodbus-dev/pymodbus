@@ -1,9 +1,15 @@
 """Framer."""
 
 __all__ = [
+    "FRAMER_NAME_TO_CLASS",
     "DefinePDU",
     "DeviceInformationFactory",
     "FileRecord",
+    "FramerAscii",
+    "FramerBase",
+    "FramerRTU",
+    "FramerSocket",
+    "FramerType",
     "ModbusControlBlock",
     "ModbusDeviceIdentification",
     "ModbusPdu",
@@ -54,6 +60,14 @@ from .device import (
     ModbusDeviceIdentification,
     pack_bitstring,
     unpack_bitstring,
+)
+from .framers import (
+    FRAMER_NAME_TO_CLASS,
+    FramerAscii,
+    FramerBase,
+    FramerRTU,
+    FramerSocket,
+    FramerType,
 )
 from .pdu import (
     DefinePDU,

@@ -14,7 +14,8 @@ from enum import Enum
 from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
 from ..logging import Log
-from ..pdu import DefinePDU, ModbusControlBlock, ModbusPdu, PDUexception
+from .device import ModbusControlBlock
+from .pdu import DefinePDU, ModbusPdu, PDUexception
 
 
 class FramerType(str, Enum):
@@ -421,3 +422,10 @@ class FramerAscii(FramerBase):
     def check_LRC(cls, data: bytes, check: int) -> bool:
         """Check if the passed in data matches the LRC."""
         return cls.compute_LRC(data) == check
+
+
+FRAMER_NAME_TO_CLASS = {
+    FramerType.ASCII: FramerAscii,
+    FramerType.RTU: FramerRTU,
+    FramerType.SOCKET: FramerSocket,
+}

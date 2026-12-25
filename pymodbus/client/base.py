@@ -10,10 +10,8 @@ from types import TracebackType
 from typing import Any, Self, TypeVar
 
 from ..exceptions import ConnectionException
-from ..framer import FRAMER_NAME_TO_CLASS
-from ..framer.base import FramerBase, FramerType
 from ..logging import Log
-from ..pdu import ModbusPdu
+from ..pdu import FRAMER_NAME_TO_CLASS, FramerBase, FramerType, ModbusPdu
 from ..transaction import TransactionManager
 from ..transport import CommParams
 from .mixin import ModbusClientMixin

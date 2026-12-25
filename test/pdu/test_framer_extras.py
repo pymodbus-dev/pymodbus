@@ -5,11 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from pymodbus.exceptions import ModbusIOException
-from pymodbus.framer.base import (
-    FramerAscii,
-    FramerRTU,
-    FramerSocket,
-)
+from pymodbus.pdu import FramerAscii, FramerRTU, FramerSocket
 
 
 TEST_MESSAGE = b"\x7b\x01\x03\x00\x00\x00\x05\x85\xc9\x7d"

@@ -4,15 +4,13 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.framer import FRAMER_NAME_TO_CLASS
-from pymodbus.framer.base import (
+from pymodbus.pdu import (
+    FRAMER_NAME_TO_CLASS,
     FramerAscii,
     FramerBase,
     FramerRTU,
     FramerSocket,
     FramerType,
-)
-from pymodbus.pdu import (
     ModbusControlBlock,
     PDUreadHoldingRegisters,
     PDUreadInputRegisters,

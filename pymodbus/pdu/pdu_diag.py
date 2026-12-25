@@ -72,8 +72,6 @@ class PDUdiagnostic(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        if self.control is None:
-            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         self.is_request = False
         self.sub_build_response(self.control)
         return self
@@ -485,9 +483,6 @@ class PDUreadDeviceInformation(ModbusPdu):
             return PDUexception(self.dev_id, self.function_code, ExcCodes.ILLEGAL_VALUE)
         if not 0x01 <= self.read_code <= 0x04:
             return PDUexception(self.dev_id, self.function_code, ExcCodes.ILLEGAL_VALUE)
-
-        if self.control is None:
-            return self.respondExp(ExcCodes.DEVICE_FAILURE)
         self.information = DeviceInformationFactory.get(
             self.control, self.read_code, self.object_id
         )

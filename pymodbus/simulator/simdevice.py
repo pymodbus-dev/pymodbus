@@ -223,7 +223,8 @@ class SimDevice:
         """Build registers for single SimData."""
         flag_normal = simdata.build_flags()
         blocks_regs = simdata.build_registers(use_bits)
-        one_count = len(blocks_regs) // simdata.count
+        # BITS can have less than 1 register for each count
+        one_count = max(1, len(blocks_regs) // simdata.count)
         for inx, register in enumerate(blocks_regs):
             if inx % one_count:
                 flag_list.append(flag_normal & ~SimUtils.RunTimeFlag_TYPE)

@@ -286,3 +286,26 @@ class TestSimData:
         """Test build_registers() with block bits and count=."""
         sd = SimData(0, count=count, values=[True, False], datatype=DataType.BITS)
         assert sd.build_registers(True) == [True, False] * count
+
+    @pytest.mark.parametrize(
+        ("count", "value", "regs"),
+        [
+            (16, True, [0xFFFF]),
+            (16, False, [0]),
+            (32, True, [0xFFFF, 0xFFFF]),
+            (8, [True, False], [0x5555]),
+            (2, [True] + [False] * 7, [0x0101]),
+            (2, [True] + [False] * 23, [0x0001, 0x0100, 0x0000]),
+        ],
+    )
+    def test_simdata_build_count_bit_shared(self, count, value, regs):
+        """Test build_registers() with shared bits and count=."""
+        sd = SimData(0, count=count, values=value, datatype=DataType.BITS)
+        assert sd.build_registers(False) == regs
+
+    @pytest.mark.parametrize("count", [1, 15, 17])
+    def test_simdata_build_count_bit_shared_illegal(self, count):
+        """Test build_registers() with shared bits, not filling the registers."""
+        sd = SimData(0, count=count, values=True, datatype=DataType.BITS)
+        with pytest.raises(TypeError, match="multiple of 16"):
+            sd.build_registers(False)

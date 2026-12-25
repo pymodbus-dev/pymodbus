@@ -656,7 +656,8 @@ class ModbusSimulatorContext:
 
         :meta private:
         """
-        if not self.validate(func_code, address, count):
+        # FC23 only writes to its write range, validate the read range as FC3.
+        if not self.validate(3 if func_code == 23 else func_code, address, count):
             return ExcCodes.ILLEGAL_ADDRESS
         result = []
         if func_code not in self._bits_func_code:

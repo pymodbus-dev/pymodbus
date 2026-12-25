@@ -6,8 +6,13 @@ import copy
 import pytest
 
 from pymodbus.constants import ExcCodes
-from pymodbus.datastore import CellType, ModbusSimulatorContext
+from pymodbus.datastore import (
+    CellType,
+    ModbusServerContext,
+    ModbusSimulatorContext,
+)
 from pymodbus.datastore.simulator import Cell, Label
+from pymodbus.pdu import PDUreadWriteMultipleRegisters
 
 
 FX_READ_BIT = 1
@@ -439,6 +444,35 @@ class TestDatastoreSimulator:
             rc = await exc_simulator.async_OLD_setValues(func_code, address, values)
             assert rc == ExcCodes.ILLEGAL_ADDRESS
             assert [exc_simulator.registers[i].value for i in registers] == before
+
+    async def test_simulator_readwrite_registers(self, simulator):
+        """Test that FC23 can read, but not write, a readonly range."""
+        context = ModbusServerContext(devices=simulator)
+        # registers 10-12 are readonly, 16 is not.
+        for address, write_address, allowed in (
+            (11, 16, True),
+            (11, 10, False),
+            (16, 11, False),
+        ):
+            request = PDUreadWriteMultipleRegisters(
+                True,
+                1,
+                address=address,
+                count=2,
+                write_address=write_address,
+                registers=[9],
+            )
+            request.control = simulator.getMCB()
+            response = await request.build_response(
+                context.async_getValues, context.async_setValues
+            )
+            if allowed:
+                assert response.registers == [0x4342, 0x4342]
+            else:
+                assert response.exception_code == ExcCodes.ILLEGAL_ADDRESS
+        assert simulator.registers[10].value == 0x81
+        assert simulator.registers[11].value == 0x4342
+        assert simulator.registers[16].value == 9
 
     async def test_simulator_get_bits_across_registers(self, simulator):
         """Test that reading bits checks all registers touched."""

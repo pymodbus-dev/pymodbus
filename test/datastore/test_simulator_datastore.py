@@ -551,6 +551,13 @@ class TestDatastoreSimulator:
             (CellType.FLOAT32, 27.0, 75.5, 24.0, (27.0, 28.0, 29.0)),
             (CellType.FLOAT64, 27.0, 1615, 24.0, (27.0, 28.0, 29.0)),
             (CellType.FLOAT64, -29.5, 75.5, -40, (-29.5, -28.5, -27.5)),
+            (CellType.BITS, None, None, 65534, (65535, 0, 1)),
+            (CellType.UINT16, None, None, 65534, (65535, 0, 1)),
+            (CellType.UINT16, 50, None, 65534, (65535, 50, 51)),
+            (CellType.UINT16, None, 75, 74, (75, 0, 1)),
+            (CellType.UINT32, None, None, 0xFFFFFFFE, (0xFFFFFFFF, 0, 1)),
+            (CellType.FLOAT32, None, 75.5, 74.0, (75.0, 0.0, 1.0)),
+            (CellType.FLOAT32, None, None, 74.0, (75.0, 76.0, 77.0)),
         ],
     )
     async def test_simulator_action_increment(

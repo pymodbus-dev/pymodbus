@@ -374,7 +374,7 @@ class FramerAscii(FramerBase):
                 dev_id = int.from_bytes(a2b_hex(buffer[1:3]))
             except ValueError:
                 Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
-                used_len += 3
+                used_len += 1
                 continue
             end_marker = b"\r" + self.delimiter(dev_id)
             if (end := buffer.find(end_marker)) == -1:

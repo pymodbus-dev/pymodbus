@@ -763,12 +763,15 @@ class ModbusSimulatorContext:
         :meta private:
         """
         celltype = registers[inx].type
+        reg_count = CellType.register_count(celltype)
         value = cls.build_value_from_registers(
-            registers[inx : inx + CellType.register_count(celltype)], celltype
+            registers[inx : inx + reg_count], celltype
         )
         value += 1
-        if maxval is not None and value > maxval and minval is not None:
-            value = minval
+        if maxval is None and CellType.is_int(celltype):
+            maxval = 2 ** (WORD_SIZE * reg_count) - 1
+        if maxval is not None and value > maxval:
+            value = minval or 0
         if minval is not None and value < minval:
             value = minval
 

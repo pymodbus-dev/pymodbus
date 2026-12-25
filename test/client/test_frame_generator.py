@@ -63,10 +63,10 @@ class TestFrameGenerator:
         assert generator.parse_response(frame_resp).dev_id == expected
 
     @pytest.mark.parametrize(
-        ("start_tid", "expected"), [(1, [1, 2, 3]), (64999, [64999, 65000, 1])]
+        ("start_tid", "expected"), [(1, [1, 2, 3]), (65534, [65534, 65535, 1])]
     )
     def test_start_tid(self, start_tid, expected):
-        """Count the transaction id from start_tid, as the clients do."""
+        """Count the transaction id from start_tid."""
         generator = ModbusFrameGenerator(framer=FramerType.SOCKET, start_tid=start_tid)
         for tid in expected:
             frame_req, frame_resp = generator.read_coils(0, count=2)

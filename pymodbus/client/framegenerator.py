@@ -53,7 +53,9 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
             request.dev_id = self.dev_id
         if not request.transaction_id:
             request.transaction_id = self.tid
-            self.tid = self.framer_client.next_transaction_id(self.tid)
+            self.tid += 1
+            if self.tid > MAX_TRANSACTION_ID:
+                self.tid = 1
         bytes_req = self.framer_client.buildFrame(request)
         if hasattr(request, "registers"):
             request.registers = [x + 1 for x in range(request.count)]

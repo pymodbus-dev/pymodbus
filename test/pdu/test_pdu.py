@@ -1,6 +1,7 @@
 """Test pdu."""
 
 from copy import copy
+from typing import Any
 from unittest import mock
 
 import pytest
@@ -452,6 +453,40 @@ class TestPdu_alone:
             case _:  # pragma: no cover
                 raise TypeError("Test case not handled!")
         assert original == bitlist
+
+    def test_bit_packing_all_bytes(self):
+        """Test every byte value, in both directions."""
+        for value in range(256):
+            bits = [bool(value >> bit & 1) for bit in range(8)]
+            assert unpack_bitstring(bytes([value])) == bits
+            assert pack_bitstring(bits) == bytes([value])
+
+    @pytest.mark.parametrize("align_byte", [True, False])
+    def test_bit_packing_empty(self, align_byte):
+        """Test no bits."""
+        assert pack_bitstring([], align_byte=align_byte) == b""
+        assert unpack_bitstring(b"") == []
+
+    @pytest.mark.parametrize("count", [1, 7, 8, 9, 16, 17, 1968, 2000])
+    def test_bit_packing_padding(self, count):
+        """Test the unused bits are 0, also when the last bits are False."""
+        for last in (True, False):
+            bits = [True] * (count - 1) + [last]
+            for align_byte, size in ((True, 8), (False, 16)):
+                result = pack_bitstring(bits, align_byte=align_byte)
+                padding = [False] * (-count % size)
+                assert unpack_bitstring(result) == bits + padding
+
+    def test_bit_packing_truthy(self):
+        """Test values which are not bool, in another sequence than a list."""
+        bits: Any = (2, 0, "x", None)
+        assert pack_bitstring(bits) == b"\x05"
+
+    def test_bit_unpacking_new_list(self):
+        """Test changing the result does not influence the next result."""
+        bits = unpack_bitstring(b"\x01")
+        bits[0] = False
+        assert unpack_bitstring(b"\x01\x01") == ([True] + [False] * 7) * 2
 
     def test_pdu_register_as_byte(self):
         """Test verify functions."""

@@ -828,22 +828,16 @@ def pack_bitstring(bits: Sequence[bool], align_byte: bool = True) -> bytes:
         result = pack_bitstring(bits)
         bytes 0x05 0x81
     """
-    ret = b""
-    i = packed = 0
-    t_bits = list(bits)
-    bits_extra = 8 if align_byte else 16
-    if extra := len(bits) % bits_extra:
-        t_bits += [False] * (bits_extra - extra)
-    for byte_inx in range(0, len(t_bits), 8):
-        for bit in reversed(t_bits[byte_inx : byte_inx + 8]):
-            packed <<= 1
-            if bit:
-                packed += 1
-            i += 1
-            if i == 8:
-                ret += struct.pack(">B", packed)
-                i = packed = 0
-    return ret
+    bit_str = "".join(["1" if bit else "0" for bit in bits])
+    byte_count = (len(bits) + 7) // 8
+    if not align_byte:
+        byte_count += byte_count % 2
+    # first bit is the least significant, "0" allows an empty list.
+    return int("0" + bit_str[::-1], 2).to_bytes(byte_count, "little")
+
+
+# The 8 bits (bit 0 first) of each byte value.
+_BYTE_TO_BITS = [[bool(byte & (1 << bit)) for bit in range(8)] for byte in range(256)]
 
 
 def unpack_bitstring(data: bytes) -> list[bool]:
@@ -857,8 +851,7 @@ def unpack_bitstring(data: bytes) -> list[bool]:
         [True, False, True, False] + [False, False, False, False]
         [True, False, False, False] + [False, False, False, True]
     """
-    res = []
-    for _, t_byte in enumerate(data):
-        for bit in (1, 2, 4, 8, 16, 32, 64, 128):
-            res.append(bool(t_byte & bit))
+    res: list[bool] = []
+    for byte in data:
+        res += _BYTE_TO_BITS[byte]
     return res

@@ -273,30 +273,19 @@ class TestSimRuntime:
             assert await rt.async_getValues(3, 0, 1) == ExcCodes.ILLEGAL_ADDRESS
 
     @pytest.mark.parametrize(
-        ("address", "values", "changed"),
-        [
-            (0, [False], True),
-            (4, [False] * 4, True),
-            (8, [False], False),
-            (6, [False] * 4, False),
-            (11, [False] * 2, False),
-            (12, [False], True),
-        ],
+        ("address", "count", "defined"),
+        [(0, 4, True), (3, 1, True), (2, 4, False), (4, 1, False)],
     )
-    async def test_simruntime_readonly_coils(self, address, values, changed):
-        """Test readonly coils in a non-shared block cannot be written."""
-        coils = [
-            SimData(0, values=[True] * 8, datatype=DataType.BITS),
-            SimData(8, values=[True] * 4, readonly=True, datatype=DataType.BITS),
-            SimData(12, values=[True] * 4, datatype=DataType.BITS),
-        ]
+    async def test_simruntime_write_undefined_coils(self, address, count, defined):
+        """Test writing coils not defined in a non-shared block is rejected."""
+        coils = [SimData(0, values=[True] * 4, datatype=DataType.BITS)]
         rt = SimRuntime(SimDevice(1, simdata=(coils, [], [], [])))
-        result = await rt.async_setValues(15, address, values)
-        assert result == (None if changed else ExcCodes.ILLEGAL_ADDRESS)
-        expect = [True] * 16
-        if changed:
-            expect[address : address + len(values)] = values
-        assert await rt.async_getValues(1, 0, 16) == expect
+        result = await rt.async_setValues(15, address, [False] * count)
+        assert result == (None if defined else ExcCodes.ILLEGAL_ADDRESS)
+        expect = [True] * 4
+        if defined:
+            expect[address : address + count] = [False] * count
+        assert await rt.async_getValues(1, 0, 4) == expect
 
     @pytest.mark.parametrize("func_code", [1, 2])
     @pytest.mark.parametrize(

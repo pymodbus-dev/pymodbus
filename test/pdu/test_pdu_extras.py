@@ -634,6 +634,34 @@ class TestPDUExtras:
             b"\x01\x15\x0e\x06\x00\x00\x00\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00"
         )
 
+    def test_file_max_records(self):
+        """Test the largest file record requests that fit in a PDU."""
+        read = pdu_other.PDUreadFileRecord(True, 1, records=[FileRecord()] * 35)
+        assert read.to_bytes()[2] == 0xF5
+        write = pdu_other.PDUwriteFileRecord(
+            True, 1, records=[FileRecord(record_data=b"\x00" * 244)]
+        )
+        assert write.to_bytes()[2] == 0xFB
+
+    @pytest.mark.parametrize(
+        ("pdu_class", "records"),
+        [
+            (pdu_other.PDUreadFileRecord, [FileRecord()] * 36),
+            (pdu_other.PDUreadFileRecord, [FileRecord(file_number=65536)]),
+            (pdu_other.PDUreadFileRecord, [FileRecord(record_number=-1)]),
+            (pdu_other.PDUreadFileRecord, [FileRecord(record_length=131072)]),
+            (pdu_other.PDUwriteFileRecord, [FileRecord(record_data=b"\x00" * 246)]),
+            (
+                pdu_other.PDUwriteFileRecord,
+                [FileRecord(file_number=65536, record_data=b"\x00\x01")],
+            ),
+        ],
+    )
+    def test_file_invalid_records(self, pdu_class, records):
+        """Test file records that do not fit in a request raise ModbusException."""
+        with pytest.raises(ModbusException):
+            pdu_class(True, 1, records=records).to_bytes()
+
     @pytest.mark.parametrize("server", [True, False])
     @pytest.mark.parametrize(
         ("frame", "records"),

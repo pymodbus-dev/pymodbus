@@ -259,11 +259,28 @@ class PDUreportDeviceId(ModbusPdu):
         return self
 
 
+def verify_records(
+    records: list[FileRecord], byte_count: int, limit: int
+) -> str | None:
+    """Verify that the records fit in one PDU."""
+    if byte_count > limit:
+        return f"Invalid records, {byte_count} bytes is more than {limit}"
+    for record in records:
+        if not 0 <= record.file_number <= 65535:
+            return f"Invalid file_number({record.file_number})"
+        if not 0 <= record.record_number <= 65535:
+            return f"Invalid record_number({record.record_number})"
+        if not 0 <= record.record_length <= 65535:
+            return f"Invalid record_length({record.record_length})"
+    return None
+
+
 @DefinePDU.add
 class PDUreadFileRecord(ModbusPdu):
     """ReadFileRecord."""
 
     function_code = 0x14
+    MAX_BYTE_COUNT = 0xF5
 
     def __init__(
         self,
@@ -288,7 +305,10 @@ class PDUreadFileRecord(ModbusPdu):
     def to_bytes(self) -> bytes:
         """Encode the message."""
         if self.is_request:
-            packet = self.preamble() + struct.pack("B", len(self.records) * 7)
+            total = len(self.records) * 7
+            if text := verify_records(self.records, total, self.MAX_BYTE_COUNT):
+                self.raiseExp(text)
+            packet = self.preamble() + struct.pack("B", total)
             for record in self.records:
                 packet += struct.pack(
                     ">BHHH",
@@ -349,6 +369,7 @@ class PDUwriteFileRecord(ModbusPdu):
     """WriteFileRecord."""
 
     function_code = 0x15
+    MAX_BYTE_COUNT = 0xFB
 
     def __init__(
         self,
@@ -373,6 +394,8 @@ class PDUwriteFileRecord(ModbusPdu):
     def to_bytes(self) -> bytes:
         """Encode the message."""
         total_length = sum((record.record_length * 2) + 7 for record in self.records)
+        if text := verify_records(self.records, total_length, self.MAX_BYTE_COUNT):
+            self.raiseExp(text)
         packet = self.preamble() + struct.pack("B", total_length)
         for record in self.records:
             packet += struct.pack(

@@ -35,7 +35,7 @@ class TestAsyncClientClose:
         assert mock_server
         client = setup_async_client(cmdline=mock_clc)
         assert await client.connect()
-        request = asyncio.create_task(client.read_holding_registers(1, device_id=1))
+        request = asyncio.ensure_future(client.read_holding_registers(1, device_id=1))
         await asyncio.sleep(0)  # sends the request, the response comes later.
         client.close()
         with pytest.raises(ConnectionException):

@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from typing import Generic, Literal, TypeVar, cast
 
 from ..constants import GET_STATISTICS
-from ..exceptions import ModbusException
+from ..exceptions import ModbusException, ParameterException
 from ..pdu import (
     FileRecord,
     ModbusPdu,
@@ -937,7 +937,12 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         if not regs_per_value:
             byte_list = cls._registers_to_bytes(registers, word_order)
             if data_type == cls.DATATYPE.STRING:
-                return byte_list.decode(string_encoding).rstrip("\0")
+                try:
+                    return byte_list.decode(string_encoding).rstrip("\0")
+                except LookupError as exc:
+                    raise ParameterException(
+                        f"Unsupported string encoding {string_encoding!r}"
+                    ) from exc
             return unpack_bitstring(byte_list)
         if (registers_count := len(registers)) % regs_per_value:
             raise ModbusException(
@@ -1006,7 +1011,12 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         """Encode a string, padded with a NUL byte to fill the last register."""
         if not isinstance(value, str):
             raise TypeError(f"Value should be string but is {type(value)}.")
-        byte_list = value.encode(string_encoding)
+        try:
+            byte_list = value.encode(string_encoding)
+        except LookupError as exc:
+            raise ParameterException(
+                f"Unsupported string encoding {string_encoding!r}"
+            ) from exc
         if len(byte_list) % 2:
             byte_list += b"\x00"
         return byte_list

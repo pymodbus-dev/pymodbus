@@ -7,8 +7,13 @@ from unittest import mock
 import pytest
 
 from pymodbus.constants import ExcCodes
-from pymodbus.datastore import CellType, ModbusSimulatorContext
+from pymodbus.datastore import (
+    CellType,
+    ModbusServerContext,
+    ModbusSimulatorContext,
+)
 from pymodbus.datastore.simulator import Cell, Label
+from pymodbus.pdu import PDUreadWriteMultipleRegisters
 
 
 FX_READ_BIT = 1
@@ -441,6 +446,35 @@ class TestDatastoreSimulator:
             assert rc == ExcCodes.ILLEGAL_ADDRESS
             assert [exc_simulator.registers[i].value for i in registers] == before
 
+    async def test_simulator_readwrite_registers(self, simulator):
+        """Test that FC23 can read, but not write, a readonly range."""
+        context = ModbusServerContext(devices=simulator)
+        # registers 10-12 are readonly, 16 is not.
+        for address, write_address, allowed in (
+            (11, 16, True),
+            (11, 10, False),
+            (16, 11, False),
+        ):
+            request = PDUreadWriteMultipleRegisters(
+                True,
+                1,
+                address=address,
+                count=2,
+                write_address=write_address,
+                registers=[9],
+            )
+            request.control = simulator.getMCB()
+            response = await request.build_response(
+                context.async_getValues, context.async_setValues
+            )
+            if allowed:
+                assert response.registers == [0x4342, 0x4342]
+            else:
+                assert response.exception_code == ExcCodes.ILLEGAL_ADDRESS
+        assert simulator.registers[10].value == 0x81
+        assert simulator.registers[11].value == 0x4342
+        assert simulator.registers[16].value == 9
+
     async def test_simulator_get_bits_across_registers(self, simulator):
         """Test that reading bits checks all registers touched."""
         rc = await simulator.async_OLD_getValues(FX_READ_BIT, 8 * 16 + 15, 2)
@@ -489,6 +523,29 @@ class TestDatastoreSimulator:
             assert cell.action == test_cell.action, f"at register {test_reg}"
             assert cell.count_read == str(reg.count_read), f"at register {test_reg}"
             assert cell.count_write == str(reg.count_write), f"at register {test_reg}"
+
+    @pytest.mark.parametrize("value", ["25 °C", "a€b", "日本"])
+    async def test_simulator_non_ascii_string(self, value, device):
+        """Test strings where a character uses more than one byte."""
+        device[Label.type_string].append({"addr": [200, 203], "value": value})
+        simulator = ModbusSimulatorContext(device, None)
+        padded = value.encode().ljust(8)
+        regs = await simulator.async_OLD_getValues(FX_READ_REG, 200, 4)
+        assert b"".join(reg.to_bytes(2, "big") for reg in regs) == padded
+        assert simulator.get_text_register(200)[1].value == padded.decode()
+
+    def test_simulator_non_ascii_string_too_long(self, device):
+        """Test that the length of a string is counted in bytes."""
+        device[Label.type_string][1][Label.value] = "€€€"
+        with pytest.raises(RuntimeError):
+            ModbusSimulatorContext(device, None)
+
+    def test_simulator_get_text_last_register(self, simulator):
+        """Test get_text_register() with a string in the last registers."""
+        del simulator.registers[53:]
+        entry, cell = simulator.get_text_register(51)
+        assert entry == "51-52"
+        assert cell.value == "Str "
 
     @pytest.mark.parametrize(
         ("func", "addr"),

@@ -305,6 +305,17 @@ class TestRequesthandler:
         requesthandler.callback_data(bytes.fromhex("000100000006096300000001"), None)
         assert requesthandler.pdu_send.call_count == sent
 
+    async def test_rh_broadcast_never_answered(self, requesthandler):
+        """Test a broadcast that fails gets no response."""
+        requesthandler.server.broadcast_enable = True
+        # unknown function code
+        requesthandler.callback_data(bytes.fromhex("000100000006006300000001"), None)
+        # exception in the datastore
+        request = PDUexception(0, 17, 0)
+        request.build_response = mock.AsyncMock(side_effect=RuntimeError)  # type: ignore[method-assign]
+        await requesthandler.handle_request(request)
+        requesthandler.pdu_send.assert_not_called()
+
     async def test_rh_broadcast_same_request_to_all_devices(self):
         """Test each device gets the broadcast request as it was received."""
         server = ModbusBaseServer(

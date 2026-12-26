@@ -8,7 +8,11 @@ import pytest
 from pymodbus import FramerType
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException, NoSuchIdException
-from pymodbus.pdu import PDUexception, PDUreadWriteMultipleRegisters
+from pymodbus.pdu import (
+    PDUexception,
+    PDUreadWriteMultipleRegisters,
+    PDUwriteSingleRegister,
+)
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
@@ -348,6 +352,42 @@ class TestRequesthandler:
         handler.pdu_send.assert_not_called()
         for dev_id in (1, 2):
             assert await server.async_getValues(dev_id, 3, 5, 3) == [7, 8, 9]
+
+    async def test_rh_broadcast_continues_after_failing_device(self):
+        """Test a device that raises does not keep the broadcast from the others."""
+
+        async def fail(*_args):
+            raise RuntimeError("action failed")
+
+        server = ModbusBaseServer(
+            CommParams(
+                comm_type=CommType.TCP,
+                comm_name="server_listener",
+                reconnect_delay=0.0,
+                reconnect_delay_max=0.0,
+                timeout_connect=0.0,
+                source_address=("0", 0),
+            ),
+            [
+                SimDevice(
+                    1, SimData(0, datatype=DataType.REGISTERS, values=11), action=fail
+                ),
+                SimDevice(2, SimData(0, datatype=DataType.REGISTERS, values=22)),
+            ],
+            False,
+            True,
+            FramerType.SOCKET,
+            None,
+            None,
+            None,
+        )
+        handler = server.callback_new_connection()
+        handler.pdu_send = mock.Mock(return_value=True)  # type: ignore[method-assign]
+        await handler.handle_request(
+            PDUwriteSingleRegister(True, 0, address=0, registers=[7])
+        )
+        handler.pdu_send.assert_not_called()
+        assert await server.async_getValues(2, 3, 0, 1) == [7]
 
     async def test_rh_server_send(self, requesthandler):
         """Test __init__."""

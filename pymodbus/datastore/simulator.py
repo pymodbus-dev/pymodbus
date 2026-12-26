@@ -250,17 +250,18 @@ class Setup:
         """Handle type string."""
         regs = stop - start
         reg_len = regs * 2
-        if len(value) > reg_len:
+        value_bytes = value.encode()
+        if len(value_bytes) > reg_len:
             raise RuntimeError(
                 f'ERROR "{Label.type_string}" {start} too long "{value}"'
             )
-        value = value.ljust(reg_len)
+        value_bytes = value_bytes.ljust(reg_len)
         for i in range(stop - start):
             reg = self.runtime.registers[start + i]
             if reg.type != CellType.INVALID:
                 raise RuntimeError(f'ERROR "{Label.type_string}" {start + i} used')
             j = i * 2
-            reg.value = int.from_bytes(bytes(value[j : j + 2], "UTF-8"), "big")
+            reg.value = int.from_bytes(value_bytes[j : j + 2], "big")
             reg.type = CellType.NEXT
         self.runtime.registers[start].type = CellType.STRING
         self.runtime.registers[start].action = action
@@ -560,17 +561,13 @@ class ModbusSimulatorContext:
             text_cell.value = hex(reg.value)
             build_len = 0
         elif reg.type == CellType.STRING:
-            j = register
-            text_cell.value = ""
-            while True:
-                text_cell.value += str(
-                    self.registers[j].value.to_bytes(2, "big"),
-                    encoding="utf-8",
-                    errors="ignore",
-                )
+            j = register + 1
+            while j < len(self.registers) and self.registers[j].type == CellType.NEXT:
                 j += 1
-                if self.registers[j].type != CellType.NEXT:
-                    break
+            value_bytes = b"".join(
+                cell.value.to_bytes(2, "big") for cell in self.registers[register:j]
+            )
+            text_cell.value = str(value_bytes, encoding="utf-8", errors="ignore")
             build_len = j - register
         else:
             build_len = CellType.register_count(reg.type)
@@ -656,7 +653,8 @@ class ModbusSimulatorContext:
 
         :meta private:
         """
-        if not self.validate(func_code, address, count):
+        # FC23 only writes to its write range, validate the read range as FC3.
+        if not self.validate(3 if func_code == 23 else func_code, address, count):
             return ExcCodes.ILLEGAL_ADDRESS
         result = []
         if func_code not in self._bits_func_code:
@@ -730,7 +728,7 @@ class ModbusSimulatorContext:
         registers: list[Cell],
         inx: int,
         minval: int | float = 1,
-        maxval: int | float = 65536,
+        maxval: int | float = 65535,
     ) -> None:
         """Update with random value.
 

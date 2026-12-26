@@ -14,6 +14,9 @@ from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
 from ..logging import Log
 from ..pdu import ModbusPdu, PDUexception
+from ..pdu.device import RemoteSendEvent
+from ..pdu.pdu_diag import PDUclearCounters, PDUrestartCommunicationsOption
+from ..pdu.pdu_other import PDUgetCommEventCounter
 from ..transaction import TransactionManager
 from ..transport import CommParams
 
@@ -116,6 +119,7 @@ class ServerRequestHandler(TransactionManager):
                     transaction_id=exc.transaction_id,
                 )
                 new_len = exc.used_len
+                self.count_io_exception(exc.dev_id)
                 if not self.is_silent(exc.dev_id):
                     self.server_send(response, addr)
             used_len += new_len
@@ -142,7 +146,7 @@ class ServerRequestHandler(TransactionManager):
                 for dev_id in self.server.context.device_ids():
                     dev_pdu = copy(pdu)
                     dev_pdu.dev_id = dev_id
-                    await self.execute_pdu(dev_pdu)
+                    await self.execute_pdu(dev_pdu, broadcast=True)
                 return
             if (response := await self.execute_pdu(pdu)) is None:
                 return
@@ -164,21 +168,57 @@ class ServerRequestHandler(TransactionManager):
         response.dev_id = pdu.dev_id
         self.server_send(response, addr)
 
-    async def execute_pdu(self, pdu: ModbusPdu) -> ModbusPdu | None:
+    async def execute_pdu(
+        self, pdu: ModbusPdu, broadcast: bool = False
+    ) -> ModbusPdu | None:
         """Execute request on its device, None means the device does not answer."""
         control = self.server.context.getMCB(pdu.dev_id)
         pdu.control = control
         was_silent = control.ListenOnly
+        control.Counter.BusMessage += 1
+        control.Counter.DeviceMessage += 1
         response = await pdu.build_response(
             self.server.context.async_getValues, self.server.context.async_setValues
         )
+        if broadcast:
+            return None
         # the block decides the answer: a device that was or is silent answers
         # nothing, neither the request that put it there nor the restart that
         # took it out. A write never reaches the store, because the request
         # itself asks the block first (ModbusPdu.store_write_allowed).
         if was_silent or control.ListenOnly:
+            control.Counter.DeviceNoResponse += 1
             return None
+        if isinstance(response, PDUexception):
+            control.Counter.BusExceptionError += 1
+            if response.exception_code == ExcCodes.DEVICE_BUSY:
+                control.Counter.DEVICE_BUSY += 1
+            elif response.exception_code == ExcCodes.NEGATIVE_ACKNOWLEDGE:
+                control.Counter.DeviceNAK += 1
+            return response
+        if not isinstance(
+            pdu,
+            (
+                PDUclearCounters,
+                PDUgetCommEventCounter,
+                PDUrestartCommunicationsOption,
+            ),
+        ):
+            control.addEvent(RemoteSendEvent())
         return response
+
+    def count_io_exception(self, dev_id: int) -> None:
+        """Count a request the framer could not decode."""
+        try:
+            control = self.server.context.getMCB(dev_id)
+        except NoSuchIdException:
+            return
+        control.Counter.BusMessage += 1
+        control.Counter.DeviceMessage += 1
+        if control.ListenOnly:
+            control.Counter.DeviceNoResponse += 1
+        else:
+            control.Counter.BusExceptionError += 1
 
     def is_silent(self, dev_id: int) -> bool:
         """Check if the device is in listen only mode, or missing and ignored."""

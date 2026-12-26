@@ -55,10 +55,12 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
             if self.tid > MAX_TRANSACTION_ID:
                 self.tid = 1
         bytes_req = self.framer_client.buildFrame(request)
-        if hasattr(request, "registers"):
-            request.registers = [x + 1 for x in range(request.count)]
-        if hasattr(request, "bits"):
-            request.bits = [True] * request.count
+        # The response to a single coil or register write echoes the request.
+        if request.function_code not in (5, 6):
+            if hasattr(request, "registers"):
+                request.registers = [x + 1 for x in range(request.count)]
+            if hasattr(request, "bits"):
+                request.bits = [True] * request.count
         request.is_request = False
         bytes_resp = self.framer_server.buildFrame(request)
         return bytes_req, bytes_resp

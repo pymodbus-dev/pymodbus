@@ -377,8 +377,7 @@ Generate documentation
 
 to build do::
 
-   cd doc
-   ./build_html
+   ./generate_doc.sh
 
 The documentation is available in <root>/build/html
 

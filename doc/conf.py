@@ -9,8 +9,6 @@
 import os
 import sys
 
-from recommonmark.transform import AutoStructify
-
 from pymodbus import __version__ as pymodbus_version
 
 
@@ -55,12 +53,3 @@ extlinks = {'github': (github + '%s', '%s')}
 
 def setup(app):
     """Do setup."""
-    app.add_config_value(
-        "recommonmark_config",
-        {
-            "url_resolver": lambda url: github + "doc/" + url,
-            "auto_toc_tree_section": "Contents",
-        },
-        True,
-    )
-    app.add_transform(AutoStructify)

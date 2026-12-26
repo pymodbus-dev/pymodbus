@@ -214,17 +214,19 @@ async def async_execute_information_requests(client):
 
     rr = await client.read_exception_status(device_id=DEVICE_ID)
     assert not rr.isError()  # test that call was OK
-    assert not rr.status
+    assert rr.status
 
     rr = await client.diag_get_comm_event_counter(device_id=DEVICE_ID)
     assert not rr.isError()  # test that call was OK
     assert rr.status
-    assert not rr.count
+    assert rr.count
 
     rr = await client.diag_get_comm_event_log(device_id=DEVICE_ID)
     assert not rr.isError()  # test that call was OK
     assert rr.status
-    assert not (rr.event_count + rr.message_count + len(rr.events))
+    assert rr.event_count
+    assert rr.message_count
+    assert rr.events
 
 
 async def async_execute_diagnostic_requests(client):

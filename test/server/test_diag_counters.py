@@ -1,0 +1,205 @@
+"""Server diagnostic counters and communication event log (#3201)."""
+
+import asyncio
+
+import pytest
+
+from pymodbus.client import AsyncModbusTcpClient
+from pymodbus.constants import ExcCodes
+from pymodbus.exceptions import ModbusIOException
+from pymodbus.pdu import PDUexception, PDUreadHoldingRegisters
+from pymodbus.pdu.device import (
+    CommunicationRestartEvent,
+    EnteredListenModeEvent,
+)
+from pymodbus.pdu.pdu_diag import (
+    PDUreturnBusExceptionErrorCount,
+    PDUreturnBusMessageCount,
+    PDUreturnDeviceMessageCount,
+)
+from pymodbus.pdu.pdu_other import PDUgetCommEventCounter, PDUgetCommEventLog
+from pymodbus.server import ModbusTcpServer
+from pymodbus.simulator import DataType, SimData, SimDevice
+
+
+PORT = 5110
+READ_ONE_REGISTER = b"\x03\x00\x00\x00\x01"
+FORCE_LISTEN_ONLY = b"\x08\x00\x04\x00\x00"
+UNKNOWN_FUNCTION = b"\x64"
+
+
+def _devices() -> list[SimDevice]:
+    """Return one device with 10 holding registers."""
+    return [
+        SimDevice(
+            1, simdata=[SimData(0, count=10, values=0, datatype=DataType.REGISTERS)]
+        )
+    ]
+
+
+def _frame(device_id: int, pdu: bytes, transaction_id: int = 1) -> bytes:
+    """MBAP header for one request with the given PDU."""
+    return (
+        transaction_id.to_bytes(2, "big")
+        + b"\x00\x00"
+        + (len(pdu) + 1).to_bytes(2, "big")
+        + bytes([device_id])
+        + pdu
+    )
+
+
+async def test_counters_and_comm_event_log():
+    """FC8 counters, FC11 and FC12 follow the requests the server handled."""
+    server = ModbusTcpServer(context=_devices(), address=("127.0.0.1", PORT))
+    task = asyncio.create_task(server.serve_forever())
+    await asyncio.sleep(0.5)
+    client = AsyncModbusTcpClient("127.0.0.1", port=PORT)
+    await client.connect()
+    try:
+        for _ in range(5):
+            assert not (await client.read_holding_registers(0, device_id=1)).isError()
+        assert (await client.read_holding_registers(50, device_id=1)).isError()
+
+        rr = await client.diag_read_bus_message_count(device_id=1)
+        assert isinstance(rr, PDUreturnBusMessageCount)
+        assert rr.message == (7).to_bytes(2, "big")
+        rr = await client.diag_read_bus_exception_error_count(device_id=1)
+        assert isinstance(rr, PDUreturnBusExceptionErrorCount)
+        assert rr.message == (1).to_bytes(2, "big")
+        rr = await client.diag_read_device_message_count(device_id=1)
+        assert isinstance(rr, PDUreturnDeviceMessageCount)
+        assert rr.message == (9).to_bytes(2, "big")
+
+        for _ in range(2):
+            rr = await client.diag_get_comm_event_counter(device_id=1)
+            assert isinstance(rr, PDUgetCommEventCounter)
+            assert rr.count == 8
+
+        rr = await client.diag_get_comm_event_log(device_id=1)
+        assert isinstance(rr, PDUgetCommEventLog)
+        assert rr.message_count == 12
+        assert rr.event_count == 8
+        assert rr.events == [0x40] * 8
+
+        await client.diag_clear_counters(device_id=1)
+        mcb = server.context.getMCB(1)
+        assert all(value == 0 for _, value in mcb.Counter)
+        assert mcb.Counter.Event == 0
+        assert mcb.Events == []
+    finally:
+        client.close()
+        await server.shutdown()
+        task.cancel()
+
+
+async def test_busy_nak_and_listen_only(monkeypatch):
+    """Busy and NAK exceptions, listen only and restart are counted."""
+    server = ModbusTcpServer(context=_devices(), address=("127.0.0.1", PORT + 1))
+    task = asyncio.create_task(server.serve_forever())
+    await asyncio.sleep(0.5)
+    client = AsyncModbusTcpClient("127.0.0.1", port=PORT + 1, retries=0, timeout=0.3)
+    await client.connect()
+    try:
+        for code in (ExcCodes.DEVICE_BUSY, ExcCodes.NEGATIVE_ACKNOWLEDGE):
+
+            async def answer(self, _get, _set, code=code):
+                return PDUexception(self.dev_id, self.function_code, code)
+
+            monkeypatch.setattr(PDUreadHoldingRegisters, "build_response", answer)
+            assert (await client.read_holding_registers(0, device_id=1)).isError()
+        monkeypatch.undo()
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.DEVICE_BUSY == 1
+        assert mcb.Counter.DeviceNAK == 1
+        assert mcb.Counter.BusExceptionError == 2
+        assert mcb.Counter.Event == 0
+        assert mcb.Events == []
+
+        await client.diag_force_listen_only(device_id=1)
+        await asyncio.sleep(0.1)
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.DeviceNoResponse == 1
+        assert mcb.Counter.Event == 1
+        assert isinstance(mcb.Events[0], EnteredListenModeEvent)
+
+        with pytest.raises(ModbusIOException):
+            await client.read_holding_registers(0, device_id=1)
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.DeviceNoResponse == 2
+        assert mcb.Counter.Event == 1
+
+        with pytest.raises(ModbusIOException):
+            await client.diag_restart_communication(False, device_id=1)
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.DeviceNoResponse == 3
+        assert mcb.Counter.Event == 2
+        assert isinstance(mcb.Events[0], CommunicationRestartEvent)
+
+        assert not (
+            await client.diag_restart_communication(True, device_id=1)
+        ).isError()
+        mcb = server.context.getMCB(1)
+        assert mcb.Events == []
+        assert mcb.Counter.Event == 2
+
+        assert not (
+            await client.diag_restart_communication(False, device_id=1)
+        ).isError()
+        mcb = server.context.getMCB(1)
+        assert len(mcb.Events) == 1
+        assert isinstance(mcb.Events[0], CommunicationRestartEvent)
+        assert mcb.Counter.Event == 3
+    finally:
+        client.close()
+        await server.shutdown()
+        task.cancel()
+
+
+async def test_broadcast_and_undecoded_requests():
+    """A broadcast is counted without event, an undecoded request as exception."""
+    server = ModbusTcpServer(
+        context=_devices(), address=("127.0.0.1", PORT + 2), broadcast_enable=True
+    )
+    task = asyncio.create_task(server.serve_forever())
+    await asyncio.sleep(0.5)
+    reader, writer = await asyncio.open_connection("127.0.0.1", PORT + 2)
+    try:
+        writer.write(_frame(0, READ_ONE_REGISTER))
+        await writer.drain()
+        await asyncio.sleep(0.2)
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.BusMessage == 1
+        assert mcb.Counter.DeviceMessage == 1
+        assert mcb.Counter.Event == 0
+
+        writer.write(_frame(1, UNKNOWN_FUNCTION, 2))
+        await writer.drain()
+        assert (await asyncio.wait_for(reader.read(64), timeout=0.5))[-2:] == (
+            b"\xe4\x01"
+        )
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.BusMessage == 2
+        assert mcb.Counter.DeviceMessage == 2
+        assert mcb.Counter.BusExceptionError == 1
+        assert mcb.Counter.Event == 0
+
+        writer.write(_frame(7, UNKNOWN_FUNCTION, 3))
+        await writer.drain()
+        await asyncio.wait_for(reader.read(64), timeout=0.5)
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.BusMessage == 2
+
+        writer.write(_frame(1, FORCE_LISTEN_ONLY, 4))
+        await writer.drain()
+        await asyncio.sleep(0.1)
+        writer.write(_frame(1, UNKNOWN_FUNCTION, 5))
+        await writer.drain()
+        await asyncio.sleep(0.2)
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.DeviceNoResponse == 2
+        assert mcb.Counter.BusExceptionError == 1
+        assert mcb.Counter.Event == 1
+    finally:
+        writer.close()
+        await server.shutdown()
+        task.cancel()

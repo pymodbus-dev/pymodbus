@@ -264,6 +264,7 @@ class TestRequesthandler:
         await requesthandler.handle_request(requesthandler.last_pdu)
         requesthandler.last_pdu.build_response.side_effect = NoSuchIdException
         await requesthandler.handle_request(requesthandler.last_pdu)
+        requesthandler.server.broadcast_enable = False
         requesthandler.server.ignore_missing_devices = True
         await requesthandler.handle_request(requesthandler.last_pdu)
 

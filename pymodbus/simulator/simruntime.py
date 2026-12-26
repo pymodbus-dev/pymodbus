@@ -11,6 +11,7 @@ from typing import Any, cast
 from ..constants import ExcCodes
 from ..pdu import ModbusControlBlock, ModbusDeviceIdentification
 from ..version import __version__ as pymodbus_version
+from .simdata import SimData
 from .simdevice import SimDevice
 from .simutils import DataType, SimUtils
 
@@ -52,6 +53,8 @@ class SimRuntime:
         self.use_bit_addressing = device.use_bit_addressing
         build = device.build_device()
         self.block: dict[str, tuple[int, int, list[int], list[int]]] = {}
+        # Only used with non-shared blocks, where coils/discrete inputs are single bits.
+        self.readonly_bits: dict[str, dict[int, bool]] = {}
         if not isinstance(build, dict):
             self.block["x"] = (
                 build[0],
@@ -62,6 +65,31 @@ class SimRuntime:
             return
         for i in ("c", "d", "h", "i"):
             self.block[i] = (build[i][0], len(build[i][1]), build[i][1], build[i][2])
+        simdata = cast(tuple[list[SimData], ...], device.simdata)
+        self.readonly_bits = {
+            block_id: self.__build_readonly_bits(entries)
+            for block_id, entries in zip(("c", "d"), simdata)
+        }
+
+    @classmethod
+    def __build_readonly_bits(cls, entries: list[SimData]) -> dict[int, bool]:
+        """Map the address of each defined bit to readonly."""
+        return {
+            entry.address + inx: entry.readonly
+            for entry in entries
+            for inx in range(len(entry.build_registers(True)))
+        }
+
+    def __check_bits(
+        self, block_id: str, address: int, count: int, values: list[bool] | None
+    ) -> bool:
+        """Check single bits, the flags in a block only cover whole registers."""
+        if not (readonly_bits := self.readonly_bits.get(block_id)):
+            return True
+        for addr in range(address, address + count):
+            if (readonly := readonly_bits.get(addr)) is None or (values and readonly):
+                return False
+        return True
 
     async def __check_block(
         self,
@@ -112,6 +140,8 @@ class SimRuntime:
         bit_offset = address % 16 if self.use_bit_addressing else 0
         reg_count = (bit_offset + count + 15) // 16
         if offset < 0 or offset + reg_count > register_count:
+            return ExcCodes.ILLEGAL_ADDRESS
+        if not self.__check_bits(block_id, address, count, values):
             return ExcCodes.ILLEGAL_ADDRESS
         if result := await self.__check_block(
             func_code, block_id, address, count, offset, reg_count, values

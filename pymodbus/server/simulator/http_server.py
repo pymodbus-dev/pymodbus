@@ -698,7 +698,7 @@ class ModbusSimulatorServer:
         if range_start != -1:
             steps = range(range_start, range_stop + 1)
         else:
-            steps = range(1, self.datastore_context.register_count)
+            steps = range(self.datastore_context.register_count)
         for i in steps:
             if range_start != -1 and (i < range_start or i > range_stop):
                 continue

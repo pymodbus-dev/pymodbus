@@ -662,6 +662,14 @@ class TestPDUExtras:
         with pytest.raises(ModbusException):
             pdu_class(True, 1, records=records).to_bytes()
 
+    async def test_file_response_never_raises(self):
+        """Test the server answers a write with more bytes than a client may send."""
+        data = b"\x15\xfd\x06\x00\x01\x00\x02\x00\x7b" + b"\x00" * 246
+        request = pdu_other.PDUwriteFileRecord(True, 1)
+        assert not request.from_bytes(b"\x01" + data)
+        response = await request.build_response(None, None)  # type: ignore[arg-type]
+        assert response.to_bytes() == b"\x01" + data
+
     @pytest.mark.parametrize("server", [True, False])
     @pytest.mark.parametrize(
         ("frame", "records"),

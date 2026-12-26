@@ -394,7 +394,9 @@ class PDUwriteFileRecord(ModbusPdu):
     def to_bytes(self) -> bytes:
         """Encode the message."""
         total_length = sum((record.record_length * 2) + 7 for record in self.records)
-        if text := verify_records(self.records, total_length, self.MAX_BYTE_COUNT):
+        if self.is_request and (
+            text := verify_records(self.records, total_length, self.MAX_BYTE_COUNT)
+        ):
             self.raiseExp(text)
         packet = self.preamble() + struct.pack("B", total_length)
         for record in self.records:

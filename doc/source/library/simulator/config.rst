@@ -74,14 +74,14 @@ The entries for a tcp server with minimal parameters look like:
         }
    }
 
-The example uses ``“comm”: “tcp”``, so the entries are arguments to :class:`pymodbus.server.ModbusTcpServer`, where detailed information are available.
+The example uses ``“comm”: “tcp”``, so the entries are arguments to :class:`pymodbus.ModbusTcpServer`, where detailed information are available.
 
 The entry “comm” allows the following values:
 
-- “serial”, to use :class:`pymodbus.server.ModbusSerialServer`,
-- “tcp”, to use :class:`pymodbus.server.ModbusTcpServer`,
-- “tls”, to use :class:`pymodbus.server.ModbusTlsServer`,
-- “udp”;  to use :class:`pymodbus.server.ModbusUdpServer`.
+- “serial”, to use :class:`pymodbus.ModbusSerialServer`,
+- “tcp”, to use :class:`pymodbus.ModbusTcpServer`,
+- “tls”, to use :class:`pymodbus.ModbusTlsServer`,
+- “udp”;  to use :class:`pymodbus.ModbusUdpServer`.
 
 The entry “framer” allows the following values:
 

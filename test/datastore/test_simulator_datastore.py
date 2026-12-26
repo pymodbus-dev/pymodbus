@@ -6,12 +6,8 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.constants import ExcCodes
-from pymodbus.datastore import (
-    CellType,
-    ModbusServerContext,
-    ModbusSimulatorContext,
-)
+from pymodbus import CellType, ExcCodes
+from pymodbus.datastore import ModbusServerContext, ModbusSimulatorContext
 from pymodbus.datastore.simulator import Cell, Label
 from pymodbus.pdu import PDUreadWriteMultipleRegisters
 

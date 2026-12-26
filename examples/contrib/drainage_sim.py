@@ -13,7 +13,7 @@ import logging
 from datetime import datetime
 
 from pymodbus.datastore import ModbusSequentialDataBlock, ModbusDeviceContext, ModbusServerContext
-from pymodbus.server import StartAsyncTcpServer
+from pymodbus import StartAsyncTcpServer
 
 INITIAL_WATER_LEVEL = 300
 WATER_INFLOW = 1

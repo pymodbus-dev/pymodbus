@@ -165,8 +165,8 @@ Source: :github:`examples/message_parser.py`
 Examples contributions
 ----------------------
 
-These examples are supplied by users of pymodbus.
-The pymodbus team thanks for sharing the examples.
+These examples are supplied by users of pymodbus,
+the pymodbus team thanks for sharing the examples.
 
 Solar
 ^^^^^

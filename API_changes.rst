@@ -7,6 +7,12 @@ API changes 3.18.0
 - SimDevice action= function, new parameter reg_count is the number of registers, and count is the from the request.
 - All PDUs are importable from pymodbus.pdu, please do not refer to the files within pymodbus/pdu.
 - All data from PDUs are defined in ModbusPdu so a cast is no longer needed to get e.g. exception_code.
+- __version__ and __version_full__ moved from __init__.py to version.py
+- API import from pymodbus, advanced API from pymodbus.<module>
+  doing "import pymodbus", gives that standard API, which are maintained
+  Normal apps only needs to import from pymodbus !!
+  doint "import pymodbus.<module>" gives the advances API which are maintained
+  PLEASE NEVER import from single files, that is not supported.
 
 Update to API changes 3.17.0
 ----------------------------

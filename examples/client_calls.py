@@ -25,7 +25,7 @@ The corresponding server must be started before e.g. as:
 import logging
 import sys
 
-from pymodbus.pdu import FileRecord
+from pymodbus import FileRecord
 
 
 try:

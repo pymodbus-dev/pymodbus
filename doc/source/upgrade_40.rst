@@ -45,7 +45,7 @@ SimData uses the address of the request, so 0x01 in ModbusSequentialDataBlock be
 
 .. code-block::
 
-    from pymodbus.simulator import SimData, SimDevice, DataType
+    from pymodbus import SimData, SimDevice, DataType
 
     devices = [SimDevice(1, simdata=(
                         [SimData(0, values=True, datatype=DataType.BITS)],
@@ -95,7 +95,7 @@ This is very easily converted to SimData/SimDevice
 
 .. code-block::
 
-    from pymodbus.simulator import SimData, SimDevice, DataType
+    from pymodbus import SimData, SimDevice, DataType
 
     devices = [SimDevice(1, simdata=(
                         [SimData(0, values=[True] * 3, datatype=DataType.BITS)],

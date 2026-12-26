@@ -10,14 +10,24 @@ The corresponding server must be started before e.g. as:
     python3 server_sync.py
 """
 
+from typing import TypeAlias
+
 # --------------------------------------------------------------------------- #
 # import the various client implementations
 # --------------------------------------------------------------------------- #
-import pymodbus.client as ModbusClient
 from pymodbus import (
     FramerType,
     ModbusException,
+    ModbusSerialClient,
+    ModbusTcpClient,
+    ModbusTlsClient,
+    ModbusUdpClient,
     pymodbus_apply_logging_config,
+)
+
+
+Client: TypeAlias = (
+    ModbusSerialClient | ModbusTcpClient | ModbusTlsClient | ModbusUdpClient
 )
 
 
@@ -27,9 +37,9 @@ def run_sync_simple_client(comm, host, port, framer=FramerType.SOCKET):
     pymodbus_apply_logging_config("DEBUG")
 
     print("get client")
-    client: ModbusClient.ModbusBaseSyncClient
+    client: Client
     if comm == "tcp":
-        client = ModbusClient.ModbusTcpClient(
+        client = ModbusTcpClient(
             host,
             port=port,
             framer=framer,
@@ -38,7 +48,7 @@ def run_sync_simple_client(comm, host, port, framer=FramerType.SOCKET):
             # source_address=("localhost", 0),
         )
     elif comm == "udp":
-        client = ModbusClient.ModbusUdpClient(
+        client = ModbusUdpClient(
             host,
             port=port,
             framer=framer,
@@ -47,7 +57,7 @@ def run_sync_simple_client(comm, host, port, framer=FramerType.SOCKET):
             # source_address=None,
         )
     elif comm == "serial":  # pragma: no cover
-        client = ModbusClient.ModbusSerialClient(
+        client = ModbusSerialClient(
             port,
             framer=framer,
             # timeout=10,

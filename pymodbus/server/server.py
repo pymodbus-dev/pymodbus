@@ -8,7 +8,7 @@ from collections.abc import Callable
 from ..datastore import ModbusServerContext
 from ..pdu import FramerType, ModbusPdu
 from ..simulator import SimDevice
-from ..transport import CommParams, CommType
+from ..transport.transport import CommParams, CommType
 from .base import MAX_CONNECTIONS, ModbusBaseServer
 
 

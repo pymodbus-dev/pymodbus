@@ -103,7 +103,7 @@ class ModbusSimulatorServer:
 
     Example::
 
-        from pymodbus.server import ModbusSimulatorServer
+        from pymodbus import ModbusSimulatorServer
 
         async def run():
             simulator = ModbusSimulatorServer(

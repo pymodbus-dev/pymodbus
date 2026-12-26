@@ -32,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+from typing import TypeAlias
 
 
 try:
@@ -44,23 +45,36 @@ except ImportError:
     )
     sys.exit(-1)
 
-import pymodbus.client as modbusClient
+from pymodbus import (
+    AsyncModbusSerialClient,
+    AsyncModbusTcpClient,
+    AsyncModbusTlsClient,
+    AsyncModbusUdpClient,
+)
 
 
 _logger = logging.getLogger(__name__)
 
 
+Client: TypeAlias = (
+    AsyncModbusSerialClient
+    | AsyncModbusTcpClient
+    | AsyncModbusTlsClient
+    | AsyncModbusUdpClient
+)
+
+
 def setup_async_client(
     description: str | None = None, cmdline: list[str] | None = None
-) -> modbusClient.ModbusBaseClient:
+) -> Client:
     """Run client setup."""
     args = helper.get_commandline(
         server=False, description=description, cmdline=cmdline
     )
     _logger.info("### Create client object")
-    client: modbusClient.ModbusBaseClient | None = None
+    client: Client | None = None
     if args.comm == "tcp":
-        client = modbusClient.AsyncModbusTcpClient(
+        client = AsyncModbusTcpClient(
             args.host,
             port=args.port,  # on which port
             # Common optional parameters:
@@ -72,7 +86,7 @@ def setup_async_client(
             #    source_address=("localhost", 0),
         )
     elif args.comm == "udp":
-        client = modbusClient.AsyncModbusUdpClient(
+        client = AsyncModbusUdpClient(
             args.host,
             port=args.port,
             # Common optional parameters:
@@ -83,7 +97,7 @@ def setup_async_client(
             #    source_address=None,
         )
     elif args.comm == "serial":
-        client = modbusClient.AsyncModbusSerialClient(
+        client = AsyncModbusSerialClient(
             args.port,
             # Common optional parameters:
             #    framer=FramerType.RTU,
@@ -97,7 +111,7 @@ def setup_async_client(
             #    handle_local_echo=False,
         )
     elif args.comm == "tls":
-        client = modbusClient.AsyncModbusTlsClient(
+        client = AsyncModbusTlsClient(
             args.host,
             port=args.port,
             # Common optional parameters:

@@ -8,10 +8,8 @@ from unittest import mock
 import pytest
 
 from pymodbus.logging import Log
-from pymodbus.transport import (
-    CommType,
-)
 from pymodbus.transport.serialtransport import SerialTransport
+from pymodbus.transport.transport import CommType
 
 
 FACTOR = 1.2 if platform.system().lower() != "windows" else 4.2

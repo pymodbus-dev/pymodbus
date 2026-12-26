@@ -4,8 +4,7 @@ from typing import cast
 
 import pytest
 
-from pymodbus import FramerType, PDUexception
-from pymodbus.client import ModbusFrameGenerator
+from pymodbus import FramerType, ModbusFrameGenerator, PDUexception
 from pymodbus.pdu import PDUreadInputRegisters
 
 

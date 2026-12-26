@@ -9,10 +9,7 @@ __all__ = [
     "ModbusSparseDataBlock",
 ]
 
-from .context import (
-    ModbusDeviceContext,
-    ModbusServerContext,
-)
+from .context import ModbusDeviceContext, ModbusServerContext
 from .sequential import ModbusSequentialDataBlock
 from .simulator import CellType, ModbusSimulatorContext
 from .sparse import ModbusSparseDataBlock

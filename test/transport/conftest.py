@@ -9,7 +9,7 @@ import pytest
 
 from examples.helper import generate_ssl
 from pymodbus.logging import Log
-from pymodbus.transport import CommParams, CommType, ModbusProtocol
+from pymodbus.transport.transport import CommParams, CommType, ModbusProtocol
 
 
 class DummyProtocol(ModbusProtocol):

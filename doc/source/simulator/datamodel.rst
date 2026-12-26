@@ -23,18 +23,18 @@ Usage examples
 
 Datastore definitions
 ^^^^^^^^^^^^^^^^^^^^^
-.. autoclass:: pymodbus.simulator.DataType
+.. autoclass:: pymodbus.DataType
     :members:
     :undoc-members:
     :member-order: bysource
 
-.. autoclass:: pymodbus.simulator.SimData
+.. autoclass:: pymodbus.SimData
     :members:
     :undoc-members:
     :show-inheritance:
     :member-order: bysource
 
-.. autoclass:: pymodbus.simulator.SimDevice
+.. autoclass:: pymodbus.SimDevice
     :members:
     :undoc-members:
     :show-inheritance:

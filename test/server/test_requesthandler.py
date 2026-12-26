@@ -12,7 +12,7 @@ from pymodbus.pdu import PDUexception, PDUreadWriteMultipleRegisters
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
-from pymodbus.transport import CommParams, CommType
+from pymodbus.transport.transport import CommParams, CommType
 
 
 class TestRequesthandler:

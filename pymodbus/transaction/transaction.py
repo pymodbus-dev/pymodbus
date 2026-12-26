@@ -11,7 +11,7 @@ from typing import Any
 from ..exceptions import ConnectionException, ModbusIOException
 from ..logging import Log
 from ..pdu import FramerBase, ModbusPdu
-from ..transport import CommParams, CommType, ModbusProtocol
+from ..transport.transport import CommParams, CommType, ModbusProtocol
 
 
 class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-attributes

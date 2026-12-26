@@ -12,15 +12,7 @@ from enum import Enum
 from math import log10
 from time import sleep
 
-from pymodbus import pymodbus_apply_logging_config
-
-# --------------------------------------------------------------------------- #
-# import the various client implementations
-# --------------------------------------------------------------------------- #
-from pymodbus.client import ModbusTcpClient
-from pymodbus.exceptions import ModbusException
-from pymodbus.pdu import PDUreadExceptionStatus
-from pymodbus import FramerType, DataType
+from pymodbus import pymodbus_apply_logging_config, ModbusTcpClient, ModbusException, FramerType, DataType
 
 
 HOST = "modbusServer.lan"
@@ -94,10 +86,6 @@ def solar_calls(client: ModbusTcpClient) -> None:
             continue
         if rr.isError():
             _logger.error(f"Error")
-            error = True
-            continue
-        if isinstance(rr, PDUreadExceptionStatus):
-            _logger.error(f"Response exception: {rr!s}")
             error = True
             continue
 

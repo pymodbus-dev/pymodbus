@@ -13,12 +13,16 @@ from typing import TYPE_CHECKING, Any
 from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
 from ..logging import Log
-from ..pdu import ModbusPdu, PDUexception
+from ..pdu import (
+    ModbusPdu,
+    PDUclearCounters,
+    PDUexception,
+    PDUgetCommEventCounter,
+    PDUrestartCommunicationsOption,
+)
 from ..pdu.device import RemoteSendEvent
-from ..pdu.pdu_diag import PDUclearCounters, PDUrestartCommunicationsOption
-from ..pdu.pdu_other import PDUgetCommEventCounter
-from ..transaction import TransactionManager
-from ..transport import CommParams
+from ..transaction.transaction import TransactionManager
+from ..transport.transport import CommParams
 
 
 if TYPE_CHECKING:

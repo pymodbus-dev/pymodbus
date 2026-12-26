@@ -4,8 +4,7 @@ import asyncio
 
 import pytest
 
-from pymodbus.client import AsyncModbusTcpClient, ModbusTcpClient
-from pymodbus.exceptions import ModbusIOException
+from pymodbus import AsyncModbusTcpClient, ModbusIOException, ModbusTcpClient
 from pymodbus.pdu import FramerRTU, FramerSocket
 
 

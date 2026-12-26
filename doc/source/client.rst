@@ -130,7 +130,7 @@ Synchronous example
 
 ::
 
-    from pymodbus.client import ModbusTcpClient
+    from pymodbus import ModbusTcpClient
 
     client = ModbusTcpClient('MyDevice.lan')       # Create client object
     client.connect()                               # connect to device
@@ -150,7 +150,7 @@ Asynchronous example
 
 ::
 
-    from pymodbus.client import AsyncModbusTcpClient
+    from pymodbus import AsyncModbusTcpClient
 
     client = AsyncModbusTcpClient('MyDevice.lan')        # Create client object
     await client.connect()                               # connect to device, reconnect automatically
@@ -266,48 +266,48 @@ Client common
 ^^^^^^^^^^^^^
 Some methods are common to all clients:
 
-.. autoclass:: pymodbus.client.base.ModbusBaseClient
+.. autoclass:: pymodbus.client.ModbusBaseClient
     :members:
     :member-order: bysource
     :show-inheritance:
 
-.. autoclass:: pymodbus.client.base.ModbusBaseSyncClient
+.. autoclass:: pymodbus.client.ModbusBaseSyncClient
     :members:
     :member-order: bysource
     :show-inheritance:
 
 Client serial
 ^^^^^^^^^^^^^
-.. autoclass:: pymodbus.client.AsyncModbusSerialClient
+.. autoclass:: pymodbus.AsyncModbusSerialClient
     :members:
     :member-order: bysource
     :show-inheritance:
 
-.. autoclass:: pymodbus.client.ModbusSerialClient
+.. autoclass:: pymodbus.ModbusSerialClient
     :members:
     :member-order: bysource
     :show-inheritance:
 
 Client TCP
 ^^^^^^^^^^
-.. autoclass:: pymodbus.client.AsyncModbusTcpClient
+.. autoclass:: pymodbus.AsyncModbusTcpClient
     :members:
     :member-order: bysource
     :show-inheritance:
 
-.. autoclass:: pymodbus.client.ModbusTcpClient
+.. autoclass:: pymodbus.ModbusTcpClient
     :members:
     :member-order: bysource
     :show-inheritance:
 
 Client TLS
 ^^^^^^^^^^
-.. autoclass:: pymodbus.client.AsyncModbusTlsClient
+.. autoclass:: pymodbus.AsyncModbusTlsClient
     :members:
     :member-order: bysource
     :show-inheritance:
 
-.. autoclass:: pymodbus.client.ModbusTlsClient
+.. autoclass:: pymodbusi.ModbusTlsClient
     :members:
     :member-order: bysource
     :show-inheritance:

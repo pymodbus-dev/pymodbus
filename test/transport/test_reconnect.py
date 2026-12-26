@@ -5,7 +5,7 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.transport import NULLMODEM_HOST, CommType
+from pymodbus.transport.transport import NULLMODEM_HOST, CommType
 
 
 class TestTransportReconnect:

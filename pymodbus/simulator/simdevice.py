@@ -118,7 +118,7 @@ class SimDevice:
     #:
     #: - update set_values (affect the register update)
     #:
-    #: - return a member of :class:`pymodbus.constants.ExcCodes`.
+    #: - return a member of :class:`ExcCodes`.
     #:
     #: .. tip:: use functools.partial to add extra parameters if needed.
     action: SimAction | None = None

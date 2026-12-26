@@ -19,11 +19,11 @@ class TestFrameGenerator:
             assert not generator.is_socket_open()
             x = (bytes.fromhex("010100000002bdcb"), bytes.fromhex("010101031189"))
             assert generator.read_coils(0, count=2) == x
-            x = (bytes.fromhex("010500000000cdca"), bytes.fromhex("01050000ff008c3a"))
+            x = (bytes.fromhex("010500000000cdca"), bytes.fromhex("010500000000cdca"))
             assert generator.write_coil(0, value=False) == x
             x = (bytes.fromhex("010300000002c40b"), bytes.fromhex("010304000100022a32"))
             assert generator.read_holding_registers(0, count=2) == x
-            x = (bytes.fromhex("01060000007bc9e9"), bytes.fromhex("010600000001480a"))
+            x = (bytes.fromhex("01060000007bc9e9"), bytes.fromhex("01060000007bc9e9"))
             assert generator.write_register(0, value=123) == x
 
     @pytest.mark.parametrize(
@@ -113,3 +113,13 @@ class TestFrameGenerator:
         generator = ModbusFrameGenerator()
         with pytest.raises(ValueError, match="Failed to decode request"):
             generator.parse_request(bytes.fromhex("010404000100002b85"))
+
+    @pytest.mark.parametrize("kind", list(FramerType))
+    def test_single_write_echo(self, kind):
+        """The response to a single write echoes the request."""
+        generator = ModbusFrameGenerator(framer=kind, dev_id=1)
+        for value in (False, True):
+            frame = generator.write_coil(3, value)[1]
+            assert generator.parse_response(frame).bits[0] is value
+        frame = generator.write_register(3, 1234)[1]
+        assert generator.parse_response(frame).registers == [1234]

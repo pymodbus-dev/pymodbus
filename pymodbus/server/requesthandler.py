@@ -150,7 +150,16 @@ class ServerRequestHandler(TransactionManager):
                 for dev_id in self.server.context.device_ids():
                     dev_pdu = copy(pdu)
                     dev_pdu.dev_id = dev_id
-                    await self.execute_pdu(dev_pdu, broadcast=True)
+                    try:
+                        await self.execute_pdu(dev_pdu, broadcast=True)
+                    except Exception as exc:  # pylint: disable=broad-except
+                        # the other devices must still get the request
+                        Log.error(
+                            "Device {} unable to fulfill broadcast: {}; {}",
+                            dev_id,
+                            exc,
+                            traceback.format_exc(),
+                        )
                 return
             if (response := await self.execute_pdu(pdu)) is None:
                 return
@@ -232,8 +241,8 @@ class ServerRequestHandler(TransactionManager):
             return self.server.ignore_missing_devices
 
     def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:
-        """Send message."""
-        if not pdu:
+        """Send message, a broadcast is never answered."""
+        if not pdu or (self.server.broadcast_enable and not pdu.dev_id):
             Log.debug("Skipping sending response!!")
         else:
             self.pdu_send(pdu, addr=addr)

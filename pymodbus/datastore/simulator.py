@@ -728,7 +728,7 @@ class ModbusSimulatorContext:
         registers: list[Cell],
         inx: int,
         minval: int | float = 1,
-        maxval: int | float = 65536,
+        maxval: int | float = 65535,
     ) -> None:
         """Update with random value.
 

@@ -2,6 +2,7 @@
 """Test datastore."""
 
 import copy
+from unittest import mock
 
 import pytest
 
@@ -701,6 +702,20 @@ class TestDatastoreSimulator:
                     regs, celltype
                 )
             assert minval <= new_value <= maxval
+
+    async def test_simulator_action_random_default_maxval(self, device):
+        """Test that the default maximum fits in one register."""
+        exc_simulator = ModbusSimulatorContext(device, None)
+        exc_simulator.registers[30].type = CellType.UINT16
+        exc_simulator.registers[30].action = exc_simulator.action_name_to_id[
+            Label.random
+        ]
+        with mock.patch(
+            "pymodbus.datastore.simulator.random.randint",
+            side_effect=lambda _minval, maxval: maxval,
+        ):
+            regs = await exc_simulator.async_OLD_getValues(FX_READ_REG, 30, 1)
+        assert regs == [65535]
 
     def test_simulator_label_try_get(self):
         """Test Label.try_get method."""

@@ -490,6 +490,27 @@ class TestMixin:
                 ModbusClientMixin.DATATYPE.BITS,
             )
 
+    @pytest.mark.parametrize(
+        ("datatype", "value"),
+        [
+            (ModbusClientMixin.DATATYPE.INT16, "1"),
+            (ModbusClientMixin.DATATYPE.INT16, 1.5),
+            (ModbusClientMixin.DATATYPE.UINT16, -1),
+            (ModbusClientMixin.DATATYPE.UINT16, 65536),
+            (ModbusClientMixin.DATATYPE.INT32, None),
+            (ModbusClientMixin.DATATYPE.UINT32, [1, "2"]),
+            (ModbusClientMixin.DATATYPE.INT64, (1, 2)),
+            (ModbusClientMixin.DATATYPE.UINT64, 2**64),
+            (ModbusClientMixin.DATATYPE.FLOAT32, "1.5"),
+            (ModbusClientMixin.DATATYPE.FLOAT32, 1e39),
+            (ModbusClientMixin.DATATYPE.FLOAT64, [1.5, None]),
+        ],
+    )
+    def test_client_mixin_convert_value_fail(self, datatype, value):
+        """Test a value that does not match the data type."""
+        with pytest.raises(TypeError, match=f"does not match {datatype.name}"):
+            ModbusClientMixin.convert_to_registers(value, datatype)
+
     def test_client_mixin_convert_datatype_fail(self):
         """Test convert fail."""
         with pytest.raises(TypeError):

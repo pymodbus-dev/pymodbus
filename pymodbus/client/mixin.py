@@ -1028,7 +1028,12 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         struct_format = data_type.value[0]
         byte_list = bytearray()
         for v in value:
-            byte_list.extend(struct.pack(f">{struct_format}", v))
+            try:
+                byte_list.extend(struct.pack(f">{struct_format}", v))
+            except (struct.error, OverflowError) as exc:
+                raise TypeError(
+                    f"Value {v!r} does not match {data_type.name}: {exc}"
+                ) from exc
         return byte_list
 
     @classmethod

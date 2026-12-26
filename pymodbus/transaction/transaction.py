@@ -236,8 +236,9 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     ) -> ModbusPdu:
         """Execute requests asynchronously.
 
-        REMARK: this method is identical to sync_execute, apart from the lock, try/except
-                and the wait after a cancel. any changes in either method MUST be mirrored !!!
+        REMARK: this method is identical to sync_execute, apart from the lock, try/except,
+                the wait after a cancel and the check for close(). any changes in either
+                method MUST be mirrored !!!
         """
         await self._connect_if_needed()
         async with self._lock:
@@ -245,6 +246,8 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             if cancelled := self.cancelled_requests.pop(cancel_key, None):
                 late_response, until = cancelled
                 await asyncio.wait([late_response], timeout=until - monotonic())
+            if self.is_closing:
+                raise ConnectionException("Client was closed, request not sent")
             request.transaction_id = self.getNextTID()
             count_retries = 0
             while count_retries <= self.retries:
@@ -315,11 +318,18 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def callback_disconnected(self, exc: Exception | None) -> None:
         """Call when connection is lost."""
         self.trace_connect(False)
+        self._fail_waiting_request("Connection lost before a response was received")
+
+    def close(self, reconnect: bool = False) -> None:
+        """Close connection, a waiting request fails."""
+        super().close(reconnect=reconnect)
+        self._fail_waiting_request("Client was closed before a response was received")
+
+    def _fail_waiting_request(self, reason: str) -> None:
+        """Raise ConnectionException in the request that waits for a response."""
         if self.is_server or self.is_sync or self.response_future.done():
             return
-        self.response_future.set_exception(
-            ConnectionException("Connection lost before a response was received")
-        )
+        self.response_future.set_exception(ConnectionException(reason))
         # Mark as retrieved, asyncio logs an error if no request is waiting.
         self.response_future.exception()
 

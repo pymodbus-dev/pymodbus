@@ -12,7 +12,12 @@ from ..constants import (
     ExcCodes,
     MoreData,
 )
-from .device import DeviceInformationFactory, ModbusControlBlock
+from .device import (
+    CommunicationRestartEvent,
+    DeviceInformationFactory,
+    EnteredListenModeEvent,
+    ModbusControlBlock,
+)
 from .pdu import DefinePDU, ModbusPdu, PDUexception, StoreGet, StoreSet
 
 
@@ -101,6 +106,8 @@ class PDUrestartCommunicationsOption(PDUdiagnostic):
         control.ListenOnly = False
         if self.message == b"\xff\x00":
             control.clearEvents()
+        else:
+            control.addEvent(CommunicationRestartEvent())
 
 
 @DefinePDU.add
@@ -137,6 +144,7 @@ class PDUforceListenOnlyMode(PDUdiagnostic):
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
         control.ListenOnly = True
+        control.addEvent(EnteredListenModeEvent())
 
 
 @DefinePDU.add

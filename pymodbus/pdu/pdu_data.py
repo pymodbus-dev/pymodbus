@@ -167,6 +167,14 @@ class PDUwriteMultipleCoils(PDUreadCoils):
     function_code = 15
     MAX_COUNT = 1968
 
+    def verify(self) -> str | None:
+        """Verify params."""
+        if text := super().verify():
+            return text
+        if self.is_request and len(self.bits) != self.count:
+            return f"Invalid bits({self.bits})"
+        return None
+
     @classmethod
     def calculatePduSize(cls, is_request: bool, data: bytes) -> int:
         """Calculate the size of a PDU."""
@@ -197,6 +205,11 @@ class PDUwriteMultipleCoils(PDUreadCoils):
         """Decode payload."""
         if self.is_request:
             self.address, self.count, byte_count = struct.unpack(">HHB", data[2:7])
+            if (x_len := len(data)) != byte_count + 7:
+                return (
+                    f"byte_count({byte_count}) not identical to "
+                    f"packet length({x_len - 7})"
+                )
             self.bits = unpack_bitstring(data[7:])[: self.count]
             if (self.count + 7) // 8 != byte_count:
                 return f"byte_count({byte_count}) not identical to count({self.count})"
@@ -407,8 +420,11 @@ class PDUwriteMultipleRegisters(PDUreadHoldingRegisters):
         """Decode payload."""
         if self.is_request:
             self.address, self.count, byte_count = struct.unpack(">HHB", data[2:7])
-            if (x_len := len(data)) < byte_count + 7:
-                return f"byte_count({byte_count}) larger than packet)"
+            if (x_len := len(data)) != byte_count + 7:
+                return (
+                    f"byte_count({byte_count}) not identical to "
+                    f"packet length({x_len - 7})"
+                )
             if byte_count % 2:
                 return f"byte_count {byte_count} is not a multiple of 2"
             self.registers = [

@@ -163,6 +163,43 @@ class TestTransaction:
             await asyncio.wait_for(resp, timeout=5)
         transport.write.assert_called_once()
 
+    @pytest.mark.parametrize("cancelled", [False, True])
+    async def test_transaction_close_during_request(self, use_clc, cancelled):
+        """Test close() fails the waiting request and the request behind it."""
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(False, None),
+            5,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.comm_params.timeout_connect = 30
+        transport = mock.Mock()
+        transact.connection_made(transport)
+        first, second = [
+            asyncio.create_task(
+                transact.execute(
+                    False, PDUreadHoldingRegisters(True, 1, address=10, count=4)
+                )
+            )
+            for _ in range(2)
+        ]
+        await asyncio.sleep(0.1)
+        if cancelled:
+            # The second request waits for the late response to the first one.
+            first.cancel()
+            await asyncio.sleep(0.1)
+        transact.close()
+        with pytest.raises(
+            asyncio.CancelledError if cancelled else ConnectionException
+        ):
+            await asyncio.wait_for(first, timeout=5)
+        with pytest.raises(ConnectionException):
+            await asyncio.wait_for(second, timeout=5)
+        transport.write.assert_called_once()
+
     @pytest.mark.parametrize("is_server", [False, True])
     async def test_transaction_disconnect_idle(self, use_clc, is_server):
         """Test asyncio logs no error when the connection is lost without a request."""

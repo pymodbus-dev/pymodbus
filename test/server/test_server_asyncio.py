@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+import os
+import select
 import ssl
 from asyncio import CancelledError, Task
 from contextlib import suppress
@@ -305,6 +307,7 @@ class TestAsyncioServer:
 
         BasicClient.transport.close()  # type: ignore[union-attr]
         await asyncio.sleep(0.2)  # so we have to wait a bit
+        assert not self.server.reconnect_task  # type: ignore[union-attr]
 
     async def test_async_tcp_server_shutdown_connection(self):
         """Test server shutdown() while there are active TCP connections."""
@@ -598,3 +601,27 @@ class TestAsyncioServer:
     async def test_async_serial_server(self):
         """Check instantiate serial server."""
         await self.start_server(do_forever=False, do_serial=True)
+
+    @pytest.mark.skipif(os.name == "nt", reason="No pty on Windows")
+    async def test_serial_server_reopens_port(self, tmp_path):
+        """Test the server answers again, when the port was away and is back."""
+        port = tmp_path / "tty"
+        self.server = ModbusSerialServer(self.context, port=str(port))
+        for _ in range(2):
+            device, slave = os.openpty()
+            port.symlink_to(os.ttyname(slave))
+            async with asyncio.timeout(5):
+                if not self.task:
+                    self.task = asyncio.create_task(self.server.serve_forever())
+                while not self.server.is_active():
+                    await asyncio.sleep(0.1)
+            os.write(device, bytes.fromhex("000300000001 85db"))
+            await asyncio.to_thread(select.select, [device], [], [], 2)
+            os.set_blocking(device, False)
+            assert os.read(device, 100) == bytes.fromhex("0003020011 4588")
+            port.unlink()
+            os.close(slave)
+            os.close(device)
+            async with asyncio.timeout(5):
+                while self.server.is_active():
+                    await asyncio.sleep(0.1)

@@ -259,7 +259,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
             self.transport = new_transport
         except OSError as exc:
             Log.warning("Failed to start server {}", exc)
-            self.__close()
+            self.__close(reconnect=True)
             return False
         return True
 
@@ -292,10 +292,13 @@ class ModbusProtocol(asyncio.BaseProtocol):
         if not self.transport or self.is_closing:
             return
         Log.debug("Connection lost {} due to {}", self.comm_params.comm_name, exc)
+        # A serial port is shared by the listener and its only connection.
+        listener = self if self.is_listener else self.listener
+        reopen = listener and listener.transport is self.transport
         self.__close()
-        if self.is_listener:
-            self.reconnect_task = asyncio.create_task(self.do_relisten())
-            self.reconnect_task.set_name("transport relisten")
+        if listener and reopen:
+            listener.reconnect_task = asyncio.create_task(listener.do_relisten())
+            listener.reconnect_task.set_name("transport relisten")
         elif not self.listener and self.comm_params.reconnect_delay:
             self.reconnect_task = asyncio.create_task(self.do_reconnect())
             self.reconnect_task.set_name("transport reconnect")
@@ -416,7 +419,6 @@ class ModbusProtocol(asyncio.BaseProtocol):
                 value.callback_disconnected(None)
                 value.close()
             self.active_connections = {}
-            return
         if not reconnect and self.reconnect_task:
             self.reconnect_task.cancel()
             self.reconnect_task = None
@@ -482,9 +484,11 @@ class ModbusProtocol(asyncio.BaseProtocol):
     async def do_relisten(self) -> None:
         """Handle reconnect as a task."""
         try:
-            Log.debug("Wait 1s before reopening listener.")
-            await asyncio.sleep(1)
-            await self.listen()
+            while True:
+                Log.debug("Wait 1s before reopening listener.")
+                await asyncio.sleep(1)
+                if await self.listen():
+                    break
         except asyncio.CancelledError:
             pass
         self.reconnect_task = None

@@ -523,6 +523,29 @@ class TestDatastoreSimulator:
             assert cell.count_read == str(reg.count_read), f"at register {test_reg}"
             assert cell.count_write == str(reg.count_write), f"at register {test_reg}"
 
+    @pytest.mark.parametrize("value", ["25 °C", "a€b", "日本"])
+    async def test_simulator_non_ascii_string(self, value, device):
+        """Test strings where a character uses more than one byte."""
+        device[Label.type_string].append({"addr": [200, 203], "value": value})
+        simulator = ModbusSimulatorContext(device, None)
+        padded = value.encode().ljust(8)
+        regs = await simulator.async_OLD_getValues(FX_READ_REG, 200, 4)
+        assert b"".join(reg.to_bytes(2, "big") for reg in regs) == padded
+        assert simulator.get_text_register(200)[1].value == padded.decode()
+
+    def test_simulator_non_ascii_string_too_long(self, device):
+        """Test that the length of a string is counted in bytes."""
+        device[Label.type_string][1][Label.value] = "€€€"
+        with pytest.raises(RuntimeError):
+            ModbusSimulatorContext(device, None)
+
+    def test_simulator_get_text_last_register(self, simulator):
+        """Test get_text_register() with a string in the last registers."""
+        del simulator.registers[53:]
+        entry, cell = simulator.get_text_register(51)
+        assert entry == "51-52"
+        assert cell.value == "Str "
+
     @pytest.mark.parametrize(
         ("func", "addr"),
         [

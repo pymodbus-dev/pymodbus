@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Self
+from typing import Self, cast
 
 from ..constants import MAX_TRANSACTION_ID
 from ..pdu import FRAMER_NAME_TO_CLASS, FramerBase, FramerType, ModbusPdu
+from ..pdu.pdu import FileRecord
+from ..pdu.pdu_other import PDUreadFileRecord
 from .mixin import ModbusClientMixin
 
 
@@ -61,6 +63,17 @@ class ModbusFrameGenerator(ModbusClientMixin[tuple[bytes, bytes]]):
                 request.registers = [x + 1 for x in range(request.count)]
             if hasattr(request, "bits"):
                 request.bits = [True] * request.count
+        # Read file record: the response carries data, the request only lengths.
+        if request.function_code == 20:
+            read = cast(PDUreadFileRecord, request)
+            read.records = [
+                FileRecord(
+                    r.file_number,
+                    r.record_number,
+                    record_data=bytes(2 * r.record_length),
+                )
+                for r in read.records
+            ]
         request.is_request = False
         bytes_resp = self.framer_server.buildFrame(request)
         return bytes_req, bytes_resp

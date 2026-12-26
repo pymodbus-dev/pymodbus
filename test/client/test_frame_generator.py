@@ -6,6 +6,8 @@ import pytest
 
 from pymodbus import FramerType, ModbusFrameGenerator, PDUexception
 from pymodbus.pdu import PDUreadInputRegisters
+from pymodbus.pdu.pdu import FileRecord
+from pymodbus.pdu.pdu_other import PDUreadFileRecord
 
 
 class TestFrameGenerator:
@@ -122,3 +124,13 @@ class TestFrameGenerator:
             assert generator.parse_response(frame).bits[0] is value
         frame = generator.write_register(3, 1234)[1]
         assert generator.parse_response(frame).registers == [1234]
+
+    @pytest.mark.parametrize("kind", list(FramerType))
+    def test_read_file_record(self, kind):
+        """The simulated response carries the requested number of registers."""
+        generator = ModbusFrameGenerator(framer=kind, dev_id=1)
+        records = [FileRecord(file_number=1, record_number=2, record_length=4)]
+        frame = generator.read_file_record(records)[1]
+        response = cast(PDUreadFileRecord, generator.parse_response(frame))
+        assert [r.record_data for r in response.records] == [bytes(4)]
+        assert records[0].record_data == b""

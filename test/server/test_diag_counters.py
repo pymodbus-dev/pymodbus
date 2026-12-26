@@ -220,18 +220,21 @@ async def test_broadcast_and_undecoded_requests():
         (pdu_diag.PDUreturnIopOverrunCount, "BusCharacterOverrun"),
     ],
 )
-async def test_counter_starts_over_after_16_bits(pdu_class, counter):
-    """A counter above 65535 is still answered."""
+async def test_counter_restarts_from_0(pdu_class, counter):
+    """A counter restarts from 0 after 65535 and is still answered."""
     request = pdu_class(True, 1)
     request.control = ModbusControlBlock()
-    for value, expected in ((0xFFFF, b"\xff\xff"), (0x10000, b"\x00\x00")):
-        setattr(request.control.Counter, counter, value)
-        response = await request.build_response(None, None)
-        assert response.message == expected
+    setattr(request.control.Counter, counter, 0xFFFF)
+    response = await request.build_response(None, None)
+    assert response.message == b"\xff\xff"
+    request.control.Counter.update({counter: 1})
+    assert not getattr(request.control.Counter, counter)
+    response = await request.build_response(None, None)
+    assert response.message == b"\x00\x00"
 
 
-async def test_comm_event_starts_over_after_16_bits():
-    """FC11 and FC12 are still answered with counters above 65535."""
+async def test_comm_event_counters_restart_from_0():
+    """FC11 and FC12 are still answered after 65535 events and messages."""
     control = ModbusControlBlock()
     control.Counter.Event = 0x10001
     control.Counter.BusMessage = 0x10002

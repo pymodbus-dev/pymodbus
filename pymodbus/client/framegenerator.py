@@ -5,9 +5,14 @@ from __future__ import annotations
 from typing import Self
 
 from ..constants import MAX_TRANSACTION_ID
-from ..pdu import FRAMER_NAME_TO_CLASS, FramerBase, FramerType, ModbusPdu
-from ..pdu.pdu import FileRecord
-from ..pdu.pdu_other import PDUreadFileRecord
+from ..pdu import (
+    FRAMER_NAME_TO_CLASS,
+    FileRecord,
+    FramerBase,
+    FramerType,
+    ModbusPdu,
+    PDUreadFileRecord,
+)
 from .mixin import ModbusClientMixin
 
 

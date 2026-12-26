@@ -2,8 +2,7 @@
 
 import pytest
 
-from pymodbus import ModbusControlBlock
-from pymodbus.constants import ExcCodes
+from pymodbus import ExcCodes, ModbusControlBlock
 from pymodbus.datastore import (
     ModbusDeviceContext,
     ModbusSequentialDataBlock,

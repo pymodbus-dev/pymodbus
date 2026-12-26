@@ -10,8 +10,7 @@ import pytest
 import pytest_asyncio
 
 from pymodbus.server import ServerAsyncStop
-from pymodbus.transport import NULLMODEM_HOST, CommParams, CommType
-from pymodbus.transport.transport import NullModem
+from pymodbus.transport.transport import NULLMODEM_HOST, CommParams, CommType, NullModem
 
 
 sys.path.extend(["examples", "../examples", "../../examples"])

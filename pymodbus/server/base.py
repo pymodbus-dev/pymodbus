@@ -13,7 +13,7 @@ from ..logging import Log
 from ..pdu import FRAMER_NAME_TO_CLASS, FramerType, ModbusPdu
 from ..simulator import SimDevice
 from ..simulator.simcore import SimCore
-from ..transport import CommParams, ModbusProtocol
+from ..transport.transport import CommParams, ModbusProtocol
 from .requesthandler import ServerRequestHandler
 
 

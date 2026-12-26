@@ -26,9 +26,7 @@ import asyncio
 import logging
 import sys
 
-from pymodbus import ModbusException
-from pymodbus.client import ModbusBaseClient
-from pymodbus.pdu import FileRecord
+from pymodbus import FileRecord, ModbusException
 
 
 try:
@@ -163,7 +161,7 @@ async def async_handle_holding_registers(client):
     assert rr.registers == arguments["values"]
 
 
-async def async_write_registers_mypy(client: ModbusBaseClient) -> None:
+async def async_write_registers_mypy(client: client_async.Client) -> None:
     """Read/write holding registers."""
     regs1: list[int] = [10] * 8
     await client.write_registers(1, regs1, device_id=DEVICE_ID)
@@ -175,7 +173,7 @@ async def async_write_registers_mypy(client: ModbusBaseClient) -> None:
     # NOT ALLOWED
 
 
-async def async_handle_input_registers(client):
+async def async_handle_input_registers(client: client_async.Client):
     """Read input registers."""
     _logger.info("### read input registers")
     rr = await client.read_input_registers(1, count=8, device_id=DEVICE_ID)
@@ -183,7 +181,7 @@ async def async_handle_input_registers(client):
     assert len(rr.registers) == 8
 
 
-async def async_handle_file_records(client):
+async def async_handle_file_records(client: client_async.Client):
     """Read/write file records."""
     _logger.info("### Read/write file records")
     record = FileRecord(file_number=14, record_number=12, record_length=64)
@@ -229,7 +227,7 @@ async def async_execute_information_requests(client):
     assert rr.events
 
 
-async def async_execute_diagnostic_requests(client):
+async def async_execute_diagnostic_requests(client: client_async.Client):
     """Execute extended diagnostic requests."""
     _logger.info("### Running diagnostic requests.")
     message = b"OK"
@@ -274,7 +272,7 @@ async def async_execute_diagnostic_requests(client):
 # ------------------------
 # Run the calls in groups.
 # ------------------------
-async def run_async_calls(client):
+async def run_async_calls(client: client_async.Client):
     """Demonstrate basic read/write calls."""
     await async_template_call(client)
     await async_handle_coils(client)

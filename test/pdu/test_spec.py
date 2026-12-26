@@ -23,7 +23,7 @@ import pytest
 from pymodbus import FramerType
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
-from pymodbus.transport import CommParams, CommType
+from pymodbus.transport.transport import CommParams, CommType
 
 
 # Datastore size: just large enough for the maximum quantities in the spec.

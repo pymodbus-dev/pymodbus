@@ -16,16 +16,12 @@ Focussing on coils and discrete inputs.
 """
 import asyncio
 
-import pymodbus.client as modbusClient
-from pymodbus import FramerType
+import pymodbus as modbusClient, FramerType
 from pymodbus.datastore import (
-    ModbusDeviceContext,
-    ModbusSequentialDataBlock,
+q    ModbusSequentialDataBlock,
     ModbusServerContext,
 )
-from pymodbus.logging import Log, pymodbus_apply_logging_config
-from pymodbus.server import ServerAsyncStop, StartAsyncTcpServer
-from pymodbus.transport import NULLMODEM_HOST
+from pymodbus import Log, pymodbus_apply_logging_config, ServerAsyncStop, StartAsyncTcpServer, NULLMODEM_HOST
 
 
 async def run_async(port, context, run_test):

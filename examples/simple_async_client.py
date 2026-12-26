@@ -11,12 +11,24 @@ The corresponding server must be started before e.g. as:
 """
 
 import asyncio
+from typing import TypeAlias
 
-import pymodbus.client as ModbusClient
 from pymodbus import (
+    AsyncModbusSerialClient,
+    AsyncModbusTcpClient,
+    AsyncModbusTlsClient,
+    AsyncModbusUdpClient,
     FramerType,
     ModbusException,
     pymodbus_apply_logging_config,
+)
+
+
+Client: TypeAlias = (
+    AsyncModbusSerialClient
+    | AsyncModbusTcpClient
+    | AsyncModbusTlsClient
+    | AsyncModbusUdpClient
 )
 
 
@@ -26,9 +38,9 @@ async def run_async_simple_client(comm, host, port, framer=FramerType.SOCKET):
     pymodbus_apply_logging_config("DEBUG")
 
     print("get client")
-    client: ModbusClient.ModbusBaseClient
+    client: Client
     if comm == "tcp":
-        client = ModbusClient.AsyncModbusTcpClient(
+        client = AsyncModbusTcpClient(
             host,
             port=port,
             framer=framer,
@@ -37,7 +49,7 @@ async def run_async_simple_client(comm, host, port, framer=FramerType.SOCKET):
             # source_address=("localhost", 0),
         )
     elif comm == "udp":
-        client = ModbusClient.AsyncModbusUdpClient(
+        client = AsyncModbusUdpClient(
             host,
             port=port,
             framer=framer,
@@ -46,7 +58,7 @@ async def run_async_simple_client(comm, host, port, framer=FramerType.SOCKET):
             # source_address=None,
         )
     elif comm == "serial":  # pragma: no cover
-        client = ModbusClient.AsyncModbusSerialClient(
+        client = AsyncModbusSerialClient(
             port,
             framer=framer,
             # timeout=10,

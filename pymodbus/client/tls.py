@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from ..logging import Log
 from ..pdu import FramerType, ModbusPdu
-from ..transport import CommParams, CommType
+from ..transport.transport import CommParams, CommType
 from .tcp import AsyncModbusTcpClient, ModbusTcpClient
 
 
@@ -44,7 +44,7 @@ class AsyncModbusTlsClient(AsyncModbusTcpClient):
 
     Example::
 
-        from pymodbus.client import AsyncModbusTlsClient
+        from pymodbus import AsyncModbusTlsClient
 
         async def run():
             client = AsyncModbusTlsClient("localhost")
@@ -123,7 +123,7 @@ class ModbusTlsClient(ModbusTcpClient):
 
     Example::
 
-        from pymodbus.client import ModbusTlsClient
+        from pymodbus import ModbusTlsClient
 
         async def run():
             client = ModbusTlsClient("localhost")

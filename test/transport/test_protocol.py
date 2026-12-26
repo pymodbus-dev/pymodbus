@@ -5,10 +5,7 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.transport import (
-    CommType,
-)
-from pymodbus.transport.transport import RefusedConnection
+from pymodbus.transport.transport import CommType, RefusedConnection
 
 
 COMM_TYPES = [

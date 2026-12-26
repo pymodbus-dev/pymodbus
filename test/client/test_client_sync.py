@@ -6,14 +6,15 @@ from unittest import mock
 import pytest
 import serial
 
-from pymodbus import FramerType
-from pymodbus.client import (
+from pymodbus import (
+    ConnectionException,
+    FramerType,
+    ModbusIOException,
     ModbusSerialClient,
     ModbusTcpClient,
     ModbusTlsClient,
     ModbusUdpClient,
 )
-from pymodbus.exceptions import ConnectionException, ModbusIOException
 from pymodbus.pdu import FramerAscii, FramerRTU, FramerSocket
 
 

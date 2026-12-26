@@ -9,7 +9,7 @@ There are different examples showing the flexibility of the datamodel.
 
 """
 
-from pymodbus.simulator import DataType, SimData, SimDevice
+from pymodbus import DataType, SimData, SimDevice
 
 
 def define_datamodel():

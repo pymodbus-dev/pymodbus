@@ -12,8 +12,8 @@ from typing import Any, Self, TypeVar
 from ..exceptions import ConnectionException
 from ..logging import Log
 from ..pdu import FRAMER_NAME_TO_CLASS, FramerBase, FramerType, ModbusPdu
-from ..transaction import TransactionManager
-from ..transport import CommParams
+from ..transaction.transaction import TransactionManager
+from ..transport.transport import CommParams
 from .mixin import ModbusClientMixin
 
 

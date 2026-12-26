@@ -48,13 +48,15 @@ except ImportError:
     )
     sys.exit(-1)
 
-from pymodbus.server import (
+from pymodbus import (
+    DataType,
+    SimData,
+    SimDevice,
     StartAsyncSerialServer,
     StartAsyncTcpServer,
     StartAsyncTlsServer,
     StartAsyncUdpServer,
 )
-from pymodbus.simulator import DataType, SimData, SimDevice
 
 
 _logger = logging.getLogger(__file__)

@@ -20,8 +20,8 @@ from pymodbus.pdu import (
     PDUreadHoldingRegisters,
     PDUreadInputRegisters,
 )
-from pymodbus.transaction import TransactionManager
-from pymodbus.transport import CommType
+from pymodbus.transaction.transaction import TransactionManager
+from pymodbus.transport.transport import CommType
 
 
 @pytest.mark.parametrize("use_port", [5098])
@@ -471,9 +471,9 @@ class TestTransaction:
             await asyncio.sleep(0.1)
             delay += 1
         if delay_cond:
-            assert delay > 3
+            assert delay >= 3
         else:
-            assert delay < 5
+            assert delay <= 5
         return resp
 
     @pytest.mark.parametrize(

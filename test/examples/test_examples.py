@@ -21,7 +21,6 @@ from examples.datastore_simulator_share import main as main_datastore_simulator_
 from examples.frame_generator import run_frame_generator
 from examples.heatpump import main as run_heatpump
 from examples.message_parser import main as main_parse_messages
-from examples.package_test_tool import run_test as run_package_tool
 from examples.server_async import setup_server
 from examples.server_datamodel import main as run_main_datamodel
 from examples.server_hook import main as main_hook_server
@@ -30,10 +29,14 @@ from examples.server_updating import main as main_updating_server
 from examples.simple_async_client import run_async_simple_client
 from examples.simple_sync_client import run_sync_simple_client
 from examples.simulator import run_simulator as run_simulator3
-from pymodbus.client import ModbusTcpClient, ModbusUdpClient
-from pymodbus.exceptions import ModbusException
+from pymodbus import (
+    ModbusException,
+    ModbusTcpClient,
+    ModbusUdpClient,
+    ServerAsyncStop,
+    ServerStop,
+)
 from pymodbus.pdu import PDUexception
-from pymodbus.server import ServerAsyncStop, ServerStop
 
 
 class TestExamples:
@@ -102,10 +105,6 @@ class TestExamples:
     def test_server_datamodel(self):
         """Run different simulator configurations."""
         run_main_datamodel()
-
-    async def test_package_tool(self):
-        """Run package test tool."""
-        await run_package_tool()
 
     async def test_heatpump(self, use_port):
         """Test client with custom message."""

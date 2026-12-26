@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from typing import TypeAlias
 
 
 try:
@@ -47,14 +48,23 @@ except ImportError:
     )
     sys.exit(-1)
 
-import pymodbus.client as modbusClient
-from pymodbus import ModbusException
+from pymodbus import (
+    ModbusException,
+    ModbusSerialClient,
+    ModbusTcpClient,
+    ModbusTlsClient,
+    ModbusUdpClient,
+)
 
+
+Client: TypeAlias = (
+    ModbusSerialClient | ModbusTcpClient | ModbusTlsClient | ModbusUdpClient
+)
 
 _logger = logging.getLogger(__file__)
 
 
-def setup_sync_client(description=None, cmdline=None):
+def setup_sync_client(description=None, cmdline=None) -> Client | None:
     """Run client setup."""
     args = helper.get_commandline(
         server=False,
@@ -62,9 +72,9 @@ def setup_sync_client(description=None, cmdline=None):
         cmdline=cmdline,
     )
     _logger.info("### Create client object")
-    client: modbusClient.ModbusBaseSyncClient | None = None
+    client: Client | None = None
     if args.comm == "tcp":
-        client = modbusClient.ModbusTcpClient(
+        client = ModbusTcpClient(
             args.host,
             port=args.port,
             # Common optional parameters:
@@ -75,7 +85,7 @@ def setup_sync_client(description=None, cmdline=None):
             #    source_address=("localhost", 0),
         )
     elif args.comm == "udp":
-        client = modbusClient.ModbusUdpClient(
+        client = ModbusUdpClient(
             args.host,
             port=args.port,
             # Common optional parameters:
@@ -86,7 +96,7 @@ def setup_sync_client(description=None, cmdline=None):
             #    source_address=None,
         )
     elif args.comm == "serial":  # pragma: no cover
-        client = modbusClient.ModbusSerialClient(
+        client = ModbusSerialClient(
             port=args.port,  # serial port
             # Common optional parameters:
             #    framer=FramerType.RTU,
@@ -100,7 +110,7 @@ def setup_sync_client(description=None, cmdline=None):
             #    handle_local_echo=False,
         )
     elif args.comm == "tls":  # pragma: no cover
-        client = modbusClient.ModbusTlsClient(
+        client = ModbusTlsClient(
             args.host,
             port=args.port,
             # Common optional parameters:
@@ -118,7 +128,7 @@ def setup_sync_client(description=None, cmdline=None):
     return client
 
 
-def run_sync_client(client, modbus_calls=None):
+def run_sync_client(client: Client, modbus_calls=None):
     """Run sync client."""
     _logger.info("### Client starting")
     client.connect()
@@ -128,7 +138,7 @@ def run_sync_client(client, modbus_calls=None):
     _logger.info("### End of Program")
 
 
-def run_a_few_calls(client):
+def run_a_few_calls(client: Client):
     """Test connection works."""
     try:
         rr = client.read_coils(32, count=1, device_id=1)

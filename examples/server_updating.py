@@ -35,9 +35,13 @@ import argparse
 import asyncio
 import logging
 
-from pymodbus import pymodbus_apply_logging_config
-from pymodbus.server import ModbusTcpServer
-from pymodbus.simulator import DataType, SimData, SimDevice
+from pymodbus import (
+    DataType,
+    ModbusTcpServer,
+    SimData,
+    SimDevice,
+    pymodbus_apply_logging_config,
+)
 
 
 _logger = logging.getLogger(__name__)

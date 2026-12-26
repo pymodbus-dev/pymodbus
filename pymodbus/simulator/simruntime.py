@@ -8,10 +8,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, cast
 
-from pymodbus import __version__ as pymodbus_version
-
 from ..constants import ExcCodes
 from ..pdu import ModbusControlBlock, ModbusDeviceIdentification
+from ..version import __version__ as pymodbus_version
 from .simdevice import SimDevice
 from .simutils import DataType, SimUtils
 

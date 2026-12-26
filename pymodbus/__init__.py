@@ -4,6 +4,13 @@ Released under the BSD license
 """
 
 __all__ = [
+    "NULLMODEM_HOST",
+    "AsyncModbusSerialClient",
+    "AsyncModbusTcpClient",
+    "AsyncModbusTlsClient",
+    "AsyncModbusUdpClient",
+    "CellType",
+    "ConnectionException",
     "DataType",
     "DefinePDU",
     "ExcCodes",
@@ -13,20 +20,56 @@ __all__ = [
     "ModbusControlBlock",
     "ModbusDeviceIdentification",
     "ModbusException",
+    "ModbusFrameGenerator",
     "ModbusIOException",
     "ModbusPdu",
+    "ModbusSerialClient",
+    "ModbusSerialServer",
+    "ModbusSimulatorContext",
+    "ModbusSimulatorServer",
+    "ModbusTcpClient",
+    "ModbusTcpServer",
+    "ModbusTlsClient",
+    "ModbusTlsServer",
+    "ModbusUdpClient",
+    "ModbusUdpServer",
     "PDUexception",
+    "ServerAsyncStop",
+    "ServerStop",
+    "SimAction",
     "SimData",
     "SimDevice",
+    "SimValueType",
+    "StartAsyncSerialServer",
+    "StartAsyncTcpServer",
+    "StartAsyncTlsServer",
+    "StartAsyncUdpServer",
+    "StartSerialServer",
+    "StartTcpServer",
+    "StartTlsServer",
+    "StartUdpServer",
     "StoreGet",
     "StoreSet",
     "__version__",
     "__version_full__",
+    "get_simulator_commandline",
     "pymodbus_apply_logging_config",
 ]
 
+from .client import (
+    AsyncModbusSerialClient,
+    AsyncModbusTcpClient,
+    AsyncModbusTlsClient,
+    AsyncModbusUdpClient,
+    ModbusFrameGenerator,
+    ModbusSerialClient,
+    ModbusTcpClient,
+    ModbusTlsClient,
+    ModbusUdpClient,
+)
 from .constants import ExcCodes
-from .exceptions import ModbusException, ModbusIOException
+from .datastore import CellType, ModbusSimulatorContext
+from .exceptions import ConnectionException, ModbusException, ModbusIOException
 from .logging import Log, pymodbus_apply_logging_config
 from .pdu import (
     DefinePDU,
@@ -39,8 +82,24 @@ from .pdu import (
     StoreGet,
     StoreSet,
 )
-from .simulator import DataType, SimData, SimDevice
-
-
-__version__ = "4.0.0dev19"
-__version_full__ = f"[pymodbus, version {__version__}]"
+from .server import (
+    ModbusSerialServer,
+    ModbusSimulatorServer,
+    ModbusTcpServer,
+    ModbusTlsServer,
+    ModbusUdpServer,
+    ServerAsyncStop,
+    ServerStop,
+    StartAsyncSerialServer,
+    StartAsyncTcpServer,
+    StartAsyncTlsServer,
+    StartAsyncUdpServer,
+    StartSerialServer,
+    StartTcpServer,
+    StartTlsServer,
+    StartUdpServer,
+    get_simulator_commandline,
+)
+from .simulator import DataType, SimAction, SimData, SimDevice, SimValueType
+from .transport import NULLMODEM_HOST
+from .version import __version__, __version_full__

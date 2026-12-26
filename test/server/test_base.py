@@ -10,7 +10,7 @@ from pymodbus.datastore import ModbusDeviceContext, ModbusServerContext
 from pymodbus.exceptions import ParameterException
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
-from pymodbus.transport import CommParams, CommType
+from pymodbus.transport.transport import CommParams, CommType
 
 
 class TestBaseServer:

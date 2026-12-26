@@ -10,12 +10,18 @@ import pytest
 
 import pymodbus.client as lib_client
 from examples.helper import generate_ssl, get_certificate
-from pymodbus import FramerType
-from pymodbus.client.base import ModbusBaseClient
+from pymodbus import (
+    ConnectionException,
+    FramerType,
+    ModbusControlBlock,
+    ModbusException,
+    ModbusIOException,
+    ModbusPdu,
+)
+from pymodbus.client import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
-from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOException
-from pymodbus.pdu import ModbusControlBlock, ModbusPdu, pdu_data, pdu_diag, pdu_other
-from pymodbus.transport import CommParams, CommType
+from pymodbus.pdu import pdu_data, pdu_diag, pdu_other
+from pymodbus.transport.transport import CommParams, CommType
 
 
 BASE_PORT = 6500

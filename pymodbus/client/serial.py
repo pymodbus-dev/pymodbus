@@ -12,7 +12,7 @@ from typing import Any
 from ..exceptions import ConnectionException
 from ..logging import Log
 from ..pdu import FramerType, ModbusPdu
-from ..transport import CommParams, CommType
+from ..transport.transport import CommParams, CommType
 from .base import ModbusBaseClient, ModbusBaseSyncClient
 
 
@@ -54,7 +54,7 @@ class AsyncModbusSerialClient(ModbusBaseClient):
 
     Example::
 
-        from pymodbus.client import AsyncModbusSerialClient
+        from pymodbus import AsyncModbusSerialClient
 
         async def run():
             client = AsyncModbusSerialClient("dev/serial0")
@@ -146,7 +146,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
 
     Example::
 
-        from pymodbus.client import ModbusSerialClient
+        from pymodbus import ModbusSerialClient
 
         def run():
             client = ModbusSerialClient("dev/serial0")

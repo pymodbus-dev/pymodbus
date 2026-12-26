@@ -271,3 +271,41 @@ class TestSimRuntime:
             assert await rt.async_getValues(3, 0, 1) == [7]
         else:
             assert await rt.async_getValues(3, 0, 1) == ExcCodes.ILLEGAL_ADDRESS
+
+    @pytest.mark.parametrize(
+        ("address", "count", "defined"),
+        [(0, 4, True), (3, 1, True), (2, 4, False), (4, 1, False)],
+    )
+    async def test_simruntime_write_undefined_coils(self, address, count, defined):
+        """Test writing coils not defined in a non-shared block is rejected."""
+        coils = [SimData(0, values=[True] * 4, datatype=DataType.BITS)]
+        rt = SimRuntime(SimDevice(1, simdata=(coils, [], [], [])))
+        result = await rt.async_setValues(15, address, [False] * count)
+        assert result == (None if defined else ExcCodes.ILLEGAL_ADDRESS)
+        expect = [True] * 4
+        if defined:
+            expect[address : address + count] = [False] * count
+        assert await rt.async_getValues(1, 0, 4) == expect
+
+    @pytest.mark.parametrize("func_code", [1, 2])
+    @pytest.mark.parametrize(
+        ("address", "count", "defined"),
+        [
+            (3, 4, True),
+            (40, 1, True),
+            (2, 1, False),
+            (0, 8, False),
+            (6, 2, False),
+            (20, 1, False),
+            (41, 1, False),
+        ],
+    )
+    async def test_simruntime_undefined_bits(self, func_code, address, count, defined):
+        """Test bits not defined in a non-shared block give an exception response."""
+        bits = [
+            SimData(3, values=[True] * 4, datatype=DataType.BITS),
+            SimData(40, values=True, datatype=DataType.BITS),
+        ]
+        rt = SimRuntime(SimDevice(1, simdata=(bits, bits, [], [])))
+        expect = [True] * count if defined else ExcCodes.ILLEGAL_ADDRESS
+        assert await rt.async_getValues(func_code, address, count) == expect

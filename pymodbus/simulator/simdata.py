@@ -137,6 +137,8 @@ class SimData:
     string_encoding: str = "utf-8"
 
     #: Mark register(s) as readonly.
+    #:
+    #: ..tip:: not supported for coils in non-shared mode, they can always be written.
     readonly: bool = False
 
     def __check_simple(self) -> None:

@@ -544,6 +544,8 @@ class ModbusCountersHandler:
              than they can.
 
     .. note:: I threw the event counter in here for convenience
+
+    The counters are 16 bits, as in the responses, and restart from 0.
     """
 
     __names = [
@@ -593,7 +595,7 @@ class ModbusCountersHandler:
 
     @BusMessage.setter
     def BusMessage(self, value: int) -> None:
-        self.stat_data[0] = value
+        self.stat_data[0] = value & 0xFFFF
 
     @property
     def BusCommunicationError(self) -> int:
@@ -602,7 +604,7 @@ class ModbusCountersHandler:
 
     @BusCommunicationError.setter
     def BusCommunicationError(self, value: int) -> None:
-        self.stat_data[1] = value
+        self.stat_data[1] = value & 0xFFFF
 
     @property
     def BusExceptionError(self) -> int:
@@ -611,7 +613,7 @@ class ModbusCountersHandler:
 
     @BusExceptionError.setter
     def BusExceptionError(self, value: int) -> None:
-        self.stat_data[2] = value
+        self.stat_data[2] = value & 0xFFFF
 
     @property
     def DeviceMessage(self) -> int:
@@ -620,7 +622,7 @@ class ModbusCountersHandler:
 
     @DeviceMessage.setter
     def DeviceMessage(self, value: int) -> None:
-        self.stat_data[3] = value
+        self.stat_data[3] = value & 0xFFFF
 
     @property
     def DeviceNoResponse(self) -> int:
@@ -629,7 +631,7 @@ class ModbusCountersHandler:
 
     @DeviceNoResponse.setter
     def DeviceNoResponse(self, value: int) -> None:
-        self.stat_data[4] = value
+        self.stat_data[4] = value & 0xFFFF
 
     @property
     def DeviceNAK(self) -> int:
@@ -638,7 +640,7 @@ class ModbusCountersHandler:
 
     @DeviceNAK.setter
     def DeviceNAK(self, value: int) -> None:
-        self.stat_data[5] = value
+        self.stat_data[5] = value & 0xFFFF
 
     @property
     def DEVICE_BUSY(self) -> int:
@@ -647,7 +649,7 @@ class ModbusCountersHandler:
 
     @DEVICE_BUSY.setter
     def DEVICE_BUSY(self, value: int) -> None:
-        self.stat_data[6] = value
+        self.stat_data[6] = value & 0xFFFF
 
     @property
     def BusCharacterOverrun(self) -> int:
@@ -656,7 +658,7 @@ class ModbusCountersHandler:
 
     @BusCharacterOverrun.setter
     def BusCharacterOverrun(self, value: int) -> None:
-        self.stat_data[7] = value
+        self.stat_data[7] = value & 0xFFFF
 
     @property
     def Event(self) -> int:
@@ -665,7 +667,7 @@ class ModbusCountersHandler:
 
     @Event.setter
     def Event(self, value: int) -> None:
-        self.stat_data[8] = value
+        self.stat_data[8] = value & 0xFFFF
 
 
 # ---------------------------------------------------------------------------#

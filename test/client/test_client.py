@@ -20,6 +20,7 @@ from pymodbus import (
 )
 from pymodbus.client import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
+from pymodbus.exceptions import ParameterException
 from pymodbus.pdu import pdu_data, pdu_diag, pdu_other
 from pymodbus.transport.transport import CommParams, CommType
 
@@ -378,6 +379,18 @@ class TestMixin:
             assert result == x_value
             return
         assert result == value
+
+    def test_client_mixin_convert_unsupported_encoding(self):
+        """Test an unknown string encoding raises ParameterException."""
+        datatype = ModbusClientMixin.DATATYPE.STRING
+        with pytest.raises(ParameterException, match="no-such-encoding"):
+            ModbusClientMixin.convert_to_registers(
+                "abcd", datatype, string_encoding="no-such-encoding"
+            )
+        with pytest.raises(ParameterException, match="no-such-encoding"):
+            ModbusClientMixin.convert_from_registers(
+                [0x6162, 0x6364], datatype, string_encoding="no-such-encoding"
+            )
 
     @pytest.mark.parametrize(
         ("datatype", "value", "registers"),

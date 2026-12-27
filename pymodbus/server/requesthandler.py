@@ -150,7 +150,16 @@ class ServerRequestHandler(TransactionManager):
                 for dev_id in self.server.context.device_ids():
                     dev_pdu = copy(pdu)
                     dev_pdu.dev_id = dev_id
-                    await self.execute_pdu(dev_pdu, broadcast=True)
+                    try:
+                        await self.execute_pdu(dev_pdu, broadcast=True)
+                    except Exception as exc:  # pylint: disable=broad-except
+                        # the other devices must still get the request
+                        Log.error(
+                            "Device {} unable to fulfill broadcast: {}; {}",
+                            dev_id,
+                            exc,
+                            traceback.format_exc(),
+                        )
                 return
             if (response := await self.execute_pdu(pdu)) is None:
                 return

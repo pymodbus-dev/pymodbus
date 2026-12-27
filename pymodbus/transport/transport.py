@@ -142,7 +142,6 @@ class ModbusProtocol(asyncio.BaseProtocol):
         self.recv_buffer: bytes = b""
         self.call_create: Callable[[], Coroutine[Any, Any, Any]] = None  # type: ignore[assignment]
         self.reconnect_task: asyncio.Task[None] | None = None
-        self.connect_lock = asyncio.Lock()
         self.listener: ModbusProtocol | None = None
         self.is_listener: bool = False
         self.active_connections: dict[str, ModbusProtocol] = {}
@@ -236,27 +235,17 @@ class ModbusProtocol(asyncio.BaseProtocol):
 
     async def connect(self) -> bool:
         """Handle generic connect and call on to specific transport connect."""
-        # The app and the automatic reconnect can connect at the same time, the
-        # last one then uses the connection of the first one.
+        Log.debug("Connecting {}", self.comm_params.comm_name)
         self.is_closing = False
-        already_connecting = self.connect_lock.locked()
-        async with self.connect_lock:
-            if (
-                already_connecting
-                and self.transport
-                and not self.transport.is_closing()
-            ):
-                return True
-            Log.debug("Connecting {}", self.comm_params.comm_name)
-            try:
-                self.transport, _protocol = await asyncio.wait_for(
-                    self.call_create(),
-                    timeout=self.comm_params.timeout_connect,
-                )
-            except (asyncio.TimeoutError, OSError) as exc:  # pylint: disable=overlapping-except
-                Log.warning("Failed to connect {}", exc)
-                return False
-            return bool(self.transport)
+        try:
+            self.transport, _protocol = await asyncio.wait_for(
+                self.call_create(),
+                timeout=self.comm_params.timeout_connect,
+            )
+        except (asyncio.TimeoutError, OSError) as exc:  # pylint: disable=overlapping-except
+            Log.warning("Failed to connect {}", exc)
+            return False
+        return bool(self.transport)
 
     async def listen(self) -> bool:
         """Handle generic listen and call on to specific transport listen."""

@@ -225,11 +225,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def _request_cancelled(
         self, request: ModbusPdu, transport: asyncio.BaseTransport
     ) -> None:
-        """Close the connection of a cancelled request, and reconnect automatically."""
-        # Do not close a new connection, made after the request was sent. This
-        # stops the current response_future, so it must be done first.
-        if self.transport is transport:
-            self.connection_lost(ConnectionException("Request cancelled"))
+        """Close the connection of a cancelled request, the app must connect again."""
         # RTU/ASCII responses carry no transaction id, so the next request to
         # this device with this function code first waits for the response to
         # this one, it can still arrive after a new connect on a serial line or
@@ -241,6 +237,9 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 self.response_future,
                 monotonic() + self.comm_params.timeout_connect,
             )
+        # Do not close a new connection, made after the request was sent.
+        if self.transport is transport:
+            self.close()
 
     async def _connect_if_needed(self) -> None:
         """Connect if there is no transport."""

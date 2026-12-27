@@ -74,58 +74,6 @@ class TestTransportReconnect:
         assert not client.reconnect_task
         client.close()
 
-    @pytest.mark.parametrize("close", [False, True])
-    async def test_connect_while_reconnecting(self, client, close):
-        """Test connect() while the reconnect is connecting, makes one connection.
-
-        Also when the app calls close() just before connect().
-        """
-        transport = mock.Mock()
-        transport.is_closing.return_value = False
-        made = []
-
-        async def slow_connection():
-            """Simulate a connection that takes time."""
-            await asyncio.sleep(0.2)
-            made.append(transport)
-            client.connection_made(transport)
-            return transport, client
-
-        client.call_create = slow_connection
-        client.connection_made(mock.Mock())
-        client.connection_lost(RuntimeError("Connection lost"))
-        await asyncio.sleep(client.comm_params.reconnect_delay + 0.1)
-        assert client.connect_lock.locked()
-        if close:
-            client.close()
-        assert await client.connect()
-        await asyncio.sleep(0.5)
-        assert len(made) == 1
-        assert client.transport == transport
-        assert not client.is_closing
-        client.close()
-
-    async def test_connect_twice_close_between(self, client):
-        """Test connect(), close() and connect(), while the first is connecting."""
-        transport = mock.Mock()
-        transport.is_closing.return_value = False
-
-        async def slow_connection():
-            """Simulate a connection that takes time."""
-            await asyncio.sleep(0.2)
-            client.connection_made(transport)
-            return transport, client
-
-        client.call_create = slow_connection
-        first = asyncio.create_task(client.connect())
-        await asyncio.sleep(0.1)
-        client.close()
-        assert await client.connect()
-        assert await first
-        assert client.transport == transport
-        assert not client.is_closing
-        client.close()
-
     @pytest.mark.parametrize(("closing", "attempts"), [(False, 2), (True, 3)])
     async def test_connect_while_waiting_to_reconnect(self, client, closing, attempts):
         """Test the reconnect keeps a connection made in the meantime, if it is open."""

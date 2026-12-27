@@ -52,6 +52,7 @@ class SimRuntime:
         self.use_bit_addressing = device.use_bit_addressing
         build = device.build_device()
         self.block: dict[str, tuple[int, int, list[int], list[int]]] = {}
+        self.undefined_bits = device.build_undefined_bits()
         if not isinstance(build, dict):
             self.block["x"] = (
                 build[0],
@@ -112,6 +113,12 @@ class SimRuntime:
         bit_offset = address % 16 if self.use_bit_addressing else 0
         reg_count = (bit_offset + count + 15) // 16
         if offset < 0 or offset + reg_count > register_count:
+            return ExcCodes.ILLEGAL_ADDRESS
+        if block_id in self.undefined_bits and any(
+            SimUtils.registersToBits(
+                self.undefined_bits[block_id][offset : offset + reg_count]
+            )[bit_offset : bit_offset + count]
+        ):
             return ExcCodes.ILLEGAL_ADDRESS
         if result := await self.__check_block(
             func_code, block_id, address, count, offset, reg_count, values

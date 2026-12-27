@@ -8,7 +8,7 @@ from collections.abc import Callable
 from copy import copy
 from functools import partial
 from time import monotonic
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from ..constants import ExcCodes
 from ..exceptions import ModbusIOException, NoSuchIdException
@@ -144,14 +144,16 @@ class ServerRequestHandler(TransactionManager):
     ) -> None:
         """Handle request."""
         try:
+            if (dev_list := self.server.context.get_device_ids(pdu.dev_id)) is None:
+                raise NoSuchIdException
             if self.server.broadcast_enable and not pdu.dev_id:
                 # if broadcasting then execute on all device contexts,
                 # note response will be ignored
-                for dev_id in self.server.context.device_ids():
+                for dev_id in dev_list:
                     dev_pdu = copy(pdu)
                     dev_pdu.dev_id = dev_id
                     try:
-                        await self.execute_pdu(dev_pdu, broadcast=True)
+                        await self.execute_pdu(dev_pdu, dev_id, broadcast=True)
                     except Exception as exc:  # pylint: disable=broad-except
                         # the other devices must still get the request
                         Log.error(
@@ -161,7 +163,9 @@ class ServerRequestHandler(TransactionManager):
                             traceback.format_exc(),
                         )
                 return
-            if (response := await self.execute_pdu(pdu)) is None:
+            if (
+                response := await self.execute_pdu(pdu, cast(int, dev_list[0]))
+            ) is None:
                 return
 
         except NoSuchIdException:
@@ -182,10 +186,10 @@ class ServerRequestHandler(TransactionManager):
         self.server_send(response, addr)
 
     async def execute_pdu(
-        self, pdu: ModbusPdu, broadcast: bool = False
+        self, pdu: ModbusPdu, dev_id: int, broadcast: bool = False
     ) -> ModbusPdu | None:
         """Execute request on its device, None means the device does not answer."""
-        control = self.server.context.getMCB(pdu.dev_id)
+        control = self.server.context.getMCB(dev_id)
         pdu.control = control
         was_silent = control.ListenOnly
         control.Counter.BusMessage += 1
@@ -222,10 +226,9 @@ class ServerRequestHandler(TransactionManager):
 
     def count_io_exception(self, dev_id: int) -> None:
         """Count a request the framer could not decode."""
-        try:
-            control = self.server.context.getMCB(dev_id)
-        except NoSuchIdException:
+        if (xdev_id := self.server.context.get_device_ids(dev_id)) is None:
             return
+        control = self.server.context.getMCB(xdev_id[0])
         control.Counter.BusMessage += 1
         control.Counter.DeviceMessage += 1
         if control.ListenOnly:
@@ -235,10 +238,9 @@ class ServerRequestHandler(TransactionManager):
 
     def is_silent(self, dev_id: int) -> bool:
         """Check if the device is in listen only mode, or missing and ignored."""
-        try:
-            return self.server.context.getMCB(dev_id).ListenOnly
-        except NoSuchIdException:
+        if (xdev_id := self.server.context.get_device_ids(dev_id)) is None:
             return self.server.ignore_missing_devices
+        return self.server.context.getMCB(xdev_id[0]).ListenOnly
 
     def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:
         """Send message, a broadcast is never answered."""

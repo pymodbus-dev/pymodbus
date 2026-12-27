@@ -152,10 +152,10 @@ async def test_broadcast_runs_each_device_once(monkeypatch):
     monkeypatch.setattr(PDUreadHoldingRegisters, "build_response", counted)
     devices = [
         SimDevice(
-            0, simdata=[SimData(0, count=8, values=7, datatype=DataType.REGISTERS)]
+            1, simdata=[SimData(0, count=8, values=7, datatype=DataType.REGISTERS)]
         ),
         SimDevice(
-            1, simdata=[SimData(0, count=8, values=9, datatype=DataType.REGISTERS)]
+            2, simdata=[SimData(0, count=8, values=9, datatype=DataType.REGISTERS)]
         ),
     ]
     server = asyncio.create_task(
@@ -170,7 +170,7 @@ async def test_broadcast_runs_each_device_once(monkeypatch):
         await writer.drain()
         with suppress(TimeoutError):  # a broadcast is answered by nobody
             await asyncio.wait_for(reader.read(256), timeout=0.5)
-        assert sorted(calls) == [0, 1], f"each device once, got {calls}"
+        assert sorted(calls) == [1, 2], f"each device once, got {calls}"
     finally:
         writer.close()
         server.cancel()

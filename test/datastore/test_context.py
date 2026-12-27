@@ -37,14 +37,14 @@ class TestContextDataStore:
     def test_datastore_server_ids(self):
         """Test ModbusServerContext."""
         srv = ModbusServerContext(devices=ModbusDeviceContext())
-        assert isinstance(srv.device_ids(), list)
+        assert isinstance(srv.dev_ids, list)
 
     async def test_datastore_build(self):
         """Test ModbusServerContext."""
         block = ModbusSequentialDataBlock(1, 17)
         dev = ModbusDeviceContext(di=block, co=block, hr=block, ir=block)
         srv = ModbusServerContext(devices={1: dev}, single=False)
-        assert srv.device_ids() == [1]
+        assert srv.dev_ids == [1]
         await srv.async_setValues(1, 0x05, 0, [1])
         assert await srv.async_getValues(1, 0x03, 0) == ExcCodes.DEVICE_BUSY
         with pytest.raises(NoSuchIdException):
@@ -59,7 +59,7 @@ class TestContextDataStore:
         block = ModbusSequentialDataBlock(1, [17] * 16)
         dev = ModbusDeviceContext(di=block, co=block, hr=block, ir=block)
         srv = ModbusServerContext(devices={1: dev}, single=False)
-        assert srv.device_ids() == [1]
+        assert srv.dev_ids == [1]
         await srv.async_setValues(1, 0x05, 0, [1])
         assert await srv.async_getValues(1, 0x03, 0) == ExcCodes.DEVICE_BUSY
         with pytest.raises(NoSuchIdException):
@@ -71,6 +71,19 @@ class TestContextDataStore:
         dev = ModbusDeviceContext(di=block, co=block, hr=block, ir=block)
         srv = ModbusServerContext(devices={0: dev}, single=False)
         await srv.async_getValues(15, 0x03, 0)
+
+    async def test_datastore_server_get_device_id(self):
+        """Test ModbusServerContext."""
+        block = ModbusSequentialDataBlock(1, [17] * 16)
+        dev = ModbusDeviceContext(di=block, co=block, hr=block, ir=block)
+        srv = ModbusServerContext(devices={0: dev, 1: dev}, single=False)
+        assert srv.get_device_ids(0) == [0]
+        assert srv.get_device_ids(1) == [1]
+        assert srv.get_device_ids(5) == [0]
+        srv = ModbusServerContext(devices={1: dev}, single=False)
+        assert srv.get_device_ids(0) == [1]
+        assert srv.get_device_ids(1) == [1]
+        assert srv.get_device_ids(5) is None
 
     def test_getmcb_creates_the_device_block_once(self):
         """A device without a block gets one, and the same one every time."""

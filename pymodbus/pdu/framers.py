@@ -12,7 +12,7 @@ from collections.abc import Callable
 from enum import Enum
 
 from ..constants import ExcCodes
-from ..exceptions import ModbusIOException, NoSuchIdException
+from ..exceptions import ModbusIOException
 from ..logging import Log
 from .device import ModbusControlBlock
 from .pdu import DefinePDU, ModbusPdu, PDUexception
@@ -351,10 +351,7 @@ class FramerAscii(FramerBase):
 
     def delimiter(self, dev_id: int) -> bytes:
         """Return delimiter for device, the default if the device does not exist."""
-        try:
-            return self.get_mcb(dev_id).Delimiter
-        except NoSuchIdException:
-            return b"\n"
+        return self.get_mcb(dev_id).Delimiter
 
     def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
@@ -377,7 +374,7 @@ class FramerAscii(FramerBase):
                 Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
                 used_len += 1
                 continue
-            end_marker = b"\r" + self.delimiter(dev_id)
+            end_marker = b"\r" + self.get_mcb(dev_id).Delimiter
             if (end := buffer.find(end_marker)) == -1:
                 Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
                 return used_len, 0, 0, self.EMPTY
@@ -407,7 +404,7 @@ class FramerAscii(FramerBase):
             + b2a_hex(payload)
             + f"{checksum:02x}".encode()
             + b"\r"
-            + self.delimiter(dev_id)
+            + self.get_mcb(dev_id).Delimiter
         ).upper()
         return frame
 

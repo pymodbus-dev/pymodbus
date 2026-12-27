@@ -6,19 +6,15 @@ import asyncio
 import traceback
 from collections.abc import Callable
 from copy import copy
-from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Any, cast
 
 from ..constants import ExcCodes
-from ..exceptions import ModbusIOException, NoSuchIdException
+from ..exceptions import ModbusIOException
 from ..logging import Log
 from ..pdu import (
     ModbusPdu,
-    PDUclearCounters,
     PDUexception,
-    PDUgetCommEventCounter,
-    PDUrestartCommunicationsOption,
 )
 from ..pdu.device import RemoteSendEvent
 from ..transaction.transaction import TransactionManager
@@ -94,14 +90,10 @@ class ServerRequestHandler(TransactionManager):
             self.silence_task = None
         if exc is None:
             Log.debug(
-                "Handler for stream [{}] has been canceled", self.comm_params.comm_name
+                f"Handler for stream [{self.comm_params.comm_name}] has been canceled"
             )
         else:
-            Log.debug(
-                "Client Disconnection {} due to {}",
-                self.comm_params.comm_name,
-                exc,
-            )
+            Log.debug(f"Client Disconnection {self.comm_params.comm_name} due to {exc}")
         self.running = False
 
     def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
@@ -123,39 +115,46 @@ class ServerRequestHandler(TransactionManager):
                     transaction_id=exc.transaction_id,
                 )
                 new_len = exc.used_len
-                self.count_io_exception(exc.dev_id)
-                if not self.is_silent(exc.dev_id):
+                if (dev_ids := self.server.context.get_device_ids(exc.dev_id)) is None:
+                    do_send = not self.server.ignore_missing_devices
+                else:
+                    control = self.server.context.getMCB(dev_ids[0])
+                    control.Counter.BusMessage += 1
+                    control.Counter.DeviceMessage += 1
+                    if control.ListenOnly:
+                        control.Counter.DeviceNoResponse += 1
+                    else:
+                        control.Counter.BusExceptionError += 1
+                    do_send = not control.ListenOnly
+                if do_send:
                     self.server_send(response, addr)
             used_len += new_len
             if self.last_pdu:
-                self.loop.call_soon(
-                    partial(self.handle_later, self.last_pdu, self.last_addr)
+                asyncio.run_coroutine_threadsafe(
+                    self.handle_request(self.last_pdu, self.last_addr), self.loop
                 )
             if not new_len:
                 break
         return used_len
 
-    def handle_later(self, pdu: ModbusPdu, addr: tuple[Any, ...] | None) -> None:
-        """Change sync (async not allowed in call_soon) to async."""
-        asyncio.run_coroutine_threadsafe(self.handle_request(pdu, addr), self.loop)
-
     async def handle_request(
         self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None
     ) -> None:
         """Handle request."""
-        try:
-            if (dev_list := self.server.context.get_device_ids(pdu.dev_id)) is None:
-                raise NoSuchIdException
+        if (dev_list := self.server.context.get_device_ids(pdu.dev_id)) is None:
+            if self.server.ignore_missing_devices:
+                Log.debug("ignoring request for unknown device id: {}", pdu.dev_id)
+                return  # the client will simply timeout waiting for a response
+            Log.error("requested device id does not exist: {}", pdu.dev_id)
+            response = PDUexception(0, pdu.function_code, ExcCodes.GATEWAY_NO_RESPONSE)
+        else:
             if self.server.broadcast_enable and not pdu.dev_id:
-                # if broadcasting then execute on all device contexts,
-                # note response will be ignored
                 for dev_id in dev_list:
                     dev_pdu = copy(pdu)
                     dev_pdu.dev_id = dev_id
                     try:
                         await self.execute_pdu(dev_pdu, dev_id, broadcast=True)
                     except Exception as exc:  # pylint: disable=broad-except
-                        # the other devices must still get the request
                         Log.error(
                             "Device {} unable to fulfill broadcast: {}; {}",
                             dev_id,
@@ -167,20 +166,6 @@ class ServerRequestHandler(TransactionManager):
                 response := await self.execute_pdu(pdu, cast(int, dev_list[0]))
             ) is None:
                 return
-
-        except NoSuchIdException:
-            if self.server.ignore_missing_devices:
-                Log.debug("ignoring request for unknown device id: {}", pdu.dev_id)
-                return  # the client will simply timeout waiting for a response
-            Log.error("requested device id does not exist: {}", pdu.dev_id)
-            response = PDUexception(0, pdu.function_code, ExcCodes.GATEWAY_NO_RESPONSE)
-        except Exception as exc:  # pylint: disable=broad-except  # pragma: no cover
-            Log.error(
-                "Datastore unable to fulfill request: {}; {}",
-                exc,
-                traceback.format_exc(),
-            )
-            response = PDUexception(0, pdu.function_code, ExcCodes.DEVICE_FAILURE)
         response.transaction_id = pdu.transaction_id
         response.dev_id = pdu.dev_id
         self.server_send(response, addr)
@@ -191,19 +176,15 @@ class ServerRequestHandler(TransactionManager):
         """Execute request on its device, None means the device does not answer."""
         control = self.server.context.getMCB(dev_id)
         pdu.control = control
-        was_silent = control.ListenOnly
         control.Counter.BusMessage += 1
         control.Counter.DeviceMessage += 1
+        control.addEvent(RemoteSendEvent())
         response = await pdu.build_response(
             self.server.context.async_getValues, self.server.context.async_setValues
         )
         if broadcast:
             return None
-        # the block decides the answer: a device that was or is silent answers
-        # nothing, neither the request that put it there nor the restart that
-        # took it out. A write never reaches the store, because the request
-        # itself asks the block first (ModbusPdu.store_write_allowed).
-        if was_silent or control.ListenOnly:
+        if control.ListenOnly:
             control.Counter.DeviceNoResponse += 1
             return None
         if isinstance(response, PDUexception):
@@ -212,35 +193,7 @@ class ServerRequestHandler(TransactionManager):
                 control.Counter.DEVICE_BUSY += 1
             elif response.exception_code == ExcCodes.NEGATIVE_ACKNOWLEDGE:
                 control.Counter.DeviceNAK += 1
-            return response
-        if not isinstance(
-            pdu,
-            (
-                PDUclearCounters,
-                PDUgetCommEventCounter,
-                PDUrestartCommunicationsOption,
-            ),
-        ):
-            control.addEvent(RemoteSendEvent())
         return response
-
-    def count_io_exception(self, dev_id: int) -> None:
-        """Count a request the framer could not decode."""
-        if (xdev_id := self.server.context.get_device_ids(dev_id)) is None:
-            return
-        control = self.server.context.getMCB(xdev_id[0])
-        control.Counter.BusMessage += 1
-        control.Counter.DeviceMessage += 1
-        if control.ListenOnly:
-            control.Counter.DeviceNoResponse += 1
-        else:
-            control.Counter.BusExceptionError += 1
-
-    def is_silent(self, dev_id: int) -> bool:
-        """Check if the device is in listen only mode, or missing and ignored."""
-        if (xdev_id := self.server.context.get_device_ids(dev_id)) is None:
-            return self.server.ignore_missing_devices
-        return self.server.context.getMCB(xdev_id[0]).ListenOnly
 
     def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:
         """Send message, a broadcast is never answered."""

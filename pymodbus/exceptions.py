@@ -5,10 +5,7 @@ Custom exceptions to be used in the Modbus code.
 
 __all__ = [
     "ConnectionException",
-    "MessageRegisterException",
     "ModbusIOException",
-    "NoSuchIdException",
-    "NotImplementedException",
     "ParameterException",
 ]
 
@@ -79,25 +76,7 @@ class ParameterException(ModbusException):
     category = "Invalid Parameter"
 
 
-class NoSuchIdException(ModbusException):
-    """Error resulting from making a request to a id that does not exist."""
-
-    category = "No Such id"
-
-
-class NotImplementedException(ModbusException):
-    """Error resulting from not implemented function."""
-
-    category = "Not Implemented"
-
-
 class ConnectionException(ModbusException):
     """Error resulting from a bad connection."""
 
     category = "Connection"
-
-
-class MessageRegisterException(ModbusException):
-    """Error resulting from failing to register a custom message request/response."""
-
-    category = "Error registering message"

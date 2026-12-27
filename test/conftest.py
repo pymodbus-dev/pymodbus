@@ -47,6 +47,7 @@ BASE_PORTS = {
     "TestSimulator": 8600,
     "TestSyncClientLoop": 8700,
     "TestSyncClientLoopUdp": 8750,
+    "TestAsyncClientClose": 8800,
 }
 
 

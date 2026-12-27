@@ -236,8 +236,9 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     ) -> ModbusPdu:
         """Execute requests asynchronously.
 
-        REMARK: this method is identical to sync_execute, apart from the lock, try/except
-                and the wait after a cancel. any changes in either method MUST be mirrored !!!
+        REMARK: this method is identical to sync_execute, apart from the lock, try/except,
+                the wait after a cancel and the check for close() (pdu_send raises in
+                sync_execute). any changes in either method MUST be mirrored !!!
         """
         await self._connect_if_needed()
         async with self._lock:
@@ -248,6 +249,8 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             request.transaction_id = self.getNextTID()
             count_retries = 0
             while count_retries <= self.retries:
+                if self.is_closing:
+                    raise ConnectionException("Client was closed, request stopped")
                 self.recv_buffer = b""
                 self.response_future = asyncio.Future()
                 self.pdu_send(request)

@@ -349,10 +349,6 @@ class FramerAscii(FramerBase):
     MIN_SIZE = 8
     MAX_SIZE = 516
 
-    def delimiter(self, dev_id: int) -> bytes:
-        """Return delimiter for device, the default if the device does not exist."""
-        return self.get_mcb(dev_id).Delimiter
-
     def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         used_len = 0

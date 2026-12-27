@@ -128,6 +128,7 @@ class ModbusServerContext:
                 self.simdevices = [devices.simdevice]
             else:
                 self.old_simulator = True
+        self.dev_ids: list[int] = sorted(self._devices.keys())
         Log.warning(
             "ModbusServerContext is deprecated "
             "and will be removed in v4.\n"
@@ -186,6 +187,12 @@ class ModbusServerContext:
             return await dev.async_OLD_setValues(func_code, address, values)
         return ExcCodes.DEVICE_BUSY
 
-    def device_ids(self) -> list[int]:
-        """Get the configured device ids."""
-        return list(self._devices.keys())
+    def get_device_ids(self, dev_id: int) -> list[int] | None:
+        """Return list of device ids."""
+        if dev_id in self.dev_ids:
+            return [dev_id]
+        if not dev_id:
+            return self.dev_ids
+        if not self.dev_ids[0]:
+            return [self.dev_ids[0]]
+        return None

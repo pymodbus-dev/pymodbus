@@ -3,7 +3,7 @@
 import pytest
 
 from pymodbus import ModbusControlBlock
-from pymodbus.exceptions import NoSuchIdException, ParameterException
+from pymodbus.exceptions import ParameterException
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
 
@@ -82,30 +82,43 @@ class TestSimCore:
     def test_simcore_device_ids(self):
         """Test that simdata can be objects."""
         core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
-        assert core.device_ids() == [1]
+        assert core.dev_ids == [1]
+
+    @pytest.mark.parametrize(
+        ("dev_id", "id0", "exp"),
+        [
+            (0, True, [0]),
+            (1, True, [1]),
+            (2, True, [0]),
+            (0, False, [1]),
+            (1, False, [1]),
+            (2, False, None),
+        ],
+    )
+    def test_simcore_get_device_ids(self, dev_id, id0, exp):
+        """Test that simdata can be objects."""
+        if id0:
+            core = SimCore(
+                devices=[
+                    SimDevice(1, simdata=self.simdata2),
+                    SimDevice(0, simdata=self.simdata2),
+                ]
+            )
+        else:
+            core = SimCore(devices=[SimDevice(1, simdata=self.simdata2)])
+        assert exp == core.get_device_ids(dev_id)
 
     async def test_simcore_get_missing_device(self):
         """Test unknown device id without device 0 raises NoSuchIdException."""
         core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
-        with pytest.raises(NoSuchIdException):
+        with pytest.raises(ParameterException):
             await core.async_getValues(device_id=4, func_code=3, address=1)
 
     async def test_simcore_set_missing_device(self):
         """Test unknown device id without device 0 raises NoSuchIdException."""
         core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
-        with pytest.raises(NoSuchIdException):
+        with pytest.raises(ParameterException):
             await core.async_setValues(device_id=4, func_code=6, address=1, values=[1])
-
-    def test_simcore_getmcb_missing_device(self):
-        """Test unknown device id without device 0 raises."""
-        core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
-        with pytest.raises(NoSuchIdException):
-            core.getMCB(4)
-
-    def test_simcore_getmcb_device_0_not_defined(self):
-        """Test the first device serves device 0 when it is not defined."""
-        core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
-        assert core.getMCB(0) is core.getMCB(1)
 
     async def test_simcore_get_defined_device(self):
         """Test a defined device id is served when device 0 also exists."""

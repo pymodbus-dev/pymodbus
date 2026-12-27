@@ -735,10 +735,10 @@ class ModbusSimulatorServer:
         self, params: dict[str, Any], _range_start: int, _range_stop: int
     ) -> tuple[str | None, str | None]:  # pragma: no cover
         """Set register value."""
-        if not (register := params["register"]):
+        if (register := params["register"]) in {"", None}:
             return "Missing register", None
         register = int(register)
-        if value := params["value"]:
+        if (value := params["value"]) not in {"", None}:
             self.datastore_context.registers[register].value = int(value)
         if bool(params.get("writeable", False)):
             self.datastore_context.registers[register].access = True

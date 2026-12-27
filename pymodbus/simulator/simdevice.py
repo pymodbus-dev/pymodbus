@@ -194,8 +194,9 @@ class SimDevice:
         """Check block entries."""
         if entry.address <= last_address:
             raise TypeError(f"SimData address {entry.address} is overlapping!")
-        end_address = entry.address + len(entry.build_registers(use_bits)) - 1
-        if end_address > 65535:
+        if (
+            end_address := entry.address + len(entry.build_registers(use_bits)) - 1
+        ) > 65535:
             raise TypeError(f"SimData end address {end_address} outside address range")
         return end_address
 

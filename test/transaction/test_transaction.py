@@ -477,7 +477,8 @@ class TestTransaction:
         return resp
 
     @pytest.mark.parametrize(
-        "cases", ["timeout", "resend", "resend_response", "new_id", "new_fc"]
+        "cases",
+        ["timeout", "resend", "resend_response", "resend_cancel", "new_id", "new_fc"],
     )
     async def test_transaction_execute_cancel(self, use_clc, cases):
         """Test next request does not get the response of a cancelled request."""
@@ -524,6 +525,20 @@ class TestTransaction:
                 transact.data_received(transact.framer.buildFrame(resp_org2))
                 assert (await resp).registers == resp_org2.registers
             case "resend_response":  # resend within timeout, response arrives, send
+                resp = asyncio.create_task(transact.execute(False, req_org2))
+                await asyncio.sleep(0.1)
+                assert transport.write.call_count == 1
+                transact.data_received(transact.framer.buildFrame(resp_org))
+                await asyncio.sleep(0.1)
+                assert transport.write.call_count == 2
+                transact.data_received(transact.framer.buildFrame(resp_org2))
+                assert (await resp).registers == resp_org2.registers
+            case "resend_cancel":  # cancel the waiting request, next must still wait
+                resp = asyncio.create_task(transact.execute(False, req_org2))
+                await asyncio.sleep(0.1)
+                resp.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await resp
                 resp = asyncio.create_task(transact.execute(False, req_org2))
                 await asyncio.sleep(0.1)
                 assert transport.write.call_count == 1

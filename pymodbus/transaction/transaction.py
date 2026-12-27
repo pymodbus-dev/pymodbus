@@ -243,9 +243,12 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         await self._connect_if_needed()
         async with self._lock:
             cancel_key = (request.dev_id, request.function_code)
-            if cancelled := self.cancelled_requests.pop(cancel_key, None):
+            if cancelled := self.cancelled_requests.get(cancel_key):
                 late_response, until = cancelled
                 await asyncio.wait([late_response], timeout=until - monotonic())
+                # Not reached if this request is cancelled while it waits, then
+                # the next request has to wait instead.
+                del self.cancelled_requests[cancel_key]
             request.transaction_id = self.getNextTID()
             count_retries = 0
             while count_retries <= self.retries:

@@ -222,6 +222,26 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     count_retries += 1
             raise self._no_response(request)
 
+    def _request_cancelled(
+        self, request: ModbusPdu, transport: asyncio.BaseTransport
+    ) -> None:
+        """Close the connection of a cancelled request, and reconnect automatically."""
+        # Do not close a new connection, made after the request was sent. This
+        # stops the current response_future, so it must be done first.
+        if self.transport is transport:
+            self.connection_lost(ConnectionException("Request cancelled"))
+        # RTU/ASCII responses carry no transaction id, so the next request to
+        # this device with this function code first waits for the response to
+        # this one, it can still arrive after a new connect on a serial line or
+        # via a converter. A response from another device or with another
+        # function code is skipped, so other requests are not delayed.
+        if not request.transaction_id:
+            self.response_future = asyncio.Future()
+            self.cancelled_requests[(request.dev_id, request.function_code)] = (
+                self.response_future,
+                monotonic() + self.comm_params.timeout_connect,
+            )
+
     async def _connect_if_needed(self) -> None:
         """Connect if there is no transport."""
         if not self.transport:
@@ -256,6 +276,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     raise ConnectionException("Client was closed, request stopped")
                 self.recv_buffer = b""
                 self.response_future = asyncio.Future()
+                transport = self.transport
                 self.pdu_send(request)
                 if no_response_expected:
                     return None  # type: ignore[return-value]
@@ -283,17 +304,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
                 except asyncio.exceptions.CancelledError:
-                    # RTU/ASCII responses carry no transaction id, so the next
-                    # request to this device with this function code first
-                    # waits for the response to this one. A response from
-                    # another device or with another function code is skipped,
-                    # so other requests are not delayed.
-                    if not request.transaction_id:
-                        self.response_future = asyncio.Future()
-                        self.cancelled_requests[cancel_key] = (
-                            self.response_future,
-                            monotonic() + self.comm_params.timeout_connect,
-                        )
+                    self._request_cancelled(request, transport)
                     raise
             raise self._no_response(request)
 
@@ -315,7 +326,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def callback_connected(self) -> None:
         """Call when connection is successful."""
         self.count_until_disconnect = self.max_until_disconnect
-        self.next_tid = 0
         self.trace_connect(True)
 
     def callback_disconnected(self, exc: Exception | None) -> None:

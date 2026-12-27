@@ -462,6 +462,14 @@ class TestTransaction:
             assert exc_info.value.dev_id == request.dev_id
             assert exc_info.value.transaction_id == request.transaction_id
 
+    def _reconnect(self, transact, transport):
+        """Check that a cancel closed the connection, and simulate the reconnect."""
+        transport.close.assert_called_once()
+        assert not transact.transport
+        assert transact.reconnect_task
+        transact.reconnect_task.cancel()
+        transact.connection_made(transport)
+
     async def _cancel_send(self, transact, transport, delay_cond, pdu):
         """Create task and wait."""
         writes = transport.write.call_count
@@ -512,6 +520,7 @@ class TestTransaction:
         resp.cancel()
         with pytest.raises(asyncio.CancelledError):
             await resp
+        self._reconnect(transact, transport)
         await asyncio.sleep(0.1)
         match cases:
             case "timeout":  # resend after timeout must be without delay !
@@ -613,6 +622,7 @@ class TestTransaction:
         resp.cancel()
         with pytest.raises(asyncio.CancelledError):
             await resp
+        self._reconnect(transact, transport)
         resp = asyncio.create_task(
             transact.execute(False, request_type(False, dev_id, address=10, count=5))
         )
@@ -627,6 +637,117 @@ class TestTransaction:
         )
         transact.data_received(transact.framer.buildFrame(response))
         assert (await resp).registers == response.registers
+
+    async def test_transaction_execute_cancel_waiting(self, use_clc):
+        """Test cancel of a request that is not sent, does not disturb the other."""
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+        )
+        transport = mock.Mock()
+        transact.connection_made(transport)
+        sent = asyncio.create_task(
+            transact.execute(
+                False, PDUreadHoldingRegisters(True, 1, address=10, count=1)
+            )
+        )
+        waiting = asyncio.create_task(
+            transact.execute(
+                False, PDUreadHoldingRegisters(True, 2, address=10, count=1)
+            )
+        )
+        await asyncio.sleep(0.1)
+        waiting.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+        transport.close.assert_not_called()
+        response = PDUreadHoldingRegisters(False, 1, address=10, registers=[7])
+        transact.data_received(transact.framer.buildFrame(response))
+        assert (await sent).registers == [7]
+        assert transport.write.call_count == 1
+
+    @pytest.mark.parametrize("app_call", ["none", "close", "connect"])
+    async def test_transaction_execute_cancel_connection(self, use_clc, app_call):
+        """Test the connection after a cancel.
+
+        It is made again automatically, but only once if the app also calls
+        connect(), and not at all if the app calls close().
+        """
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+        )
+        new_transport = mock.Mock()
+        new_transport.is_closing.return_value = False
+
+        async def create_connection():
+            """Simulate a new connection."""
+            transact.connection_made(new_transport)
+            return new_transport, transact
+
+        transact.call_create = mock.Mock(side_effect=create_connection)
+        old_transport = mock.Mock()
+        transact.connection_made(old_transport)
+        resp = asyncio.create_task(
+            transact.execute(
+                False, PDUreadHoldingRegisters(True, 1, address=10, count=1)
+            )
+        )
+        await asyncio.sleep(0.1)
+        resp.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await resp
+        old_transport.close.assert_called_once()
+        if app_call == "close":
+            transact.close()
+        elif app_call == "connect":
+            assert await transact.connect()
+        await asyncio.sleep(0.5)
+        if app_call == "close":
+            transact.call_create.assert_not_called()
+            assert not transact.transport
+        else:
+            transact.call_create.assert_called_once()
+            assert transact.transport == new_transport
+        new_transport.close.assert_not_called()
+
+    async def test_transaction_execute_cancel_new_connection(self, use_clc):
+        """Test cancel does not close a connection made after the request was sent."""
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.connection_made(mock.Mock())
+        resp = asyncio.create_task(
+            transact.execute(
+                False, PDUreadHoldingRegisters(True, 1, address=10, count=1)
+            )
+        )
+        await asyncio.sleep(0.1)
+        resp.cancel()
+        transact.close()
+        new_transport = mock.Mock()
+        transact.is_closing = False
+        transact.connection_made(new_transport)
+        with pytest.raises(asyncio.CancelledError):
+            await resp
+        new_transport.close.assert_not_called()
+        assert transact.transport == new_transport
 
     async def test_transaction_receiver(self, use_clc):
         """Test tracers in disconnect."""

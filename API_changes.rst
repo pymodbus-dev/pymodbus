@@ -13,6 +13,8 @@ API changes 3.18.0
   Normal apps only needs to import from pymodbus !!
   doint "import pymodbus.<module>" gives the advances API which are maintained
   PLEASE NEVER import from single files, that is not supported.
+- async client, the connection is closed when a request is cancelled while it waits for the response,
+  and reconnected automatically unless reconnect_delay is 0. Requests raise ConnectionException until it is connected again.
 
 Update to API changes 3.17.0
 ----------------------------

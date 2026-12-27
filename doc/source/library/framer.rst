@@ -1,26 +1,26 @@
 Framer
 ======
 
-pymodbus\.framer\.FramerAscii module
+pymodbus\.pdu\.FramerAscii module
 ------------------------------------------
 
-.. automodule:: pymodbus.framer.FramerAscii
+.. automodule:: pymodbus.pdu.FramerAscii
     :members:
     :undoc-members:
     :show-inheritance:
 
-pymodbus\.framer\.FramerRTU module
+pymodbus\.pdu\.FramerRTU module
 ----------------------------------------
 
-.. automodule:: pymodbus.framer.FramerRTU
+.. automodule:: pymodbus.pdu.FramerRTU
     :members:
     :undoc-members:
     :show-inheritance:
 
-pymodbus\.framer\.FramerSocket module
+pymodbus\.pdu\.FramerSocket module
 -------------------------------------------
 
-.. automodule:: pymodbus.framer.FramerSocket
+.. automodule:: pymodbus.pdu.FramerSocket
     :members:
     :undoc-members:
     :show-inheritance:

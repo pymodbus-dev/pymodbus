@@ -54,33 +54,23 @@ Pymodbus offers clients with transport different protocols and different framers
    * - **protocol**
      - ASCII
      - RTU
-     - RTU_OVER_TCP
      - SOCKET
-     - TLS
    * - SERIAL (RS-485)
      - Yes
      - Yes
-     - No
-     - No
      - No
    * - TCP
      - Yes
      - No
      - Yes
-     - Yes
-     - No
    * - TLS
      - No
      - No
      - No
-     - No
-     - Yes
    * - UDP
      - Yes
      - No
      - Yes
-     - Yes
-     - No
 
 
 Serial (RS-485)
@@ -204,9 +194,7 @@ Logical devices represented by the device is addressed with the :mod:`device_id=
 With **Serial**, the comm port is defined when creating the object.
 The physical devices are addressed with the :mod:`device_id=` parameter.
 
-:mod:`device_id=0` is defined as broadcast in the modbus standard, but pymodbus treats it as a normal device.
-please note :mod:`device_id=0` can only be used to address devices that truly have id=0 ! Using :mod:`device_id=0` to
-address a single device with id not 0 is against the protocol.
+:mod:`device_id=0` is defined as broadcast in the modbus standard, pymodbus clients treats it as a normal device.
 
 If an application is expecting multiple responses to a broadcast request, it must call :mod:`client.execute` and deal with the responses.
 
@@ -217,7 +205,7 @@ in the normal API calls, this will cause the call to return immediately with :mo
 Client response handling
 ------------------------
 
-All simple request calls (mixin) return a unified result independent whether it´s a read, write or diagnostic call.
+All simple request calls (mixin) return a unified result independent whether it is a read, write or diagnostic call.
 
 The application should evaluate the result generically::
 
@@ -307,7 +295,7 @@ Client TLS
     :member-order: bysource
     :show-inheritance:
 
-.. autoclass:: pymodbusi.ModbusTlsClient
+.. autoclass:: pymodbus.ModbusTlsClient
     :members:
     :member-order: bysource
     :show-inheritance:

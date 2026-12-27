@@ -105,6 +105,9 @@ class CommParams:
     max_connections: int = 100
     max_silence: float = 0.0
 
+    # Serial clients (appended to keep existing positional arguments intact)
+    inter_request_delay: float = 0.0
+
     def copy(self: CommParams) -> CommParams:
         """Create a copy."""
         return copy.copy(self)

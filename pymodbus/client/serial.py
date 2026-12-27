@@ -20,6 +20,12 @@ with contextlib.suppress(ImportError):
     import serial
 
 
+def _check_request_delay(delay: float) -> None:
+    """Check the serial device's minimum idle time, in seconds."""
+    if not 0.0 <= delay <= 3600.0:
+        raise ValueError("inter_request_delay must be between 0 and 3600 seconds")
+
+
 class AsyncModbusSerialClient(ModbusBaseClient):
     """**AsyncModbusSerialClient**.
 
@@ -40,6 +46,7 @@ class AsyncModbusSerialClient(ModbusBaseClient):
     :param reconnect_delay_max: Maximum delay when reconnecting, in seconds (use decimals for milliseconds).
     :param timeout: Timeout for connecting and receiving data, in seconds (use decimals for milliseconds).
     :param retries: Max number of retries per request.
+    :param inter_request_delay: Seconds to wait after each attempt before addressing the same device (0 to 3600, default 0).
     :param trace_packet: Called with bytestream received/to be sent
     :param trace_pdu: Called with PDU received/to be sent
     :param trace_connect: Called when connected/disconnected
@@ -81,6 +88,7 @@ class AsyncModbusSerialClient(ModbusBaseClient):
         reconnect_delay_max: float = 300,
         timeout: float = 3,
         retries: int = 3,
+        inter_request_delay: float = 0.0,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
@@ -93,6 +101,7 @@ class AsyncModbusSerialClient(ModbusBaseClient):
             )
         if framer not in [FramerType.ASCII, FramerType.RTU]:
             raise TypeError("Only FramerType RTU/ASCII allowed.")
+        _check_request_delay(inter_request_delay)
         self.comm_params = CommParams(
             comm_type=CommType.SERIAL,
             host=port,
@@ -101,6 +110,7 @@ class AsyncModbusSerialClient(ModbusBaseClient):
             parity=parity,
             stopbits=stopbits,
             handle_local_echo=handle_local_echo,
+            inter_request_delay=inter_request_delay,
             comm_name=name,
             reconnect_delay=reconnect_delay,
             reconnect_delay_max=reconnect_delay_max,
@@ -137,6 +147,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
     :param reconnect_delay_max: Not used in the sync client
     :param timeout: Timeout for connecting and receiving data, in seconds.
     :param retries: Max number of retries per request.
+    :param inter_request_delay: Seconds to wait after each attempt before addressing the same device (0 to 3600, default 0).
     :param trace_packet: Called with bytestream received/to be sent
     :param trace_pdu: Called with PDU received/to be sent
     :param trace_connect: Called when connected/disconnected
@@ -173,6 +184,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
         reconnect_delay_max: float = 300,
         timeout: float = 3,
         retries: int = 3,
+        inter_request_delay: float = 0.0,
         trace_packet: Callable[[bool, bytes], bytes] | None = None,
         trace_pdu: Callable[[bool, ModbusPdu], ModbusPdu] | None = None,
         trace_connect: Callable[[bool], None] | None = None,
@@ -185,6 +197,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             )
         if framer not in [FramerType.ASCII, FramerType.RTU]:
             raise TypeError("Only RTU/ASCII allowed.")
+        _check_request_delay(inter_request_delay)
         self.comm_params = CommParams(
             comm_type=CommType.SERIAL,
             host=port,
@@ -193,6 +206,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             parity=parity,
             stopbits=stopbits,
             handle_local_echo=handle_local_echo,
+            inter_request_delay=inter_request_delay,
             comm_name=name,
             reconnect_delay=reconnect_delay,
             reconnect_delay_max=reconnect_delay_max,

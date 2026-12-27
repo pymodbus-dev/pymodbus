@@ -230,6 +230,33 @@ And in case of read retrieve the data depending on type of request
 
 Remark if using :mod:`no_response_expected=True` rr will always be None.
 
+Serial request spacing
+----------------------
+
+Some serial devices accept a request and return a valid response, but may not
+respond to another request sent immediately afterwards.
+
+Both serial clients accept ``inter_request_delay`` in seconds (0 to 3600).
+The default of ``0.0`` adds no delay. For example::
+
+    client = ModbusSerialClient("/dev/ttyUSB0", baudrate=115200,
+                                inter_request_delay=0.020)
+    with client:
+        temperatures = client.read_input_registers(
+            temperature_address, count=4, device_id=1
+        )
+        diagnostics = client.read_holding_registers(
+            diagnostics_address, count=2, device_id=1
+        )
+
+The second request waits until at least 20 ms after the first response.
+Elapsed idle time counts toward the interval. The same delay applies after
+a timeout (including before a retry) or a send that expects no response.
+
+While an asynchronous client waits, a request to another device can use the
+line. A broadcast (device ID 0) waits for all devices and starts a new interval
+for every device, including previously unused IDs.
+
 Client interface classes
 ------------------------
 

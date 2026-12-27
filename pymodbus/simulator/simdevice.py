@@ -276,6 +276,26 @@ class SimDevice:
         reg_list.append(0)
         return (int(start_address / 16), reg_list, flag_list)
 
+    def build_undefined_bits(self) -> dict[str, list[int]]:
+        """Build registers with the undefined coils / discrete inputs set (non-shared blocks)."""
+        masks: dict[str, list[int]] = {}
+        if not isinstance(self.simdata, tuple):
+            return masks
+        for block_id, simdata in zip(("c", "d"), self.simdata):
+            if not simdata:
+                continue
+            defined = {
+                entry.address + inx
+                for entry in simdata
+                for inx in range(len(entry.build_registers(True)))
+            }
+            start = min(defined) // 16 * 16
+            end = (max(defined) // 16 + 1) * 16
+            masks[block_id] = SimUtils.bitsToRegisters(
+                [address not in defined for address in range(start, end)]
+            )
+        return masks
+
     def build_device(self) -> SimRegs | dict[str, SimRegs]:
         """Check simdata and built runtime structure."""
         self.__check_parameters()

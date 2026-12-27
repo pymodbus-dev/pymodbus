@@ -11,7 +11,6 @@ from typing import Any, cast
 from ..constants import ExcCodes
 from ..pdu import ModbusControlBlock, ModbusDeviceIdentification
 from ..version import __version__ as pymodbus_version
-from .simdata import SimData
 from .simdevice import SimDevice
 from .simutils import DataType, SimUtils
 
@@ -53,8 +52,7 @@ class SimRuntime:
         self.use_bit_addressing = device.use_bit_addressing
         build = device.build_device()
         self.block: dict[str, tuple[int, int, list[int], list[int]]] = {}
-        # Only used with non-shared blocks, where coils/discrete inputs are single bits.
-        self.defined_bits: dict[str, set[int]] = {}
+        self.undefined_bits = device.build_undefined_bits()
         if not isinstance(build, dict):
             self.block["x"] = (
                 build[0],
@@ -65,21 +63,6 @@ class SimRuntime:
             return
         for i in ("c", "d", "h", "i"):
             self.block[i] = (build[i][0], len(build[i][1]), build[i][1], build[i][2])
-        simdata = cast(tuple[list[SimData], ...], device.simdata)
-        self.defined_bits = {
-            block_id: {
-                entry.address + inx
-                for entry in entries
-                for inx in range(len(entry.build_registers(True)))
-            }
-            for block_id, entries in zip(("c", "d"), simdata)
-        }
-
-    def __check_bits(self, block_id: str, address: int, count: int) -> bool:
-        """Check all bits are defined, the flags in a block only cover whole registers."""
-        if not (defined_bits := self.defined_bits.get(block_id)):
-            return True
-        return defined_bits.issuperset(range(address, address + count))
 
     async def __check_block(
         self,
@@ -131,7 +114,11 @@ class SimRuntime:
         reg_count = (bit_offset + count + 15) // 16
         if offset < 0 or offset + reg_count > register_count:
             return ExcCodes.ILLEGAL_ADDRESS
-        if not self.__check_bits(block_id, address, count):
+        if block_id in self.undefined_bits and any(
+            SimUtils.registersToBits(
+                self.undefined_bits[block_id][offset : offset + reg_count]
+            )[bit_offset : bit_offset + count]
+        ):
             return ExcCodes.ILLEGAL_ADDRESS
         if result := await self.__check_block(
             func_code, block_id, address, count, offset, reg_count, values

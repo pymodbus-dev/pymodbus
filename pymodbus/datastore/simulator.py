@@ -613,9 +613,13 @@ class ModbusSimulatorContext:
             if reg.type == CellType.NEXT:
                 return False
 
-            # Handle registers with unknown length
-            if reg.type in (CellType.STRING, CellType.NEXT):
-                return all(
+            # A string continues through its NEXT cells. The first register
+            # beyond the request must not be part of the same string.
+            if reg.type == CellType.STRING:
+                return (
+                    end_address == len(self.registers)
+                    or self.registers[end_address].type != CellType.NEXT
+                ) and all(
                     self.registers[j].type == CellType.NEXT
                     for j in range(i + 1, end_address)
                 )

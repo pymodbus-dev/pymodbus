@@ -442,6 +442,33 @@ class TestDatastoreSimulator:
             assert rc == ExcCodes.ILLEGAL_ADDRESS
             assert [exc_simulator.registers[i].value for i in registers] == before
 
+    async def test_simulator_partial_string_read(self, device):
+        """A read starting at a string must also end on a boundary in strict mode."""
+        device["setup"]["type exception"] = True
+        simulator = ModbusSimulatorContext(device, None)
+        result = await simulator.async_OLD_getValues(FX_READ_REG, 51, 1)
+        assert result == ExcCodes.ILLEGAL_ADDRESS
+        simulator.type_exception = False
+        assert await simulator.async_OLD_getValues(FX_READ_REG, 51, 1) == [0x5374]
+
+    async def test_simulator_string_at_end(self, device):
+        """A complete string can end at the last register."""
+        device["setup"]["type exception"] = True
+        device["string"].append({"addr": [248, 249], "value": "ABCD"})
+        simulator = ModbusSimulatorContext(device, None)
+        result = await simulator.async_OLD_getValues(FX_READ_REG, 248, 2)
+        assert result == [0x4142, 0x4344]
+
+    async def test_simulator_partial_string_write(self, device):
+        """Reject a partial string write before changing any registers."""
+        device["setup"]["type exception"] = True
+        device["write"].append([51, 52])
+        simulator = ModbusSimulatorContext(device, None)
+        before = await simulator.async_OLD_getValues(FX_READ_REG, 51, 2)
+        result = await simulator.async_OLD_setValues(FX_WRITE_REG, 51, [0x4142])
+        assert result == ExcCodes.ILLEGAL_ADDRESS
+        assert await simulator.async_OLD_getValues(FX_READ_REG, 51, 2) == before
+
     async def test_simulator_readwrite_registers(self, simulator):
         """Test that FC23 can read, but not write, a readonly range."""
         context = ModbusServerContext(devices=simulator)

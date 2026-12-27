@@ -176,9 +176,9 @@ Each device is configured in a number of sections, described in detail below
 - "invalid", defines invalid registers and causes a modbus exception when reading and/or writing,
 - "write", defines registers which allow read/write, other registers causes a modbus exception when writing,
 - "bits", defines registers which contain bits (discrete input and coils),
-- "int16", defines registers which contain a 16 bit signed integer,
-- "uint16", defines registers which contain a 16 bit unsigned integer,
-- "uint32", defines sets of registers (2) which contain a 32 bit unsigned integer,
+- "int16" / "uint16", defines registers which contain a 16 bit signed / unsigned integer,
+- "int32" / "uint32", defines sets of registers (2) which contain a 32 bit signed / unsigned integer,
+- "int64" / "uint64", defines sets of registers (4) which contain a 64 bit signed / unsigned integer,
 - "float32", defines sets of registers (2) which contain a 32 bit float,
 - "string", defines sets of registers which contain a string,
 - "repeat", is a special command to copy configuration if a device contains X bay controllers, configure one and use repeat for X-1.
@@ -370,31 +370,8 @@ the value and/or action is inserted into each register defined in "addr".
 
 
 
-Int16 section
-^^^^^^^^^^^^^
-
-Example "int16" configuration:
-
-.. code-block::
-
-    "int16": [
-        5,
-        [6, 7],
-        {"addr": 8, "value": -123},
-        {"addr": 9, "value": 712, "action": "increment"},
-        {"addr": [11, 12], "value": 517, "action": "random"}
-    ],
-
-defines registers which contain a 16 bit signed integer,
-
-Registers can be singulars (first entry) or arrays (second entry),
-furthermore a value and/or a action can be defined,
-the value and/or action is inserted into each register defined in "addr".
-
-
-
-Uint16 section
-^^^^^^^^^^^^^^
+Int16 / Uint16 section
+^^^^^^^^^^^^^^^^^^^^^^
 
 Example "uint16" configuration:
 
@@ -408,7 +385,7 @@ Example "uint16" configuration:
         {"addr": [11, 12], "value": 517, "action": "random"}
     ],
 
-defines registers which contain a 16 bit unsigned integer,
+defines registers which contain a 16 bit unsigned integer ("int16" for a signed integer),
 
 Registers can be singulars (first entry) or arrays (second entry),
 furthermore a value and/or a action can be defined,
@@ -416,8 +393,8 @@ the value and/or action is inserted into each register defined in "addr".
 
 
 
-Uint32 section
-^^^^^^^^^^^^^^
+Int32 / Uint32 section
+^^^^^^^^^^^^^^^^^^^^^^
 
 Example "uint32" configuration:
 
@@ -430,9 +407,31 @@ Example "uint32" configuration:
         {"addr": [14, 15], "value": 500517, "action": "random"}
     ],
 
-defines sets of registers (2) which contain a 32 bit unsigned integer,
+defines sets of registers (2) which contain a 32 bit unsigned integer ("int32" for a signed integer),
 
 Registers can only be arrays in multiples of 2,
+furthermore a value and/or a action can be defined,
+the value and/or action is converted (high/low value) and inserted into each register set defined in "addr".
+
+
+
+Int64 / Uint64 section
+^^^^^^^^^^^^^^^^^^^^^^
+
+Example "uint64" configuration:
+
+.. code-block::
+
+    "uint64": [
+        [4, 7],
+        {"addr": [8, 11], "value": 5000000000},
+        {"addr": [12, 19], "value": 6000000000, "action": "increment"},
+        {"addr": [20, 23], "value": 500517, "action": "random"}
+    ],
+
+defines sets of registers (4) which contain a 64 bit unsigned integer ("int64" for a signed integer),
+
+Registers can only be arrays in multiples of 4,
 furthermore a value and/or a action can be defined,
 the value and/or action is converted (high/low value) and inserted into each register set defined in "addr".
 

@@ -51,17 +51,34 @@ class CellType(enum.IntEnum):
     @classmethod
     def is_int(cls, celltype: CellType) -> bool:
         """Return True if the given cell type represents integer value."""
-        return celltype in [cls.BITS, cls.UINT16, cls.UINT32] or cls.is_signed(celltype)
-
-    @classmethod
-    def is_signed(cls, celltype: CellType) -> bool:
-        """Return True if the given cell type represents signed integer value."""
-        return celltype in [cls.INT16, cls.INT32, cls.INT64]
+        return celltype in [
+            cls.BITS,
+            cls.INT16,
+            cls.UINT16,
+            cls.INT32,
+            cls.UINT32,
+            cls.INT64,
+            cls.UINT64,
+        ]
 
     @classmethod
     def is_64(cls, celltype: CellType) -> bool:
         """Return True if the given cell type represents 64=bit (8 bytes, 4 registers) value."""
         return celltype in [cls.INT64, cls.UINT64, cls.FLOAT64]
+
+
+# struct format and maximum value of the cell types that contain a number.
+NUMBER_TYPES: dict[CellType, tuple[str, int | float]] = {
+    CellType.BITS: (">H", 0xFFFF),
+    CellType.INT16: (">h", 0x7FFF),
+    CellType.UINT16: (">H", 0xFFFF),
+    CellType.INT32: (">i", 0x7FFFFFFF),
+    CellType.UINT32: (">I", 0xFFFFFFFF),
+    CellType.INT64: (">q", 0x7FFFFFFFFFFFFFFF),
+    CellType.UINT64: (">Q", 0xFFFFFFFFFFFFFFFF),
+    CellType.FLOAT32: (">f", float("inf")),
+    CellType.FLOAT64: (">d", float("inf")),
+}
 
 
 @dataclasses.dataclass(repr=False, eq=False)
@@ -185,8 +202,26 @@ class Setup:
                 Label.value: 0,
                 Label.action: None,
             },
+            Label.type_int32: {
+                Label.type: CellType.INT32,
+                Label.next: CellType.NEXT,
+                Label.value: 0,
+                Label.action: None,
+            },
             Label.type_uint32: {
                 Label.type: CellType.UINT32,
+                Label.next: CellType.NEXT,
+                Label.value: 0,
+                Label.action: None,
+            },
+            Label.type_int64: {
+                Label.type: CellType.INT64,
+                Label.next: CellType.NEXT,
+                Label.value: 0,
+                Label.action: None,
+            },
+            Label.type_uint64: {
+                Label.type: CellType.UINT64,
                 Label.next: CellType.NEXT,
                 Label.value: 0,
                 Label.action: None,
@@ -489,13 +524,13 @@ class ModbusSimulatorContext:
                 {"addr": [37, 38], "action": "increment", "value": 0xF1}  --> with action and value
                 {"addr": [37, 38], "action": "increment", "parameters": {"min": 0, "max": 100}}  --> with action with arguments
             ],
-            "int16": [  --> Define int16 (1 register == 2 bytes)
+            "int16" / "uint16": [  --> Define 16 bit integers (1 register == 2 bytes)
                 --> same as type_bits
             ],
-            "uint16": [  --> Define uint16 (1 register == 2 bytes)
+            "int32" / "uint32": [  --> Define 32 bit integers (2 registers == 4 bytes)
                 --> same as type_bits
             ],
-            "uint32": [  --> Define 32 bit integers (2 registers == 4 bytes)
+            "int64" / "uint64": [  --> Define 64 bit integers (4 registers == 8 bytes)
                 --> same as type_bits
             ],
             "float32": [  --> Define 32 bit floats (2 registers == 4 bytes)
@@ -745,7 +780,7 @@ class ModbusSimulatorContext:
         new_values: list[int] = []
         celltype = registers[inx].type
         if maxval is None:
-            maxval = 32767 if celltype == CellType.INT16 else 65535
+            maxval = min(65535, NUMBER_TYPES[celltype][1])
         if CellType.is_int(celltype):
             new_values = cls.build_registers_from_value(
                 random.randint(int(minval), int(maxval)), celltype
@@ -776,9 +811,7 @@ class ModbusSimulatorContext:
             registers[inx : inx + reg_count], celltype
         )
         value += 1
-        if maxval is None and CellType.is_int(celltype):
-            maxval = 2 ** (WORD_SIZE * reg_count - CellType.is_signed(celltype)) - 1
-        if maxval is not None and value > maxval:
+        if value > (NUMBER_TYPES[celltype][1] if maxval is None else maxval):
             value = minval or 0
         if minval is not None and value < minval:
             value = minval
@@ -834,18 +867,11 @@ class ModbusSimulatorContext:
     def build_registers_from_value(
         cls, value: int | float | str, celltype: CellType
     ) -> list[int]:
-        """Build registers from int32, float32 or float64."""
+        """Build registers from a number."""
         reg_count = CellType.register_count(celltype)
         regs = [0] * reg_count
-
-        if CellType.is_int(celltype):
-            value_bytes = int.to_bytes(
-                int(value), reg_count * 2, "big", signed=CellType.is_signed(celltype)
-            )
-        elif CellType.is_64(celltype):
-            value_bytes = struct.pack(">d", value)
-        else:
-            value_bytes = struct.pack(">f", value)
+        number = int(value) if CellType.is_int(celltype) else value
+        value_bytes = struct.pack(NUMBER_TYPES[celltype][0], number)
 
         for i in range(reg_count):
             regs[i] = int.from_bytes(value_bytes[i * 2 : (i * 2) + 2], "big")
@@ -855,7 +881,7 @@ class ModbusSimulatorContext:
     def build_value_from_registers(
         cls, registers: list[Cell] | list[int], celltype: CellType
     ) -> int | float:
-        """Build int32 or float32 value from registers."""
+        """Build a number from registers."""
         value_bytes: bytes = b""
         for i in range(CellType.register_count(celltype)):
             reg = registers[i]
@@ -864,12 +890,5 @@ class ModbusSimulatorContext:
             else:
                 value_bytes += int.to_bytes(reg, 2, "big")
 
-        if CellType.is_int(celltype):
-            value = int.from_bytes(
-                value_bytes, "big", signed=CellType.is_signed(celltype)
-            )
-        elif CellType.is_64(celltype):
-            value = struct.unpack(">d", value_bytes)[0]
-        else:
-            value = struct.unpack(">f", value_bytes)[0]
+        value: int | float = struct.unpack(NUMBER_TYPES[celltype][0], value_bytes)[0]
         return value

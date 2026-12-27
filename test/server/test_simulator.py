@@ -278,6 +278,13 @@ class TestSimulator:
         await simulator_server.run_forever()
         await simulator_server.stop()
 
+    @pytest.mark.parametrize("only_object", [True])
+    async def test_simulator_server_add_all(self, simulator_server):
+        """Test Add without a range lists all registers, register 0 included."""
+        simulator_server.action_add({}, -1, -1)
+        count = simulator_server.datastore_context.register_count
+        assert simulator_server.register_filter == list(range(count))
+
     async def test_simulator_server_end_to_end(self, simulator_server, use_port):
         """Test simulator server end to end."""
         client = AsyncModbusTcpClient(NULLMODEM_HOST, port=use_port)

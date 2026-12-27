@@ -7,10 +7,11 @@ import pytest
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusIOException
-from pymodbus.pdu import PDUexception, PDUreadHoldingRegisters
+from pymodbus.pdu import PDUexception, PDUreadHoldingRegisters, pdu_diag
 from pymodbus.pdu.device import (
     CommunicationRestartEvent,
     EnteredListenModeEvent,
+    ModbusControlBlock,
 )
 from pymodbus.pdu.pdu_diag import (
     PDUreturnBusExceptionErrorCount,
@@ -203,3 +204,45 @@ async def test_broadcast_and_undecoded_requests():
         writer.close()
         await server.shutdown()
         task.cancel()
+
+
+@pytest.mark.parametrize(
+    ("pdu_class", "counter"),
+    [
+        (pdu_diag.PDUreturnBusMessageCount, "BusMessage"),
+        (pdu_diag.PDUreturnBusCommunicationErrorCount, "BusCommunicationError"),
+        (pdu_diag.PDUreturnBusExceptionErrorCount, "BusExceptionError"),
+        (pdu_diag.PDUreturnDeviceMessageCount, "DeviceMessage"),
+        (pdu_diag.PDUreturnDeviceNoResponseCount, "DeviceNoResponse"),
+        (pdu_diag.PDUreturnDeviceNAKCount, "DeviceNAK"),
+        (pdu_diag.PDUreturnDeviceBusyCount, "DEVICE_BUSY"),
+        (pdu_diag.PDUreturnDeviceBusCharacterOverrunCount, "BusCharacterOverrun"),
+        (pdu_diag.PDUreturnIopOverrunCount, "BusCharacterOverrun"),
+    ],
+)
+async def test_counter_restarts_from_0(pdu_class, counter):
+    """A counter restarts from 0 after 65535 and is still answered."""
+    request = pdu_class(True, 1)
+    request.control = ModbusControlBlock()
+    setattr(request.control.Counter, counter, 0xFFFF)
+    response = await request.build_response(None, None)
+    assert response.message == b"\xff\xff"
+    request.control.Counter.update({counter: 1})
+    assert not getattr(request.control.Counter, counter)
+    response = await request.build_response(None, None)
+    assert response.message == b"\x00\x00"
+
+
+async def test_comm_event_counters_restart_from_0():
+    """FC11 and FC12 are still answered after 65535 events and messages."""
+    control = ModbusControlBlock()
+    control.Counter.Event = 0x10001
+    control.Counter.BusMessage = 0x10002
+    event_counter = PDUgetCommEventCounter(True, 1)
+    event_counter.control = control
+    response = await event_counter.build_response(None, None)  # type: ignore[arg-type]
+    assert response.to_bytes() == b"\x01\x0b\x00\x00\x00\x01"
+    event_log = PDUgetCommEventLog(True, 1)
+    event_log.control = control
+    response = await event_log.build_response(None, None)  # type: ignore[arg-type]
+    assert response.to_bytes() == b"\x01\x0c\x06\x00\x00\x00\x01\x00\x02"

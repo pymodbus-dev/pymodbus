@@ -68,8 +68,7 @@ jobs:
         if: matrix.run_doc == true
         run: |
           source .venv/bin/activate
-          cd doc
-          ./build_html
+          ./generate_doc.sh
         # this won't work on Windows, but we run_doc == False on Windows
 
       - name: pylint

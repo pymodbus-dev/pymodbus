@@ -163,19 +163,26 @@ class TestSimDevice:
                     SimData(2, values=125, datatype=DataType.REGISTERS),
                     SimData(1, values=123, datatype=DataType.REGISTERS),
                 ],
-                (1, [123, 125, 0], [DataType.INT16, DataType.INT16, DataType.INVALID]),
+                (
+                    1,
+                    [123, 125, 0],
+                    [DataType.INT16, DataType.INT16, DataType.REGISTERS],
+                ),
             ),
             (
                 [SimData(1, values=123, readonly=True, datatype=DataType.INT16)],
                 (
                     1,
                     [123, 0],
-                    [DataType.INT16 | SimUtils.RunTimeFlag_READONLY, DataType.INVALID],
+                    [
+                        DataType.INT16 | SimUtils.RunTimeFlag_READONLY,
+                        DataType.REGISTERS,
+                    ],
                 ),
             ),
             (
                 [SimData(1, values="ABC", datatype=DataType.STRING)],
-                (1, [0x4142, 0x4300, 0], [DataType.STRING, 0, DataType.INVALID]),
+                (1, [0x4142, 0x4300, 0], [DataType.STRING, 0, DataType.REGISTERS]),
             ),
             (
                 [
@@ -185,16 +192,16 @@ class TestSimDevice:
                 (
                     1,
                     [0x4142, 0x4300, 0x4142, 0x4300, 0],
-                    [DataType.STRING, 0, DataType.STRING, 0, DataType.INVALID],
+                    [DataType.STRING, 0, DataType.STRING, 0, DataType.REGISTERS],
                 ),
             ),
             (
                 [SimData(0, values=0xFFFF, datatype=DataType.BITS)],
-                (0, [65535, 0], [DataType.BITS, DataType.INVALID]),
+                (0, [65535, 0], [DataType.BITS, DataType.REGISTERS]),
             ),
             (
                 [SimData(0, values=[0xFFFF, 0xFFFF], datatype=DataType.BITS)],
-                (0, [65535, 65535, 0], [DataType.BITS, 0, DataType.INVALID]),
+                (0, [65535, 65535, 0], [DataType.BITS, 0, DataType.REGISTERS]),
             ),
             (
                 [
@@ -204,7 +211,7 @@ class TestSimDevice:
                         datatype=DataType.BITS,
                     )
                 ],
-                (0, [3, 0], [DataType.BITS, DataType.INVALID]),
+                (0, [3, 0], [DataType.BITS, DataType.REGISTERS]),
             ),
             (
                 [
@@ -214,7 +221,7 @@ class TestSimDevice:
                         datatype=DataType.BITS,
                     )
                 ],
-                (0, [33027, 0], [DataType.BITS, DataType.INVALID]),
+                (0, [33027, 0], [DataType.BITS, DataType.REGISTERS]),
             ),
             (
                 [
@@ -226,9 +233,9 @@ class TestSimDevice:
                     [123, 0, 456, 0],
                     [
                         DataType.INT16,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                         DataType.INT16,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
@@ -242,25 +249,25 @@ class TestSimDevice:
                     [123, 0, 456, 0],
                     [
                         DataType.REGISTERS,
-                        DataType.INVALID,
                         DataType.REGISTERS,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
             (
                 [
-                    SimData(1, datatype=DataType.INVALID),
-                    SimData(3, datatype=DataType.INVALID),
+                    SimData(1, datatype=DataType.REGISTERS),
+                    SimData(3, datatype=DataType.REGISTERS),
                 ],
                 (
                     1,
                     [0, 0, 0, 0],
                     [
-                        DataType.INVALID,
-                        DataType.INVALID,
-                        DataType.INVALID,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
+                        DataType.REGISTERS,
+                        DataType.REGISTERS,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
@@ -275,10 +282,10 @@ class TestSimDevice:
                     [
                         DataType.INT32,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                         DataType.INT32,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
@@ -290,7 +297,7 @@ class TestSimDevice:
                 (
                     0,
                     [0, 123, 0, 456, 0],
-                    [DataType.INT32, 0, DataType.INT32, 0, DataType.INVALID],
+                    [DataType.INT32, 0, DataType.INT32, 0, DataType.REGISTERS],
                 ),
             ),
             (
@@ -304,10 +311,10 @@ class TestSimDevice:
                     [
                         DataType.UINT32,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                         DataType.UINT32,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
@@ -322,10 +329,10 @@ class TestSimDevice:
                     [
                         DataType.FLOAT32,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                         DataType.FLOAT32,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
@@ -353,12 +360,12 @@ class TestSimDevice:
                         0,
                         0,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                         DataType.INT64,
                         0,
                         0,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
@@ -386,12 +393,12 @@ class TestSimDevice:
                         0,
                         0,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                         DataType.UINT64,
                         0,
                         0,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
@@ -419,12 +426,12 @@ class TestSimDevice:
                         0,
                         0,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                         DataType.FLOAT64,
                         0,
                         0,
                         0,
-                        DataType.INVALID,
+                        DataType.REGISTERS,
                     ],
                 ),
             ),
@@ -446,10 +453,10 @@ class TestSimDevice:
             [SimData(0, values=123, datatype=DataType.INT16)],
         )
         result = {
-            "c": (0, [123, 0], [DataType.BITS, DataType.INVALID]),
-            "d": (0, [123, 0], [DataType.BITS, DataType.INVALID]),
-            "h": (0, [123, 0], [DataType.INT16, DataType.INVALID]),
-            "i": (0, [123, 0], [DataType.INT16, DataType.INVALID]),
+            "c": (0, [123, 0], [DataType.BITS, DataType.REGISTERS]),
+            "d": (0, [123, 0], [DataType.BITS, DataType.REGISTERS]),
+            "h": (0, [123, 0], [DataType.INT16, DataType.REGISTERS]),
+            "i": (0, [123, 0], [DataType.INT16, DataType.REGISTERS]),
         }
         sd = SimDevice(id=1, simdata=block)
         lists = sd.build_device()
@@ -498,15 +505,15 @@ class TestSimDevice:
             "c": (
                 addr,
                 registers,
-                [DataType.BITS] + [0] * reg_len + [DataType.INVALID],
+                [DataType.BITS] + [0] * reg_len + [DataType.REGISTERS],
             ),
             "d": (
                 addr,
                 registers,
-                [DataType.BITS] + [0] * reg_len + [DataType.INVALID],
+                [DataType.BITS] + [0] * reg_len + [DataType.REGISTERS],
             ),
-            "h": (addr, [123, 0], [DataType.INT16, DataType.INVALID]),
-            "i": (addr, [123, 0], [DataType.INT16, DataType.INVALID]),
+            "h": (addr, [123, 0], [DataType.INT16, DataType.REGISTERS]),
+            "i": (addr, [123, 0], [DataType.INT16, DataType.REGISTERS]),
         }
         lists = cast(dict[str, SimRegs], sd.build_device())
         assert lists == result
@@ -531,7 +538,7 @@ class TestSimDevice:
         result = (
             1,
             regs * count * data_count + [0],
-            flags * count * data_count + [DataType.INVALID],
+            flags * count * data_count + [DataType.REGISTERS],
         )
         assert lists == result
 
@@ -599,23 +606,23 @@ class TestSimDevice:
     @pytest.mark.parametrize(
         ("block", "result"),
         [
-            ([], (0, [0], [DataType.INVALID])),
+            ([], (0, [0], [DataType.REGISTERS])),
             (
                 ([], [], [], []),
                 {
-                    "c": (0, [0], [DataType.INVALID]),
-                    "d": (0, [0], [DataType.INVALID]),
-                    "h": (0, [0], [DataType.INVALID]),
-                    "i": (0, [0], [DataType.INVALID]),
+                    "c": (0, [0], [DataType.REGISTERS]),
+                    "d": (0, [0], [DataType.REGISTERS]),
+                    "h": (0, [0], [DataType.REGISTERS]),
+                    "i": (0, [0], [DataType.REGISTERS]),
                 },
             ),
             (
                 ([], [], [SimData(0, values=7, datatype=DataType.REGISTERS)], []),
                 {
-                    "c": (0, [0], [DataType.INVALID]),
-                    "d": (0, [0], [DataType.INVALID]),
-                    "h": (0, [7, 0], [DataType.REGISTERS, DataType.INVALID]),
-                    "i": (0, [0], [DataType.INVALID]),
+                    "c": (0, [0], [DataType.REGISTERS]),
+                    "d": (0, [0], [DataType.REGISTERS]),
+                    "h": (0, [7, 0], [DataType.REGISTERS, DataType.REGISTERS]),
+                    "i": (0, [0], [DataType.REGISTERS]),
                 },
             ),
         ],
@@ -638,5 +645,180 @@ class TestSimDevice:
         assert sd.build_device() == (
             100,
             [0xFFFF] * reg_count + [7, 0],
-            [DataType.BITS] * reg_count + [DataType.REGISTERS, DataType.INVALID],
+            [DataType.BITS] * reg_count + [DataType.REGISTERS, DataType.REGISTERS],
         )
+
+
+class TestSimDataInDevice:
+    """Test SimData builder methods."""
+
+    @pytest.mark.parametrize(
+        ("value", "value_type"),
+        [
+            (-32768, DataType.INT16),
+            (65535, DataType.UINT16),
+            (2**63 - 1, DataType.INT64),
+            (2**64 - 1, DataType.UINT64),
+            (65535, DataType.BITS),
+            (3.4028234663852886e38, DataType.FLOAT32),
+            (1e300, DataType.FLOAT64),
+            (float("inf"), DataType.FLOAT32),
+        ],
+    )
+    def test_simdata_value_range_limit(self, value, value_type):
+        """Test simdata value at the limit of the datatype."""
+        simdata = SimData(0, values=value, datatype=value_type)
+        SimDevice.simdata_build_registers(simdata, False)
+
+    @pytest.mark.parametrize(("values"), [1, [1, 2]])
+    def test_simdata_value_invalid(self, values):
+        """Test invalid."""
+        with pytest.raises(TypeError):
+            SimData(0, values=values, datatype=DataType.REGISTERS)
+
+    @pytest.mark.parametrize(
+        ("value", "value_type", "regs"),
+        [
+            (27123, DataType.INT16, [27123]),
+            (-27123, DataType.INT16, [0x960D]),
+            ([-27123, 27123], DataType.INT16, [0x960D, 0x69F3]),
+            ([32145678, -32145678], DataType.INT32, [0x01EA, 0x810E, 0xFE15, 0x7EF2]),
+            (27123, DataType.REGISTERS, [0x69F3]),
+            (-27124, DataType.INT16, [0x960C]),
+            (27123, DataType.UINT16, [0x69F3]),
+            (-32145678, DataType.INT32, [0xFE15, 0x7EF2]),
+            (32145678, DataType.UINT32, [0x01EA, 0x810E]),
+            (-1234567890123456789, DataType.INT64, [0xEEDD, 0xEF0B, 0x8216, 0x7EEB]),
+            (1234567890123456789, DataType.UINT64, [0x1122, 0x10F4, 0x7DE9, 0x8115]),
+            (27123.5, DataType.FLOAT32, [0x46D3, 0xE700]),
+            (3.141592, DataType.FLOAT32, [0x4049, 0x0FD8]),
+            (-3.141592, DataType.FLOAT32, [0xC049, 0x0FD8]),
+            (27123.5, DataType.FLOAT64, [0x40DA, 0x7CE0, 0x0000, 0x0000]),
+            (3.14159265358979, DataType.FLOAT64, [0x4009, 0x21FB, 0x5444, 0x2D11]),
+            (-3.14159265358979, DataType.FLOAT64, [0xC009, 0x21FB, 0x5444, 0x2D11]),
+            (0x0100, DataType.BITS, [256]),
+            (123, DataType.BITS, [123]),
+            ([123], DataType.BITS, [123]),
+            ([0x0100, 0x0001], DataType.BITS, [256, 1]),
+            ([True] + [False] * 15, DataType.BITS, [1]),
+            ([True] + [False] * 8 + [True] + [False] * 6, DataType.BITS, [513]),
+            (
+                [True] + [False] * 15 + [False] * 8 + [True] + [False] * 7,
+                DataType.BITS,
+                [1, 256],
+            ),
+        ],
+    )
+    def test_simdata_build_registers(self, value, value_type, regs):
+        """Test simdata value."""
+        sd = SimData(0, values=value, datatype=value_type)
+        build_regs = SimDevice.simdata_build_registers(sd, False)
+        assert build_regs == regs
+
+    @pytest.mark.parametrize(
+        ("value", "code", "expect"),
+        [
+            ("ABC", "utf-8", [0x4142, 0x4300]),
+            ("abcdÇ", "utf-8", [0x6162, 0x6364, 0xC387]),
+            ("abcdÇ", "cp437", [0x6162, 0x6364, 0x8000]),
+            (["ABC", "DEFG"], "utf-8", [0x4142, 0x4300, 0x4445, 0x4647]),
+        ],
+    )
+    def test_simdata_build_string(self, value, code, expect):
+        """Test simdata value."""
+        sd = SimData(0, values=value, datatype=DataType.STRING, string_encoding=code)
+        build_regs = SimDevice.simdata_build_registers(sd, False)
+        assert build_regs == expect
+
+    @pytest.mark.parametrize(
+        ("value", "regs"),
+        [
+            ([True, False, True], [True, False, True]),
+            (
+                [True] + [False] * 14 + [True, False],
+                [True] + [False] * 14 + [True, False],
+            ),
+            (0x0001, [True] + [False] * 15),
+            (0x0100, [False] * 8 + [True] + [False] * 7),
+            ([256, 1], [False] * 8 + [True] + [False] * 7 + [True] + [False] * 15),
+        ],
+    )
+    def test_simdata_build_bit_block(self, value, regs):
+        """Test simdata value."""
+        sd = SimData(11, values=value, datatype=DataType.BITS)
+        build_regs = SimDevice.simdata_build_registers(sd, True)
+        assert build_regs == regs
+
+    @pytest.mark.parametrize("readonly", [False, True])
+    @pytest.mark.parametrize(
+        ("datatype", "value"),
+        [(DataType.INT16, 1), (DataType.FLOAT32, 1.5), (DataType.STRING, "A")],
+    )
+    def test_simdata_build_flags(self, datatype, value, readonly):
+        """Test simdata runtime flags."""
+        sd = SimData(0, values=value, datatype=datatype, readonly=readonly)
+        flags = SimDevice.simdata_build_flags(sd)
+        assert flags & SimUtils.RunTimeFlag_TYPE == datatype
+        assert bool(flags & SimUtils.RunTimeFlag_READONLY) == readonly
+
+    def test_simdata_build_updated_simdata(self):
+        """Test simdata value."""
+        sd = SimData(0, values="ABC", datatype=DataType.STRING)
+        build_regs = SimDevice.simdata_build_registers(sd, False)
+        assert build_regs == [0x4142, 0x4300]
+        sd.values = "ABCDEF"
+        build_regs = SimDevice.simdata_build_registers(sd, False)
+        assert build_regs == [0x4142, 0x4344, 0x4546]
+
+        sd.values = 123
+        with pytest.raises(TypeError):
+            SimDevice.simdata_build_registers(sd, False)
+        sd = SimData(0, values=[True, True], datatype=DataType.BITS)
+        with pytest.raises(TypeError):
+            SimDevice.simdata_build_registers(sd, False)
+
+    @pytest.mark.parametrize("count", range(1, 4))
+    @pytest.mark.parametrize(
+        ("value", "datatype", "regs"),
+        [
+            ("ABCD", DataType.STRING, [0x4142, 0x4344]),
+            (["AB", "CD"], DataType.STRING, [0x4142, 0x4344]),
+            ([True] * 16, DataType.BITS, [0xFFFF]),
+            (7, DataType.INT16, [7]),
+            (7, DataType.INT32, [0, 7]),
+            ([3, 2], DataType.REGISTERS, [3, 2]),
+        ],
+    )
+    def test_simdata_build_count(self, count, value, datatype, regs):
+        """Test build_registers() returns all registers, count= included."""
+        sd = SimData(0, count=count, values=value, datatype=datatype)
+        assert SimDevice.simdata_build_registers(sd, False) == regs * count
+
+    @pytest.mark.parametrize("count", range(1, 4))
+    def test_simdata_build_count_bit_block(self, count):
+        """Test build_registers() with block bits and count=."""
+        sd = SimData(0, count=count, values=[True, False], datatype=DataType.BITS)
+        assert SimDevice.simdata_build_registers(sd, True) == [True, False] * count
+
+    @pytest.mark.parametrize(
+        ("count", "value", "regs"),
+        [
+            (16, True, [0xFFFF]),
+            (16, False, [0]),
+            (32, True, [0xFFFF, 0xFFFF]),
+            (8, [True, False], [0x5555]),
+            (2, [True] + [False] * 7, [0x0101]),
+            (2, [True] + [False] * 23, [0x0001, 0x0100, 0x0000]),
+        ],
+    )
+    def test_simdata_build_count_bit_shared(self, count, value, regs):
+        """Test build_registers() with shared bits and count=."""
+        sd = SimData(0, count=count, values=value, datatype=DataType.BITS)
+        assert SimDevice.simdata_build_registers(sd, False) == regs
+
+    @pytest.mark.parametrize("count", [1, 15, 17])
+    def test_simdata_build_count_bit_shared_illegal(self, count):
+        """Test build_registers() with shared bits, not filling the registers."""
+        sd = SimData(0, count=count, values=True, datatype=DataType.BITS)
+        with pytest.raises(TypeError, match="multiple of 16"):
+            SimDevice.simdata_build_registers(sd, False)

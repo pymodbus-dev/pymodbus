@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import struct
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import TypeAlias, cast
@@ -98,6 +99,12 @@ class SimDevice:
     #:    read_coils(200*16, count=16) returns [True] + [False] * 15
     use_bit_addressing: bool | None = None
 
+    #: Define what to do with non defined adresses between SimData
+    #: 
+    #: False, means a TypeError is raised, when a missing address is detected
+    #: True, means missing addresses are padded as invalid
+    pad_not_defined_address: bool = False
+    
     #: Function to call when registers are being accessed.
     #:
     #: **Example function:**
@@ -208,7 +215,9 @@ class SimDevice:
         if entry.address <= last_address:
             raise TypeError(f"SimData address {entry.address} is overlapping!")
         if (
-            end_address := entry.address + len(entry.build_registers(use_bits)) - 1
+            end_address := entry.address
+            + len(self.simdata_build_registers(entry, use_bits))
+            - 1
         ) > 65535:
             raise TypeError(f"SimData end address {end_address} outside address range")
         return end_address
@@ -238,8 +247,8 @@ class SimDevice:
         use_bits: bool,
     ) -> None:
         """Build registers for single SimData."""
-        flag_normal = simdata.build_flags()
-        blocks_regs = simdata.build_registers(use_bits)
+        flag_normal = self.simdata_build_flags(simdata)
+        blocks_regs = self.simdata_build_registers(simdata, use_bits)
         # BITS can have less than 1 register for each count
         one_count = max(1, len(blocks_regs) // simdata.count)
         for inx, register in enumerate(blocks_regs):
@@ -252,25 +261,25 @@ class SimDevice:
     def __create_block(self, simdata: list[SimData]) -> SimRegs:
         """Create registers for device."""
         if not simdata:
-            return (0, [0], [DataType.INVALID])
+            return (0, [0], [DataType.REGISTERS])
         flag_list: list[int] = []
         reg_list: list[int] = []
         start_address = simdata[0].address
         for entry in simdata:
             next_address = start_address + len(reg_list)
             while next_address < entry.address:
-                flag_list.append(DataType.INVALID)
+                flag_list.append(DataType.REGISTERS)
                 reg_list.append(0)
                 next_address += 1
             self.__create_simdata(entry, flag_list, reg_list, False)
-        flag_list.append(DataType.INVALID)
+        flag_list.append(DataType.REGISTERS)
         reg_list.append(0)
         return (start_address, reg_list, flag_list)
 
     def __create_block_bits(self, simdata: list[SimData]) -> SimRegs:
         """Create registers for device."""
         if not simdata:
-            return (0, [0], [DataType.INVALID])
+            return (0, [0], [DataType.REGISTERS])
         bit_list: list[bool] = []
         start_address = simdata[0].address
         if offset := start_address % 16:
@@ -280,13 +289,13 @@ class SimDevice:
             if (next_address := start_address + len(bit_list)) < entry.address:
                 bit_list.extend([False] * (entry.address - next_address))
                 next_address = start_address + len(bit_list)
-            entry_bits = entry.build_registers(True)
+            entry_bits = self.simdata_build_registers(entry, True)
             bit_list.extend(cast(list[bool], entry_bits))
         if remains := len(bit_list) % 16:
             bit_list.extend([False] * (16 - remains))
 
         flag_list: list[int] = (
-            [DataType.BITS] + [0] * (int(len(bit_list) / 16) - 1) + [DataType.INVALID]
+            [DataType.BITS] + [0] * (int(len(bit_list) / 16) - 1) + [DataType.REGISTERS]
         )
         bit_list.extend([False] * (len(bit_list) % 16))
         reg_list = SimUtils.bitsToRegisters(bit_list)
@@ -304,7 +313,7 @@ class SimDevice:
             defined = {
                 entry.address + inx
                 for entry in simdata
-                for inx in range(len(entry.build_registers(True)))
+                for inx in range(len(self.simdata_build_registers(entry, True)))
             }
             start = min(defined) // 16 * 16
             end = (max(defined) // 16 + 1) * 16
@@ -333,3 +342,67 @@ class SimDevice:
             else:
                 b[convert[i]] = self.__create_block(x_simdata)
         return b
+
+    @staticmethod
+    def simdata_build_registers_bits_block(sd: SimData) -> list[bool]:
+        """Convert values= to registers from bits (1 bit in each register)."""
+        x_values = sd.values if isinstance(sd.values, list) else [sd.values]
+        if isinstance(x_values[0], bool):
+            return cast(list[bool], x_values)
+        return SimUtils.registersToBits(cast(list[int], x_values))
+
+    @staticmethod
+    def simdata_build_registers_bits_shared(sd: SimData) -> list[int]:
+        """Convert values= to registers from bits (16 bits in each register)."""
+        x_values = (
+            sd.values if isinstance(sd.values, list) else [sd.values]
+        ) * sd.count
+        if not isinstance(x_values[0], bool):
+            return cast(list[int], x_values)
+        if len(x_values) % 16:
+            raise TypeError(
+                f"SimData address={sd.address} values= * count= must be a multiple of 16"
+            )
+        return SimUtils.bitsToRegisters(cast(list[bool], x_values))
+
+    @staticmethod
+    def simdata_build_registers_string(sd: SimData) -> list[int]:
+        """Convert values= to registers from string(s)."""
+        x_values = sd.values if isinstance(sd.values, list) else [sd.values]
+        blocks_regs: list[int] = []
+        for value in x_values:
+            bytes_string = cast(str, value).encode(sd.string_encoding)
+            regs = SimUtils.bytesToRegisters(bytes_string)
+            blocks_regs.extend(regs)
+        return blocks_regs
+
+    @staticmethod
+    def simdata_build_flags(sd: SimData) -> int:
+        """Create the runtime flags (datatype, readonly) of the registers."""
+        flags: int = sd.datatype
+        if sd.readonly:
+            flags |= SimUtils.RunTimeFlag_READONLY
+        return flags
+
+    @staticmethod
+    def simdata_build_registers(
+        sd: SimData, block_bits: bool
+    ) -> list[int] | list[bool]:
+        """Convert values= to registers."""
+        if sd.datatype == DataType.STRING:
+            return SimDevice.simdata_build_registers_string(sd) * sd.count
+        if block_bits:
+            return SimDevice.simdata_build_registers_bits_block(sd) * sd.count
+        if sd.datatype == DataType.BITS:
+            return SimDevice.simdata_build_registers_bits_shared(sd)
+
+        x_values = sd.values if isinstance(sd.values, list) else [sd.values]
+        _x_datatype, x_struct, _x_len = SimUtils.DATATYPE_STRUCT[sd.datatype]
+        blocks_regs: list[int] = []
+        for v in x_values:
+            byte_list = struct.pack(f">{x_struct}", v)
+            blocks_regs.extend(SimUtils.bytesToRegisters(byte_list))
+        return blocks_regs * sd.count
+
+    @staticmethod
+    def simdata_build_non_shared_bits()

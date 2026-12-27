@@ -13,7 +13,7 @@ from ..logging import Log
 from ..pdu import ModbusControlBlock, ModbusDeviceIdentification
 from ..version import __version__ as pymodbus_version
 from .simdevice import SimDevice
-from .simutils import DataType, SimUtils
+from .simutils import SimUtils
 
 
 class SimRuntime:
@@ -79,7 +79,7 @@ class SimRuntime:
         start_address, _, registers, flags = self.block[block_id]
         for i in range(reg_count):
             addr = offset + i
-            if flags[addr] & SimUtils.RunTimeFlag_TYPE == DataType.INVALID:
+            if flags[addr] & SimUtils.RunTimeFlag_INVALID:
                 return ExcCodes.ILLEGAL_ADDRESS
             if values:
                 if flags[addr] & SimUtils.RunTimeFlag_READONLY:

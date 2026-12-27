@@ -51,7 +51,12 @@ class CellType(enum.IntEnum):
     @classmethod
     def is_int(cls, celltype: CellType) -> bool:
         """Return True if the given cell type represents integer value."""
-        return celltype in [cls.BITS, cls.UINT16, cls.UINT32]
+        return celltype in [cls.BITS, cls.UINT16, cls.UINT32] or cls.is_signed(celltype)
+
+    @classmethod
+    def is_signed(cls, celltype: CellType) -> bool:
+        """Return True if the given cell type represents signed integer value."""
+        return celltype in [cls.INT16, cls.INT32, cls.INT64]
 
     @classmethod
     def is_64(cls, celltype: CellType) -> bool:
@@ -169,7 +174,7 @@ class Setup:
                 Label.action: None,
             },
             Label.type_int16: {
-                Label.type: CellType.UINT16,
+                Label.type: CellType.INT16,
                 Label.next: None,
                 Label.value: 0,
                 Label.action: None,
@@ -484,6 +489,9 @@ class ModbusSimulatorContext:
                 {"addr": [37, 38], "action": "increment", "value": 0xF1}  --> with action and value
                 {"addr": [37, 38], "action": "increment", "parameters": {"min": 0, "max": 100}}  --> with action with arguments
             ],
+            "int16": [  --> Define int16 (1 register == 2 bytes)
+                --> same as type_bits
+            ],
             "uint16": [  --> Define uint16 (1 register == 2 bytes)
                 --> same as type_bits
             ],
@@ -728,7 +736,7 @@ class ModbusSimulatorContext:
         registers: list[Cell],
         inx: int,
         minval: int | float = 1,
-        maxval: int | float = 65535,
+        maxval: int | float | None = None,
     ) -> None:
         """Update with random value.
 
@@ -736,6 +744,8 @@ class ModbusSimulatorContext:
         """
         new_values: list[int] = []
         celltype = registers[inx].type
+        if maxval is None:
+            maxval = 32767 if celltype == CellType.INT16 else 65535
         if CellType.is_int(celltype):
             new_values = cls.build_registers_from_value(
                 random.randint(int(minval), int(maxval)), celltype
@@ -767,7 +777,7 @@ class ModbusSimulatorContext:
         )
         value += 1
         if maxval is None and CellType.is_int(celltype):
-            maxval = 2 ** (WORD_SIZE * reg_count) - 1
+            maxval = 2 ** (WORD_SIZE * reg_count - CellType.is_signed(celltype)) - 1
         if maxval is not None and value > maxval:
             value = minval or 0
         if minval is not None and value < minval:
@@ -829,7 +839,9 @@ class ModbusSimulatorContext:
         regs = [0] * reg_count
 
         if CellType.is_int(celltype):
-            value_bytes = int.to_bytes(int(value), reg_count * 2, "big")
+            value_bytes = int.to_bytes(
+                int(value), reg_count * 2, "big", signed=CellType.is_signed(celltype)
+            )
         elif CellType.is_64(celltype):
             value_bytes = struct.pack(">d", value)
         else:
@@ -853,7 +865,9 @@ class ModbusSimulatorContext:
                 value_bytes += int.to_bytes(reg, 2, "big")
 
         if CellType.is_int(celltype):
-            value = int.from_bytes(value_bytes, "big")
+            value = int.from_bytes(
+                value_bytes, "big", signed=CellType.is_signed(celltype)
+            )
         elif CellType.is_64(celltype):
             value = struct.unpack(">d", value_bytes)[0]
         else:

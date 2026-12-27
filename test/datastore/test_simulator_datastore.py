@@ -610,6 +610,9 @@ class TestDatastoreSimulator:
             (CellType.UINT16, 50, None, 65534, (65535, 50, 51)),
             (CellType.UINT16, None, 75, 74, (75, 0, 1)),
             (CellType.UINT32, None, None, 0xFFFFFFFE, (0xFFFFFFFF, 0, 1)),
+            (CellType.INT16, -50, 75, -51, (-50, -49, -48)),
+            (CellType.INT16, None, None, -2, (-1, 0, 1)),
+            (CellType.INT16, None, None, 32766, (32767, 0, 1)),
             (CellType.FLOAT32, None, 75.5, 74.0, (75.0, 0.0, 1.0)),
             (CellType.FLOAT32, None, None, 74.0, (75.0, 76.0, 77.0)),
         ],
@@ -658,6 +661,7 @@ class TestDatastoreSimulator:
         ("celltype", "minval", "maxval"),
         [
             (CellType.BITS, 50, 75),
+            (CellType.INT16, -75, -50),
             (CellType.UINT16, 50, 15075),
             (CellType.UINT32, 50, 63075),
             (CellType.FLOAT32, 27.0, 16100.5),
@@ -691,18 +695,20 @@ class TestDatastoreSimulator:
                 )
                 reg_value = sum(bit * 2**i for i, bit in enumerate(reg_bits))
                 regs = [reg_value]
-            if reg_count == 1:
-                new_value = regs[0]
-            else:
-                new_value = ModbusSimulatorContext.build_value_from_registers(
-                    regs, celltype
-                )
+            new_value = ModbusSimulatorContext.build_value_from_registers(
+                regs, celltype
+            )
             assert minval <= new_value <= maxval
 
-    async def test_simulator_action_random_default_maxval(self, device):
+    @pytest.mark.parametrize(
+        ("celltype", "expected"), [(CellType.UINT16, 65535), (CellType.INT16, 32767)]
+    )
+    async def test_simulator_action_random_default_maxval(
+        self, device, celltype, expected
+    ):
         """Test that the default maximum fits in one register."""
         exc_simulator = ModbusSimulatorContext(device, None)
-        exc_simulator.registers[30].type = CellType.UINT16
+        exc_simulator.registers[30].type = celltype
         exc_simulator.registers[30].action = exc_simulator.action_name_to_id[
             Label.random
         ]
@@ -711,7 +717,24 @@ class TestDatastoreSimulator:
             side_effect=lambda _minval, maxval: maxval,
         ):
             regs = await exc_simulator.async_OLD_getValues(FX_READ_REG, 30, 1)
-        assert regs == [65535]
+        assert regs == [expected]
+
+    @pytest.mark.parametrize(
+        ("value", "register"), [(5, 5), (-5, 65531), (-32768, 32768)]
+    )
+    async def test_simulator_int16_section(self, device, value, register):
+        """Test that the int16 section stores signed 16 bit values."""
+        device["setup"]["defaults"]["value"]["int16"] = 7
+        device["setup"]["defaults"]["action"]["int16"] = None
+        device["invalid"] = []
+        device["int16"] = [1, {"addr": 2, "value": value}]
+        exc_simulator = ModbusSimulatorContext(device, None)
+        assert await exc_simulator.async_OLD_getValues(FX_READ_REG, 1, 2) == [
+            7,
+            register,
+        ]
+        reg_txt, cell = exc_simulator.get_text_register(2)
+        assert (reg_txt, cell.type, cell.value) == ("2-2", "int16", str(value))
 
     def test_simulator_label_try_get(self):
         """Test Label.try_get method."""
@@ -735,6 +758,7 @@ class TestDatastoreSimulator:
         [
             (CellType.INVALID, -1, False, False),
             (CellType.BITS, 1, True, False),
+            (CellType.INT16, 1, True, False),
             (CellType.UINT16, 1, True, False),
             (CellType.UINT32, 2, True, False),
             (CellType.FLOAT32, 2, False, False),

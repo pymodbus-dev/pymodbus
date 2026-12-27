@@ -176,6 +176,7 @@ Each device is configured in a number of sections, described in detail below
 - "invalid", defines invalid registers and causes a modbus exception when reading and/or writing,
 - "write", defines registers which allow read/write, other registers causes a modbus exception when writing,
 - "bits", defines registers which contain bits (discrete input and coils),
+- "int16", defines registers which contain a 16 bit signed integer,
 - "uint16", defines registers which contain a 16 bit unsigned integer,
 - "uint32", defines sets of registers (2) which contain a 32 bit unsigned integer,
 - "float32", defines sets of registers (2) which contain a 32 bit float,
@@ -362,6 +363,29 @@ Example "bits" configuration:
     ],
 
 defines registers which contain bits (discrete input and coils),
+
+Registers can be singulars (first entry) or arrays (second entry),
+furthermore a value and/or a action can be defined,
+the value and/or action is inserted into each register defined in "addr".
+
+
+
+Int16 section
+^^^^^^^^^^^^^
+
+Example "int16" configuration:
+
+.. code-block::
+
+    "int16": [
+        5,
+        [6, 7],
+        {"addr": 8, "value": -123},
+        {"addr": 9, "value": 712, "action": "increment"},
+        {"addr": [11, 12], "value": 517, "action": "random"}
+    ],
+
+defines registers which contain a 16 bit signed integer,
 
 Registers can be singulars (first entry) or arrays (second entry),
 furthermore a value and/or a action can be defined,

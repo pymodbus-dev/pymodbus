@@ -535,6 +535,28 @@ class TestSimDevice:
         )
         assert lists == result
 
+    @pytest.mark.parametrize(
+        ("datatype", "values"),
+        [
+            (DataType.UINT32, 0x12345678),
+            (DataType.UINT16, [41, 42]),
+            (DataType.STRING, "abc"),
+        ],
+    )
+    def test_simdevice_last_register(self, datatype, values):
+        """Two registers fit at 65534 but not at 65535."""
+        SimDevice(1, SimData(65534, datatype=datatype, values=values))
+        with pytest.raises(TypeError, match="outside address range"):
+            SimDevice(1, SimData(65535, datatype=datatype, values=values))
+
+    def test_simdevice_last_bits(self):
+        """Sixteen shared bits occupy one register, but sixteen coils."""
+        bits = SimData(65535, count=16, values=True, datatype=DataType.BITS)
+        shared = SimDevice(1, bits)
+        assert cast(SimRegs, shared.build_device())[1][0] == 0xFFFF
+        with pytest.raises(TypeError, match="outside address range"):
+            SimDevice(1, ([bits], [], [], []))
+
     def test_simdevice_adjacent_bits_block(self):
         """Test adjacent bit entries do not overlap."""
         regs = [SimData(0, values=[0] * 4, datatype=DataType.REGISTERS)]

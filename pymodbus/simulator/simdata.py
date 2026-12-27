@@ -147,8 +147,6 @@ class SimData:
             raise TypeError("0 <= address < 65535")
         if not isinstance(self.count, int) or not 1 <= self.count <= 65536:
             raise TypeError("1 <= count < 65536")
-        if self.address + self.count - 1 > 65535:
-            raise TypeError("address= + count= outside address range")
         if not isinstance(self.datatype, DataType):
             raise TypeError("datatype= must by a DataType")
         if self.values and self.datatype == DataType.INVALID:
@@ -167,6 +165,9 @@ class SimData:
         x_datatype, x_struct, _x_len = SimUtils.DATATYPE_STRUCT[self.datatype]
         if self.datatype == DataType.BITS:
             x_datatype = bool if isinstance(x_values[0], bool) else int
+        # SimDevice knows whether booleans are packed into shared registers.
+        if x_datatype is not bool and self.address + self.count - 1 > 65535:
+            raise TypeError("address= + count= outside address range")
         for x_value in x_values:
             if (
                 self.datatype == DataType.BITS

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import dataclasses
 import enum
+import math
 import random
 import struct
 from collections.abc import Callable, Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from ..constants import ExcCodes
 from ..logging import Log
@@ -67,17 +68,23 @@ class CellType(enum.IntEnum):
         return celltype in [cls.INT64, cls.UINT64, cls.FLOAT64]
 
 
-# struct format and maximum value of the cell types that contain a number.
-NUMBER_TYPES: dict[CellType, tuple[str, int | float]] = {
-    CellType.BITS: (">H", 0xFFFF),
-    CellType.INT16: (">h", 0x7FFF),
-    CellType.UINT16: (">H", 0xFFFF),
-    CellType.INT32: (">i", 0x7FFFFFFF),
-    CellType.UINT32: (">I", 0xFFFFFFFF),
-    CellType.INT64: (">q", 0x7FFFFFFFFFFFFFFF),
-    CellType.UINT64: (">Q", 0xFFFFFFFFFFFFFFFF),
-    CellType.FLOAT32: (">f", float("inf")),
-    CellType.FLOAT64: (">d", float("inf")),
+class NumberType(NamedTuple):
+    """Describe how a cell type that contains a number is stored."""
+
+    struct_format: str
+    maximum: int | float
+
+
+NUMBER_TYPES: dict[CellType, NumberType] = {
+    CellType.BITS: NumberType(">H", 0xFFFF),
+    CellType.INT16: NumberType(">h", 0x7FFF),
+    CellType.UINT16: NumberType(">H", 0xFFFF),
+    CellType.INT32: NumberType(">i", 0x7FFFFFFF),
+    CellType.UINT32: NumberType(">I", 0xFFFFFFFF),
+    CellType.INT64: NumberType(">q", 0x7FFFFFFFFFFFFFFF),
+    CellType.UINT64: NumberType(">Q", 0xFFFFFFFFFFFFFFFF),
+    CellType.FLOAT32: NumberType(">f", math.inf),
+    CellType.FLOAT64: NumberType(">d", math.inf),
 }
 
 
@@ -780,7 +787,7 @@ class ModbusSimulatorContext:
         new_values: list[int] = []
         celltype = registers[inx].type
         if maxval is None:
-            maxval = min(65535, NUMBER_TYPES[celltype][1])
+            maxval = min(65535, NUMBER_TYPES[celltype].maximum)
         if CellType.is_int(celltype):
             new_values = cls.build_registers_from_value(
                 random.randint(int(minval), int(maxval)), celltype
@@ -811,7 +818,7 @@ class ModbusSimulatorContext:
             registers[inx : inx + reg_count], celltype
         )
         value += 1
-        if value > (NUMBER_TYPES[celltype][1] if maxval is None else maxval):
+        if value > (NUMBER_TYPES[celltype].maximum if maxval is None else maxval):
             value = minval or 0
         if minval is not None and value < minval:
             value = minval
@@ -871,7 +878,7 @@ class ModbusSimulatorContext:
         reg_count = CellType.register_count(celltype)
         regs = [0] * reg_count
         number = int(value) if CellType.is_int(celltype) else value
-        value_bytes = struct.pack(NUMBER_TYPES[celltype][0], number)
+        value_bytes = struct.pack(NUMBER_TYPES[celltype].struct_format, number)
 
         for i in range(reg_count):
             regs[i] = int.from_bytes(value_bytes[i * 2 : (i * 2) + 2], "big")
@@ -890,5 +897,7 @@ class ModbusSimulatorContext:
             else:
                 value_bytes += int.to_bytes(reg, 2, "big")
 
-        value: int | float = struct.unpack(NUMBER_TYPES[celltype][0], value_bytes)[0]
+        value: int | float = struct.unpack(
+            NUMBER_TYPES[celltype].struct_format, value_bytes
+        )[0]
         return value

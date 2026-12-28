@@ -246,7 +246,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     raise ConnectionException("Client was closed, request stopped")
                 self.recv_buffer = b""
                 self.response_future = asyncio.Future()
-                transport = self.transport
                 self.pdu_send(request)
                 if no_response_expected:
                     return None  # type: ignore[return-value]
@@ -274,8 +273,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
                 except asyncio.exceptions.CancelledError:
-                    if self.transport is transport:
-                        self.close()
+                    self.close()
                     raise
             raise self._no_response(request)
 

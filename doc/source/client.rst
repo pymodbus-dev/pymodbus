@@ -169,9 +169,6 @@ an exception response is returned, BUT the connection is not touched.
 
 If 3 consequitve requests (calls) do not receive a response, the connection is terminated.
 
-If a request (call) is cancelled while it waits for the response, e.g. by :mod:`asyncio.wait_for()`, the connection
-is closed and NOT reconnected automatically. The app must call :mod:`await client.connect()` before the next request.
-
 Development notes
 ^^^^^^^^^^^^^^^^^
 

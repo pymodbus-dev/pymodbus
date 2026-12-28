@@ -541,35 +541,6 @@ class TestTransaction:
             transport.close.assert_called_once()
         assert transport.write.call_count == 1
 
-    async def test_transaction_execute_cancel_new_connection(self, use_clc):
-        """Test cancel does not close a connection made after the request was sent."""
-        transact = TransactionManager(
-            use_clc,
-            FramerRTU(False, None),
-            0,
-            False,
-            None,
-            None,
-            None,
-        )
-        transact.connection_made(mock.Mock())
-        resp = asyncio.create_task(
-            transact.execute(
-                False, PDUreadHoldingRegisters(True, 1, address=10, count=1)
-            )
-        )
-        await asyncio.sleep(0.1)
-        resp.cancel()
-        transact.close()
-        new_transport = mock.Mock()
-        transact.is_closing = False
-        transact.connection_made(new_transport)
-        with pytest.raises(asyncio.CancelledError):
-            await resp
-        new_transport.close.assert_not_called()
-        assert transact.transport == new_transport
-        assert not transact.is_closing
-
     async def test_transaction_receiver(self, use_clc):
         """Test tracers in disconnect."""
         transact = TransactionManager(

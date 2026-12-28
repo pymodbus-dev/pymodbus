@@ -949,12 +949,11 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
                 f"Registers illegal size ({len(registers)}) expected multiple of {regs_per_value}!"
             )
 
-        result = []
-        for i in range(0, registers_count, regs_per_value):
-            byte_list = cls._registers_to_bytes(
-                registers[i : i + regs_per_value], word_order
-            )
-            result.append(struct.unpack(f">{struct_format}", byte_list)[0])
+        byte_list = cls._registers_to_bytes(registers, word_order)
+        count = registers_count // regs_per_value
+        result = list(struct.unpack(f">{count}{struct_format}", byte_list))
+        if word_order == "little":
+            result.reverse()
         return result if len(result) != 1 else result[0]
 
     @classmethod

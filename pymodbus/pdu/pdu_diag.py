@@ -104,6 +104,7 @@ class PDUrestartCommunicationsOption(PDUdiagnostic):
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
         control.ListenOnly = False
+        control.Counter.reset()
         if self.message == b"\xff\x00":
             control.clearEvents()
         else:

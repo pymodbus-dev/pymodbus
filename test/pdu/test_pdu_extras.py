@@ -457,6 +457,29 @@ class TestPDUExtras:
         assert size == len(msg)
 
     @pytest.mark.parametrize(
+        "message",
+        [
+            b"\x01\x2b\x0e\x01\x83\x00\x00\x02\x00\x07Company\x01\x07Product",
+            b"\x01\x2b\x0e\x03\x83\xff\x81\x01\x80\x04Test",
+        ],
+    )
+    def test_diag_7(self, message):
+        """Test ReadDeviceInformation response, encode the same bytes again."""
+        handle = pdu_diag.PDUreadDeviceInformation(False, 1)
+        assert not handle.from_bytes(message)
+        assert handle.to_bytes() == message
+        assert handle.to_bytes() == message
+
+    def test_diag_7_encode_twice(self):
+        """Test ReadDeviceInformation response, encode twice."""
+        handle = pdu_diag.PDUreadDeviceInformation(
+            False, 1, information={0x00: "Company", 0x01: "Product"}
+        )
+        message = handle.to_bytes()
+        assert message[7] == 2
+        assert handle.to_bytes() == message
+
+    @pytest.mark.parametrize(
         ("status", "ready"), [(True, b"\x00\x00"), (False, b"\xff\xff")]
     )
     def test_get_comm_event_counter_status(self, status, ready):

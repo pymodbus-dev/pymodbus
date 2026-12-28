@@ -32,6 +32,22 @@ class TestMixin:
     """Test mixin for clients."""
 
     @pytest.mark.parametrize(
+        ("word_order", "registers"),
+        [
+            ("big", (0xFFFF, 0xFFFE, 1, 2)),
+            ("little", (0xFFFE, 0xFFFF, 2, 1)),
+        ],
+    )
+    def test_convert_from_registers_several_values(self, word_order, registers):
+        """Test that value order and signs are kept when several values are converted."""
+        convert = ModbusClientMixin.convert_from_registers
+        datatype = ModbusClientMixin.DATATYPE.INT32
+        assert convert(registers, datatype, word_order) == [-2, 65538]
+        assert convert((), datatype, word_order) == []
+        with pytest.raises(OverflowError):
+            convert([0, 1, 2, 65536], datatype, word_order)
+
+    @pytest.mark.parametrize(
         "arglist",
         [
             [

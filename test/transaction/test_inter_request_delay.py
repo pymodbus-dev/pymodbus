@@ -126,7 +126,11 @@ class TestInterRequestDelay:
     )
     async def test_serial_option_forwarding(self, client_class):
         """Both public clients default to zero and forward explicit delays."""
-        for kwargs, expected in (({}, 0.0), ({"inter_request_delay": 0.02}, 0.02)):
+        for kwargs, expected in (
+            ({}, 0.0),
+            ({"inter_request_delay": 0.02}, 0.02),
+            ({"inter_request_delay": 3600.0}, 3600.0),
+        ):
             client = client_class("test", **kwargs)
             try:
                 transact = (
@@ -150,6 +154,18 @@ class TestInterRequestDelay:
         )
         assert len(starts) == 3
         assert all(later - earlier >= 0.019 for earlier, later in pairwise(starts))
+
+    async def test_first_contact(self, transact, wire):
+        """A lookup never records a request. Only a completed attempt does."""
+        assert transact._remaining_delay(0) == 0.0
+        assert transact._remaining_delay(1) == 0.0
+        assert not transact._last_device_end
+        with mock.patch.object(transaction_module, "perf_counter", return_value=100.0):
+            await self.execute(transact, True)
+            wire.assert_called_once()
+            assert transact._last_device_end == {1: 100.0}
+            assert transact._remaining_delay(1) == pytest.approx(0.02)
+            assert transact._remaining_delay(2) == 0.0
 
     async def test_device_intervals_and_broadcasts(self, transact):
         """Other devices retain independent deadlines; broadcasts affect all."""

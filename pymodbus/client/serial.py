@@ -20,12 +20,6 @@ with contextlib.suppress(ImportError):
     import serial
 
 
-def _check_request_delay(delay: float) -> None:
-    """Check the serial device's minimum idle time, in seconds."""
-    if not 0.0 <= delay <= 3600.0:
-        raise ValueError("inter_request_delay must be between 0 and 3600 seconds")
-
-
 class AsyncModbusSerialClient(ModbusBaseClient):
     """**AsyncModbusSerialClient**.
 
@@ -101,7 +95,8 @@ class AsyncModbusSerialClient(ModbusBaseClient):
             )
         if framer not in [FramerType.ASCII, FramerType.RTU]:
             raise TypeError("Only FramerType RTU/ASCII allowed.")
-        _check_request_delay(inter_request_delay)
+        if not 0.0 <= inter_request_delay <= 3600.0:
+            raise ValueError("inter_request_delay must be between 0 and 3600 seconds")
         self.comm_params = CommParams(
             comm_type=CommType.SERIAL,
             host=port,
@@ -197,7 +192,8 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             )
         if framer not in [FramerType.ASCII, FramerType.RTU]:
             raise TypeError("Only RTU/ASCII allowed.")
-        _check_request_delay(inter_request_delay)
+        if not 0.0 <= inter_request_delay <= 3600.0:
+            raise ValueError("inter_request_delay must be between 0 and 3600 seconds")
         self.comm_params = CommParams(
             comm_type=CommType.SERIAL,
             host=port,

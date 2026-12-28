@@ -500,11 +500,7 @@ class TestTransaction:
 
     @pytest.mark.parametrize("cancel_waiting", [False, True])
     async def test_transaction_execute_cancel_queue(self, use_clc, cancel_waiting):
-        """Test cancel with two requests, only one of them is sent.
-
-        Cancel of the request that is sent stops both, cancel of the request
-        that waits for its turn does not disturb the other.
-        """
+        """Test cancel with two requests, only one of them is sent."""
         transact = TransactionManager(
             use_clc,
             FramerRTU(False, None),

@@ -441,6 +441,8 @@ class PDUreadDeviceInformation(ModbusPdu):
         packet = self.preamble() + struct.pack(
             ">BBB", self.sub_function_code, self.read_code, self.conformity
         )
+        self.number_of_objects = 0
+        self.space_left = 253 - 6
         objects = b""
         try:
             for object_id, data in iter(self.information.items()):

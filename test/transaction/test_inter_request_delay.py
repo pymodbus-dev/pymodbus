@@ -3,6 +3,7 @@
 import asyncio
 import math
 from itertools import pairwise
+from threading import Event
 from time import perf_counter, sleep
 from unittest import mock
 
@@ -98,7 +99,7 @@ class TestInterRequestDelay:
         gaps = []
 
         def send(*_args, **_kwargs):
-            if 1 in transact._last_device_end:
+            if math.isfinite(transact._last_device_end[1]):
                 gaps.append(perf_counter() - transact._last_device_end[1])
 
         wire.side_effect = send
@@ -156,10 +157,10 @@ class TestInterRequestDelay:
         assert all(later - earlier >= 0.019 for earlier, later in pairwise(starts))
 
     async def test_first_contact(self, transact, wire):
-        """A lookup never records a request. Only a completed attempt does."""
+        """An unseen ID inherits the broadcast time without starting a new wait."""
         assert transact._remaining_delay(0) == 0.0
         assert transact._remaining_delay(1) == 0.0
-        assert not transact._last_device_end
+        assert transact._last_device_end[1] == transact._last_broadcast_end
         with mock.patch.object(transaction_module, "perf_counter", return_value=100.0):
             await self.execute(transact, True)
             wire.assert_called_once()
@@ -181,10 +182,40 @@ class TestInterRequestDelay:
             transact._record_request_end(0)
             assert transact._remaining_delay(1) == pytest.approx(0.02)
             assert transact._remaining_delay(3) == pytest.approx(0.02)
+            assert transact._last_device_end[3] == 100.01
 
         assert 0 not in transact._last_device_end
         with mock.patch.object(transaction_module, "perf_counter", return_value=100.03):
             assert transact._remaining_delay(3) == pytest.approx(0.0)
+
+    @pytest.mark.parametrize("transact", [True], indirect=True)
+    async def test_sync_other_device_can_send_during_delay(self, transact, wire):
+        """A second thread may use the wire while the first waits for its device."""
+        sent = []
+        waiting = Event()
+        wire.side_effect = lambda data, **_kwargs: sent.append(data[0])
+        transact.comm_params.inter_request_delay = 0.3
+        original_delay = transact._remaining_delay
+
+        def observe_delay(dev_id):
+            delay = original_delay(dev_id)
+            if delay:
+                waiting.set()
+            return delay
+
+        def send(dev_id):
+            request = PDUreadCoils(True, dev_id, address=0, count=1)
+            transact.sync_execute(True, request)
+
+        with mock.patch.object(transact, "_remaining_delay", side_effect=observe_delay):
+            send(1)
+            pending = asyncio.create_task(asyncio.to_thread(send, 1))
+            try:
+                assert await asyncio.to_thread(waiting.wait, 2)
+                await asyncio.to_thread(send, 2)
+            finally:
+                await pending
+        assert sent == [1, 2, 1]
 
     @pytest.mark.parametrize("transact", [False], indirect=True)
     @pytest.mark.parametrize("retry", [False, True])

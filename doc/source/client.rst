@@ -253,9 +253,10 @@ The second request waits until at least 20 ms after the first response.
 Elapsed idle time counts toward the interval. The same delay applies after
 a timeout (including before a retry) or a send that expects no response.
 
-While an asynchronous client waits, a request to another device can use the
-line. A broadcast (device ID 0) waits for all devices and starts a new interval
-for every device, including previously unused IDs.
+While a device is waiting, either client can use the line for another device.
+Only one request can be in flight at a time. A broadcast (device ID 0) waits
+for all devices and starts a new interval for every device, including
+previously unused IDs.
 
 Client interface classes
 ------------------------

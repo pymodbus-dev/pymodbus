@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from threading import RLock
-from time import monotonic, perf_counter, sleep
+from contextlib import suppress
+from math import inf
+from threading import Condition
+from time import monotonic, perf_counter
 from typing import Any
 
 from ..exceptions import ConnectionException, ModbusIOException
@@ -51,7 +53,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         self.framer = framer
         self.retries = retries
         self._last_device_end: dict[int, float] = {}
-        self._last_broadcast_end: float | None = None
+        self._last_broadcast_end = -inf  # No broadcast yet.
         self.next_tid: int = 0
         self.request_dev_id: int = 0
         self.request_transaction_id: int = 0
@@ -62,10 +64,10 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         self.max_until_disconnect = self.count_until_disconnect = retries + 3
         if sync_client:
             self.sync_client = sync_client
-            self._sync_lock = RLock()
+            self._sync_lock = Condition()
             self.low_level_send = self.sync_client.send
         else:
-            self._lock = asyncio.Lock()
+            self._lock = asyncio.Condition()
             self.low_level_send = self.send
             self.response_future: asyncio.Future[ModbusPdu] = asyncio.Future()
             self.cancelled_requests: dict[
@@ -177,15 +179,15 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         """Return the remaining idle time for this device or for a broadcast."""
         if not self.comm_params.inter_request_delay:
             return 0.0
-        # Only completed attempts count. Looking up a device must not start its timer.
+        # Register a new ID with the most recent broadcast time.
         if dev_id:
-            last_end = self._last_device_end.get(dev_id, self._last_broadcast_end)
+            last_end = self._last_device_end.setdefault(
+                dev_id, self._last_broadcast_end
+            )
         else:
             last_end = max(
                 self._last_device_end.values(), default=self._last_broadcast_end
             )
-        if last_end is None:  # First contact with this ID before any broadcast.
-            return 0.0
         return max(
             0.0, self.comm_params.inter_request_delay - (perf_counter() - last_end)
         )
@@ -227,8 +229,8 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             request.transaction_id = self.getNextTID()
             count_retries = 0
             while count_retries <= self.retries:
-                if delay := self._remaining_delay(request.dev_id):
-                    sleep(delay)
+                while delay := self._remaining_delay(request.dev_id):
+                    self._sync_lock.wait(delay)
                 self.pdu_send(request)
                 if no_response_expected:
                     self._record_request_end(request.dev_id)
@@ -264,6 +266,18 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     "Client cannot connect (automatic retry continuing) !!"
                 )
 
+    async def _wait_for_device(self, cancel_key: tuple[int, int]) -> None:
+        """Wait for the device interval and any outstanding cancelled response."""
+        # Condition.wait releases the transaction lock only while idle. Another
+        # request may extend the deadline before we reacquire it.
+        while delay := self._remaining_delay(cancel_key[0]):
+            with suppress(TimeoutError):
+                async with asyncio.timeout(delay):
+                    await self._lock.wait()
+        if cancelled := self.cancelled_requests.pop(cancel_key, None):
+            late_response, until = cancelled
+            await asyncio.wait([late_response], timeout=until - monotonic())
+
     async def execute(
         self, no_response_expected: bool, request: ModbusPdu
     ) -> ModbusPdu:
@@ -274,75 +288,59 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 sync_execute). any changes in either method MUST be mirrored !!!
         """
         await self._connect_if_needed()
-        cancel_key = (request.dev_id, request.function_code)
-        count_retries = 0
-        first_attempt = True
-        while True:
-            # Use the existing transaction lock for the whole exchange. Only
-            # release it between attempts if this device actually needs to wait.
-            async with self._lock:
-                if cancelled := self.cancelled_requests.pop(cancel_key, None):
-                    late_response, until = cancelled
-                    await asyncio.wait([late_response], timeout=until - monotonic())
-                while count_retries <= self.retries:
-                    if self.is_closing:
-                        raise ConnectionException("Client was closed, request stopped")
-                    if delay := self._remaining_delay(request.dev_id):
-                        break
-                    if first_attempt:
-                        request.transaction_id = self.getNextTID()
-                        first_attempt = False
-                    self.recv_buffer = b""
-                    self.response_future = asyncio.Future()
-                    self.pdu_send(request)
-                    if no_response_expected:
-                        self._record_request_end(request.dev_id)
-                        return None  # type: ignore[return-value]
-                    try:
-                        if (response := await self._get_response(request)) is not None:
-                            return response
-                    except asyncio.exceptions.TimeoutError:
-                        count_retries += 1
-                    finally:
-                        self._record_request_end(request.dev_id)
-                else:
-                    raise self._no_response(request)
-            # Another request or broadcast may extend the delay while we sleep.
-            await asyncio.sleep(delay)
-
-    async def _get_response(self, request: ModbusPdu) -> ModbusPdu | None:
-        """Wait for and validate the asynchronous response to one request."""
-        try:
-            response: ModbusPdu = await asyncio.wait_for(
-                self.response_future, timeout=self.comm_params.timeout_connect
-            )
-        except asyncio.exceptions.CancelledError:
-            # RTU/ASCII responses carry no transaction id. Drain the late
-            # response before reusing this device and function code.
-            if not request.transaction_id:
+        async with self._lock:
+            cancel_key = (request.dev_id, request.function_code)
+            request.transaction_id = self.getNextTID()
+            count_retries = 0
+            while count_retries <= self.retries:
+                await self._wait_for_device(cancel_key)
+                if self.is_closing:
+                    raise ConnectionException("Client was closed, request stopped")
+                self.recv_buffer = b""
                 self.response_future = asyncio.Future()
-                self.cancelled_requests[(request.dev_id, request.function_code)] = (
-                    self.response_future,
-                    monotonic() + self.comm_params.timeout_connect,
-                )
-            raise
-        self.count_until_disconnect = self.max_until_disconnect
-        if (request.dev_id and response.dev_id != request.dev_id) or (
-            response.function_code & 0x7F
-        ) != request.function_code:
-            Log.error(
-                f"ERROR: request ask for id/fc={request.dev_id}/{request.function_code}  but got {response.dev_id}/{response.function_code}, Skipping."
-            )
-            return None
-        if (
-            response.transaction_id
-            and response.transaction_id != request.transaction_id
-        ):
-            raise self._io_exception_from_request(
-                f"ERROR: request uses transaction id={request.transaction_id} but received {response.transaction_id}.",
-                request,
-            )
-        return response
+                self.pdu_send(request)
+                if no_response_expected:
+                    self._record_request_end(request.dev_id)
+                    return None  # type: ignore[return-value]
+                try:
+                    response: ModbusPdu = await asyncio.wait_for(
+                        self.response_future, timeout=self.comm_params.timeout_connect
+                    )
+                    self.count_until_disconnect = self.max_until_disconnect
+                    if (request.dev_id and response.dev_id != request.dev_id) or (
+                        response.function_code & 0x7F
+                    ) != request.function_code:
+                        Log.error(
+                            f"ERROR: request ask for id/fc={request.dev_id}/{request.function_code}  but got {response.dev_id}/{response.function_code}, Skipping."
+                        )
+                        continue
+                    if (
+                        response.transaction_id
+                        and response.transaction_id != request.transaction_id
+                    ):
+                        raise self._io_exception_from_request(
+                            f"ERROR: request uses transaction id={request.transaction_id} but received {response.transaction_id}.",
+                            request,
+                        )
+                    return response
+                except asyncio.exceptions.TimeoutError:
+                    count_retries += 1
+                except asyncio.exceptions.CancelledError:
+                    # RTU/ASCII responses carry no transaction id, so the next
+                    # request to this device with this function code first
+                    # waits for the response to this one. A response from
+                    # another device or with another function code is skipped,
+                    # so other requests are not delayed.
+                    if not request.transaction_id:
+                        self.response_future = asyncio.Future()
+                        self.cancelled_requests[cancel_key] = (
+                            self.response_future,
+                            monotonic() + self.comm_params.timeout_connect,
+                        )
+                    raise
+                finally:
+                    self._record_request_end(request.dev_id)
+            raise self._no_response(request)
 
     def pdu_send(self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None) -> None:
         """Build byte stream and send."""

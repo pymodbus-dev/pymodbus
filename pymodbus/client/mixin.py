@@ -949,7 +949,6 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
                 f"Registers illegal size ({len(registers)}) expected multiple of {regs_per_value}!"
             )
 
-        # with word_order "little" all registers are reversed, which also reverses the values
         byte_list = cls._registers_to_bytes(registers, word_order)
         count = registers_count // regs_per_value
         result = list(struct.unpack(f">{count}{struct_format}", byte_list))

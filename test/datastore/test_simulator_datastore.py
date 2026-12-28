@@ -8,7 +8,7 @@ import pytest
 
 from pymodbus import CellType, ExcCodes
 from pymodbus.datastore import ModbusServerContext, ModbusSimulatorContext
-from pymodbus.datastore.simulator import Cell, Label
+from pymodbus.datastore.simulator import NUMBER_TYPES, Cell, Label
 from pymodbus.pdu import PDUreadWriteMultipleRegisters
 
 
@@ -613,11 +613,14 @@ class TestDatastoreSimulator:
             (CellType.INT16, -50, 75, -51, (-50, -49, -48)),
             (CellType.INT16, None, None, -2, (-1, 0, 1)),
             (CellType.INT16, None, None, 32766, (32767, 0, 1)),
+            (CellType.INT16, None, 40000, 32766, (32767, 0, 1)),
             (CellType.INT32, None, None, 0x7FFFFFFE, (0x7FFFFFFF, 0, 1)),
             (CellType.INT64, None, None, 2**63 - 2, (2**63 - 1, 0, 1)),
             (CellType.UINT64, None, None, 2**64 - 2, (2**64 - 1, 0, 1)),
             (CellType.FLOAT32, None, 75.5, 74.0, (75.0, 0.0, 1.0)),
             (CellType.FLOAT32, None, None, 74.0, (75.0, 76.0, 77.0)),
+            (CellType.FLOAT32, None, None, float("inf"), (0.0, 1.0, 2.0)),
+            (CellType.FLOAT64, None, None, float("inf"), (0.0, 1.0, 2.0)),
         ],
     )
     async def test_simulator_action_increment(
@@ -626,10 +629,9 @@ class TestDatastoreSimulator:
         """Test action increment."""
         exc_simulator = ModbusSimulatorContext(device, None)
         action = exc_simulator.action_name_to_id[Label.increment]
-        parameters = {
-            "minval": minval,
-            "maxval": maxval,
-        }
+        parameters = {"minval": minval}
+        if maxval is not None:
+            parameters["maxval"] = maxval
         exc_simulator.registers[30].type = celltype.value
         exc_simulator.registers[30].action = action
         exc_simulator.registers[30].action_parameters = parameters
@@ -734,6 +736,22 @@ class TestDatastoreSimulator:
             )
         value = ModbusSimulatorContext.build_value_from_registers(regs, celltype)
         assert value == expected
+
+    @pytest.mark.parametrize(
+        ("celltype", "registers"),
+        [
+            (CellType.INT16, [0x7FFF]),
+            (CellType.FLOAT32, [0x7F7F, 0xFFFF]),
+            (CellType.FLOAT64, [0x7FEF, 0xFFFF, 0xFFFF, 0xFFFF]),
+        ],
+    )
+    def test_simulator_number_maximum(self, celltype, registers):
+        """Test that the maximum is the largest number of the type."""
+        maximum = NUMBER_TYPES[celltype].maximum
+        regs = ModbusSimulatorContext.build_registers_from_value(maximum, celltype)
+        assert regs == registers
+        value = ModbusSimulatorContext.build_value_from_registers(regs, celltype)
+        assert value == maximum
 
     @pytest.mark.parametrize(
         ("section", "value", "registers"),

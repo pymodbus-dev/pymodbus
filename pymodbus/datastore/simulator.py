@@ -7,6 +7,7 @@ import enum
 import math
 import random
 import struct
+import sys
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any, NamedTuple
@@ -83,8 +84,8 @@ NUMBER_TYPES: dict[CellType, NumberType] = {
     CellType.UINT32: NumberType(">I", 0xFFFFFFFF),
     CellType.INT64: NumberType(">q", 0x7FFFFFFFFFFFFFFF),
     CellType.UINT64: NumberType(">Q", 0xFFFFFFFFFFFFFFFF),
-    CellType.FLOAT32: NumberType(">f", math.inf),
-    CellType.FLOAT64: NumberType(">d", math.inf),
+    CellType.FLOAT32: NumberType(">f", 3.4028234663852886e38),
+    CellType.FLOAT64: NumberType(">d", sys.float_info.max),
 }
 
 
@@ -778,7 +779,7 @@ class ModbusSimulatorContext:
         registers: list[Cell],
         inx: int,
         minval: int | float = 1,
-        maxval: int | float | None = None,
+        maxval: int | float = 65535,
     ) -> None:
         """Update with random value.
 
@@ -786,8 +787,7 @@ class ModbusSimulatorContext:
         """
         new_values: list[int] = []
         celltype = registers[inx].type
-        if maxval is None:
-            maxval = min(65535, NUMBER_TYPES[celltype].maximum)
+        maxval = min(maxval, NUMBER_TYPES[celltype].maximum)
         if CellType.is_int(celltype):
             new_values = cls.build_registers_from_value(
                 random.randint(int(minval), int(maxval)), celltype
@@ -806,7 +806,7 @@ class ModbusSimulatorContext:
         registers: list[Cell],
         inx: int,
         minval: int | float | None = None,
-        maxval: int | float | None = None,
+        maxval: int | float = math.inf,
     ) -> None:
         """Increment value reset with overflow.
 
@@ -817,8 +817,9 @@ class ModbusSimulatorContext:
         value = cls.build_value_from_registers(
             registers[inx : inx + reg_count], celltype
         )
+        maxval = min(maxval, NUMBER_TYPES[celltype].maximum)
         value += 1
-        if value > (NUMBER_TYPES[celltype].maximum if maxval is None else maxval):
+        if value > maxval:
             value = minval or 0
         if minval is not None and value < minval:
             value = minval

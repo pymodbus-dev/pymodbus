@@ -66,9 +66,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             self._lock = asyncio.Lock()
             self.low_level_send = self.send
             self.response_future: asyncio.Future[ModbusPdu] = asyncio.Future()
-            self.cancelled_requests: dict[
-                tuple[int, int], tuple[asyncio.Future[ModbusPdu], float]
-            ] = {}
             self.last_pdu: ModbusPdu | None = None
             self.last_addr: tuple[Any, ...] | None = None
 
@@ -222,25 +219,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     count_retries += 1
             raise self._no_response(request)
 
-    def _request_cancelled(
-        self, request: ModbusPdu, transport: asyncio.BaseTransport
-    ) -> None:
-        """Close the connection of a cancelled request, the app must connect again."""
-        # RTU/ASCII responses carry no transaction id, so the next request to
-        # this device with this function code first waits for the response to
-        # this one, it can still arrive after a new connect on a serial line or
-        # via a converter. A response from another device or with another
-        # function code is skipped, so other requests are not delayed.
-        if not request.transaction_id:
-            self.response_future = asyncio.Future()
-            self.cancelled_requests[(request.dev_id, request.function_code)] = (
-                self.response_future,
-                monotonic() + self.comm_params.timeout_connect,
-            )
-        # Do not close a new connection, made after the request was sent.
-        if self.transport is transport:
-            self.close()
-
     async def _connect_if_needed(self) -> None:
         """Connect if there is no transport."""
         if not self.transport:
@@ -256,18 +234,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         """Execute requests asynchronously.
 
         REMARK: this method is identical to sync_execute, apart from the lock, try/except,
-                the wait after a cancel and the check for close() (pdu_send raises in
+                the close after a cancel and the check for close() (pdu_send raises in
                 sync_execute). any changes in either method MUST be mirrored !!!
         """
         await self._connect_if_needed()
         async with self._lock:
-            cancel_key = (request.dev_id, request.function_code)
-            if cancelled := self.cancelled_requests.get(cancel_key):
-                late_response, until = cancelled
-                await asyncio.wait([late_response], timeout=until - monotonic())
-                # Not reached if this request is cancelled while it waits, then
-                # the next request has to wait instead.
-                del self.cancelled_requests[cancel_key]
             request.transaction_id = self.getNextTID()
             count_retries = 0
             while count_retries <= self.retries:
@@ -303,7 +274,8 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
                 except asyncio.exceptions.CancelledError:
-                    self._request_cancelled(request, transport)
+                    if self.transport is transport:
+                        self.close()
                     raise
             raise self._no_response(request)
 

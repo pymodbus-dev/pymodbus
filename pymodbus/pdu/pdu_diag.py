@@ -372,7 +372,6 @@ class PDUreadDeviceInformation(ModbusPdu):
         self.read_code = read_code or int(DeviceInformation.BASIC)
         self.object_id = object_id
         self.information: dict[int, Any] = information or {}
-        self.number_of_objects = 0
         self.conformity = 0x83  # I support everything right now
         self.next_object_id = 0x00
         self.more_follows = MoreData.NOTHING
@@ -384,7 +383,6 @@ class PDUreadDeviceInformation(ModbusPdu):
             f", read_code={self.read_code}, "
             + f"object_id={self.object_id}, "
             + f"information={self.information}, "
-            + f"number_of_objects={self.number_of_objects}, "
             + f"conformity={self.conformity}, "
             + f"next_object_id={self.next_object_id}, "
             + f"more_follows={self.more_follows}, "
@@ -427,7 +425,6 @@ class PDUreadDeviceInformation(ModbusPdu):
             raise _OutOfSpaceException(object_id)
         encoded_obj = struct.pack(">BB", object_id, data_len)
         encoded_obj += data
-        self.number_of_objects += 1
         return encoded_obj
 
     def to_bytes(self) -> bytes:
@@ -441,19 +438,22 @@ class PDUreadDeviceInformation(ModbusPdu):
             ">BBB", self.sub_function_code, self.read_code, self.conformity
         )
         objects = b""
+        number_of_objects = 0
         try:
             for object_id, data in iter(self.information.items()):
                 if isinstance(data, list):
                     for item in data:
                         objects += self._encode_object(object_id, item)
+                        number_of_objects += 1
                 else:
                     objects += self._encode_object(object_id, data)
+                    number_of_objects += 1
         except _OutOfSpaceException as exc:
             self.next_object_id = exc.oid
             self.more_follows = MoreData.KEEP_READING
 
         packet += struct.pack(
-            ">BBB", self.more_follows, self.next_object_id, self.number_of_objects
+            ">BBB", self.more_follows, self.next_object_id, number_of_objects
         )
         packet += objects
         return packet
@@ -468,8 +468,7 @@ class PDUreadDeviceInformation(ModbusPdu):
             self.conformity,
             self.more_follows,
             self.next_object_id,
-            self.number_of_objects,
-        ) = struct.unpack(">BBBBB", data[3:8])
+        ) = struct.unpack(">BBBB", data[3:7])
         self.information.clear()
         count = 8  # skip the header information
         while count < len(data):

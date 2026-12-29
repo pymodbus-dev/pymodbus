@@ -84,9 +84,9 @@ async def test_counters_and_comm_event_log():
 
         await client.diag_clear_counters(device_id=1)
         mcb = server.context.getMCB(1)
-        assert all(value == 0 for _, value in mcb.Counter)
-        assert mcb.Counter.Event == 0
-        assert mcb.Events == []
+        assert all(value == 0 for _, value in mcb.counters)
+        assert mcb.counters.Event == 0
+        assert mcb.events == []
     finally:
         client.close()
         await server.shutdown()
@@ -110,45 +110,45 @@ async def test_busy_nak_and_listen_only(monkeypatch):
             assert (await client.read_holding_registers(0, device_id=1)).isError()
         monkeypatch.undo()
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.DEVICE_BUSY == 1
-        assert mcb.Counter.DeviceNAK == 1
-        assert mcb.Counter.BusExceptionError == 2
-        assert mcb.Counter.Event == 2
-        assert len(mcb.Events) == 2
+        assert mcb.counters.DEVICE_BUSY == 1
+        assert mcb.counters.DeviceNAK == 1
+        assert mcb.counters.BusExceptionError == 2
+        assert mcb.counters.Event == 2
+        assert len(mcb.events) == 2
 
         await client.diag_force_listen_only(device_id=1)
         await asyncio.sleep(0.1)
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.DeviceNoResponse == 1
-        assert mcb.Counter.Event == 4
-        assert isinstance(mcb.Events[0], EnteredListenModeEvent)
+        assert mcb.counters.DeviceNoResponse == 1
+        assert mcb.counters.Event == 4
+        assert isinstance(mcb.events[0], EnteredListenModeEvent)
 
         with pytest.raises(ModbusIOException):
             await client.read_holding_registers(0, device_id=1)
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.DeviceNoResponse == 2
-        assert mcb.Counter.Event == 5
+        assert mcb.counters.DeviceNoResponse == 2
+        assert mcb.counters.Event == 5
 
         await client.diag_restart_communication(False, device_id=1)
         mcb = server.context.getMCB(1)
-        assert {name: count for name, count in mcb.Counter if count} == {}
-        assert mcb.Counter.Event == 6
-        assert isinstance(mcb.Events[0], CommunicationRestartEvent)
+        assert {name: count for name, count in mcb.counters if count} == {}
+        assert mcb.counters.Event == 6
+        assert isinstance(mcb.events[0], CommunicationRestartEvent)
 
         assert not (
             await client.diag_restart_communication(True, device_id=1)
         ).isError()
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.Event == 1
-        assert isinstance(mcb.Events[0], CommunicationRestartEvent)
+        assert mcb.counters.Event == 1
+        assert isinstance(mcb.events[0], CommunicationRestartEvent)
 
         assert not (
             await client.diag_restart_communication(False, device_id=1)
         ).isError()
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.Event == 2
-        assert len(mcb.Events) == 2
-        assert isinstance(mcb.Events[0], CommunicationRestartEvent)
+        assert mcb.counters.Event == 2
+        assert len(mcb.events) == 2
+        assert isinstance(mcb.events[0], CommunicationRestartEvent)
     finally:
         client.close()
         await server.shutdown()
@@ -167,12 +167,12 @@ async def test_restart_clears_counters(toggle, events):
         await client.read_holding_registers(0, device_id=1)
         await client.read_holding_registers(500, device_id=1)
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.BusMessage == 2
-        assert mcb.Counter.BusExceptionError == 1
+        assert mcb.counters.BusMessage == 2
+        assert mcb.counters.BusExceptionError == 1
 
         await client.diag_restart_communication(toggle, device_id=1)
-        assert not any(count for _, count in mcb.Counter)
-        assert mcb.Counter.Event == events
+        assert not any(count for _, count in mcb.counters)
+        assert mcb.counters.Event == events
     finally:
         client.close()
         await server.shutdown()
@@ -192,9 +192,9 @@ async def test_broadcast_and_undecoded_requests():
         await writer.drain()
         await asyncio.sleep(0.2)
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.BusMessage == 1
-        assert mcb.Counter.DeviceMessage == 1
-        assert mcb.Counter.Event == 1
+        assert mcb.counters.BusMessage == 1
+        assert mcb.counters.DeviceMessage == 1
+        assert mcb.counters.Event == 1
 
         writer.write(_frame(1, UNKNOWN_FUNCTION, 2))
         await writer.drain()
@@ -202,16 +202,16 @@ async def test_broadcast_and_undecoded_requests():
             b"\xe4\x01"
         )
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.BusMessage == 2
-        assert mcb.Counter.DeviceMessage == 2
-        assert mcb.Counter.BusExceptionError == 1
-        assert mcb.Counter.Event == 1
+        assert mcb.counters.BusMessage == 2
+        assert mcb.counters.DeviceMessage == 2
+        assert mcb.counters.BusExceptionError == 1
+        assert mcb.counters.Event == 1
 
         writer.write(_frame(7, UNKNOWN_FUNCTION, 3))
         await writer.drain()
         await asyncio.wait_for(reader.read(64), timeout=0.5)
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.BusMessage == 2
+        assert mcb.counters.BusMessage == 2
 
         writer.write(_frame(1, FORCE_LISTEN_ONLY, 4))
         await writer.drain()
@@ -220,9 +220,9 @@ async def test_broadcast_and_undecoded_requests():
         await writer.drain()
         await asyncio.sleep(0.2)
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.DeviceNoResponse == 2
-        assert mcb.Counter.BusExceptionError == 1
-        assert mcb.Counter.Event == 3
+        assert mcb.counters.DeviceNoResponse == 2
+        assert mcb.counters.BusExceptionError == 1
+        assert mcb.counters.Event == 3
     finally:
         writer.close()
         await server.shutdown()
@@ -247,11 +247,11 @@ async def test_counter_restarts_from_0(pdu_class, counter):
     """A counter restarts from 0 after 65535 and is still answered."""
     request = pdu_class(True, 1)
     request.control = ModbusControlBlock()
-    setattr(request.control.Counter, counter, 0xFFFF)
+    setattr(request.control.counters, counter, 0xFFFF)
     response = await request.build_response(None, None)
     assert response.message == b"\xff\xff"
-    request.control.Counter.update({counter: 1})
-    assert not getattr(request.control.Counter, counter)
+    request.control.counters.update({counter: 1})
+    assert not getattr(request.control.counters, counter)
     response = await request.build_response(None, None)
     assert response.message == b"\x00\x00"
 
@@ -259,8 +259,8 @@ async def test_counter_restarts_from_0(pdu_class, counter):
 async def test_comm_event_counters_restart_from_0():
     """FC11 and FC12 are still answered after 65535 events and messages."""
     control = ModbusControlBlock()
-    control.Counter.Event = 0x10001
-    control.Counter.BusMessage = 0x10002
+    control.counters.Event = 0x10001
+    control.counters.BusMessage = 0x10002
     event_counter = PDUgetCommEventCounter(True, 1)
     event_counter.control = control
     response = await event_counter.build_response(None, None)  # type: ignore[arg-type]

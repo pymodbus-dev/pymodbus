@@ -51,14 +51,14 @@ class TestDevice:
 
     def test_update_identity(self):
         """Test device identification reading."""
-        self.control.Identity.update(self.ident)
-        assert self.control.Identity.VendorName == "Bashwork"
-        assert self.control.Identity.ProductCode == "PTM"
-        assert self.control.Identity.MajorMinorRevision == "1.0"
-        assert self.control.Identity.VendorUrl == "http://internets.com"
-        assert self.control.Identity.ProductName == "pymodbus"
-        assert self.control.Identity.ModelName == "bashwork"
-        assert self.control.Identity.UserApplicationName == "pytest"
+        self.control.identity.update(self.ident)
+        assert self.control.identity.VendorName == "Bashwork"
+        assert self.control.identity.ProductCode == "PTM"
+        assert self.control.identity.MajorMinorRevision == "1.0"
+        assert self.control.identity.VendorUrl == "http://internets.com"
+        assert self.control.identity.ProductName == "pymodbus"
+        assert self.control.identity.ModelName == "bashwork"
+        assert self.control.identity.UserApplicationName == "pytest"
 
     def test_identities_do_not_share_data(self):
         """Test each identity keeps its own values."""
@@ -69,13 +69,13 @@ class TestDevice:
 
     def test_new_identity_does_not_change_server_identity(self):
         """Test creating an identity does not alter the control block."""
-        self.control.Identity.update(self.ident)
+        self.control.identity.update(self.ident)
         ModbusDeviceIdentification(info_name={"VendorName": "other"})
-        assert self.control.Identity.VendorName == "Bashwork"
+        assert self.control.identity.VendorName == "Bashwork"
 
     def test_device_identification_factory(self):
         """Test device identification reading."""
-        self.control.Identity.update(self.ident)
+        self.control.identity.update(self.ident)
         result = DeviceInformationFactory.get(
             self.control, DeviceInformation.SPECIFIC, 0x00
         )
@@ -230,86 +230,86 @@ class TestDevice:
 
     def test_modbus_control_block_ascii_modes(self):
         """Test a server control block ascii mode."""
-        self.control.Mode = "RTU"
-        assert self.control.Mode == "RTU"
-        assert ModbusControlBlock().Mode == "ASCII"
-        self.control.Mode = "FAKE"
-        assert self.control.Mode != "FAKE"
+        self.control.mode = "RTU"
+        assert self.control.mode == "RTU"
+        assert ModbusControlBlock().mode == "ASCII"
+        self.control.mode = "FAKE"
+        assert self.control.mode != "FAKE"
 
     def test_modbus_control_block_counters(self):
         """Tests the MCB counters methods."""
-        assert self.control.Counter.BusMessage == 0
+        assert self.control.counters.BusMessage == 0
         for _ in range(10):
-            self.control.Counter.BusMessage += 1
-            self.control.Counter.DeviceMessage += 1
-        assert self.control.Counter.BusMessage == 10
-        assert not ModbusControlBlock().Counter.BusMessage
-        self.control.Counter.BusMessage = 0x00
-        assert not self.control.Counter.BusMessage
-        assert self.control.Counter.DeviceMessage == 10
-        self.control.Counter.reset()
-        assert not self.control.Counter.DeviceMessage
+            self.control.counters.BusMessage += 1
+            self.control.counters.DeviceMessage += 1
+        assert self.control.counters.BusMessage == 10
+        assert not ModbusControlBlock().counters.BusMessage
+        self.control.counters.BusMessage = 0x00
+        assert not self.control.counters.BusMessage
+        assert self.control.counters.DeviceMessage == 10
+        self.control.counters.reset()
+        assert not self.control.counters.DeviceMessage
 
     def test_modbus_control_block_update(self):
         """Tests the MCB counters update methods."""
         values = {"DeviceMessage": 5, "BusMessage": 5}
-        self.control.Counter.BusMessage += 1
-        self.control.Counter.DeviceMessage += 1
-        self.control.Counter.update(values)
-        assert self.control.Counter.DeviceMessage == 6
-        assert self.control.Counter.BusMessage == 6
+        self.control.counters.BusMessage += 1
+        self.control.counters.DeviceMessage += 1
+        self.control.counters.update(values)
+        assert self.control.counters.DeviceMessage == 6
+        assert self.control.counters.BusMessage == 6
 
     def test_modbus_control_block_iterator(self):
         """Tests the MCB counters iterator."""
-        self.control.Counter.reset()
+        self.control.counters.reset()
         for _, count in self.control:
             assert not count
 
     def test_modbus_counters_handler_iterator(self):
         """Tests the MCB counters iterator."""
-        self.control.Counter.reset()
-        for _, count in self.control.Counter:
+        self.control.counters.reset()
+        for _, count in self.control.counters:
             assert not count
 
     def test_modbus_counters_handler_names(self):
         """Test the counter names from the iterator are accepted by update."""
-        self.control.Counter.reset()
-        self.control.Counter.BusExceptionError = 2
-        self.control.Counter.DeviceNAK = 3
-        counters = dict(self.control.Counter)
+        self.control.counters.reset()
+        self.control.counters.BusExceptionError = 2
+        self.control.counters.DeviceNAK = 3
+        counters = dict(self.control.counters)
         assert counters["BusExceptionError"] == 2
         assert counters["DeviceNAK"] == 3
-        self.control.Counter.update(counters)
-        assert self.control.Counter.BusExceptionError == 4
-        assert self.control.Counter.DeviceNAK == 6
+        self.control.counters.update(counters)
+        assert self.control.counters.BusExceptionError == 4
+        assert self.control.counters.DeviceNAK == 6
 
     def test_modbus_control_block_counter_summary(self):
         """Tests retrieving the current counter summary."""
-        assert not self.control.Counter.summary()
+        assert not self.control.counters.summary()
         for _ in range(10):
-            self.control.Counter.BusMessage += 1
-            self.control.Counter.DeviceMessage += 1
-            self.control.Counter.DeviceNAK += 1
-            self.control.Counter.BusCharacterOverrun += 1
-        assert self.control.Counter.summary() == 0xA9
-        self.control.Counter.reset()
-        assert not self.control.Counter.summary()
+            self.control.counters.BusMessage += 1
+            self.control.counters.DeviceMessage += 1
+            self.control.counters.DeviceNAK += 1
+            self.control.counters.BusCharacterOverrun += 1
+        assert self.control.counters.summary() == 0xA9
+        self.control.counters.reset()
+        assert not self.control.counters.summary()
 
     def test_modbus_control_block_counter_summary_excludes_event(self):
         """Test counter summary stays within one byte when Event is non-zero."""
         self.control.addEvent(RemoteReceiveEvent())
-        assert self.control.Counter.Event == 1
-        assert self.control.Counter.summary() == 0x00
+        assert self.control.counters.Event == 1
+        assert self.control.counters.summary() == 0x00
 
-        self.control.Counter.BusMessage += 1
-        self.control.Counter.DeviceMessage += 1
-        self.control.Counter.DeviceNAK += 1
-        self.control.Counter.BusCharacterOverrun += 1
-        assert self.control.Counter.summary() == 0xA9
+        self.control.counters.BusMessage += 1
+        self.control.counters.DeviceMessage += 1
+        self.control.counters.DeviceNAK += 1
+        self.control.counters.BusCharacterOverrun += 1
+        assert self.control.counters.summary() == 0xA9
 
-        for name, _ in self.control.Counter:
-            setattr(self.control.Counter, name, 1)
-        assert self.control.Counter.summary() == 0xFF
+        for name, _ in self.control.counters:
+            setattr(self.control.counters, name, 1)
+        assert self.control.counters.summary() == 0xFF
 
     def test_modbus_counters_handler_properties(self):
         """Test every counter property reads and writes its own counter."""
@@ -332,66 +332,28 @@ class TestDevice:
 
     def test_modbus_control_block_listen(self):
         """Test the MCB listen flag methods."""
-        self.control.ListenOnly = False
-        assert not self.control.ListenOnly
-        self.control.ListenOnly = not self.control.ListenOnly
-        assert self.control.ListenOnly
-
-    def test_modbus_control_block_delimiter(self):
-        """Tests the MCB delimiter setting methods."""
-        try:
-            self.control.Delimiter = b"\r"
-            assert self.control.Delimiter == b"\r"
-            self.control.Delimiter = "="
-            assert self.control.Delimiter == b"="
-            self.control.Delimiter = 61
-            assert self.control.Delimiter == b"="
-        finally:
-            self.control.Delimiter = b"\n"
-
-    def test_modbus_control_block_diagnostic(self):
-        """Tests the MCB delimiter setting methods."""
-        assert self.control.getDiagnosticRegister() == [False] * 16
-        for i in (1, 3, 4, 6):
-            self.control.setDiagnostic({i: True})
-        assert self.control.getDiagnostic(1)
-        assert not self.control.getDiagnostic(2)
-        actual = [False, True, False, True, True, False, True] + [False] * 9
-        assert actual == self.control.getDiagnosticRegister()
-        for i in range(16):
-            self.control.setDiagnostic({i: False})
-
-    def test_modbus_control_block_diagnostic_bit_zero(self):
-        """Test bit 0 of the diagnostic register can be read."""
-        assert not self.control.getDiagnostic(0)
-        self.control.setDiagnostic({0: True})
-        assert self.control.getDiagnostic(0)
-        assert self.control.getDiagnosticRegister()[0]
-
-    def test_modbus_control_block_invalid_diagnostic(self):
-        """Tests querying invalid MCB counters methods."""
-        assert not self.control.getDiagnostic(-1)
-        assert not self.control.getDiagnostic(17)
-        assert not self.control.getDiagnostic(None)
-        assert not self.control.getDiagnostic([1, 2, 3])  # type: ignore[arg-type]
+        self.control.listen_only = False
+        assert not self.control.listen_only
+        self.control.listen_only = not self.control.listen_only
+        assert self.control.listen_only
 
     def test_clearing_control_events(self):
         """Test adding and clearing modbus events."""
-        assert self.control.Events == []
+        assert self.control.events == []
         event = RemoteReceiveEvent()
         self.control.addEvent(event)
-        assert self.control.Events == [event]
-        assert self.control.Counter.Event == 1
+        assert self.control.events == [event]
+        assert self.control.counters.Event == 1
         self.control.clearEvents()
-        assert self.control.Events == []
-        assert self.control.Counter.Event == 1
+        assert self.control.events == []
+        assert self.control.counters.Event == 1
 
     def test_retrieving_control_events(self):
         """Test adding and removing a host."""
-        assert self.control.Events == []
+        assert self.control.events == []
         event = RemoteReceiveEvent()
         self.control.addEvent(event)
-        assert self.control.Events == [event]
+        assert self.control.events == [event]
         packet = self.control.getEvents()
         assert packet == b"\x80"
 
@@ -402,9 +364,9 @@ class TestDevice:
         assert default == statistics.encode()
         statistics.reset()
         assert default == statistics.encode()
-        assert default == self.control.Plus.encode()
+        assert default == self.control.plus.encode()
         statistics.stat_data["node_type_id"][0] = 1
-        assert default == self.control.Plus.encode()
+        assert default == self.control.plus.encode()
         assert default == ModbusPlusStatistics().encode()
 
     def test_modbus_plus_statistics_helpers(self):

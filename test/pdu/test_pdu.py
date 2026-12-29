@@ -676,7 +676,7 @@ class TestPdus:
         # Build server, responding to req.
         pdu = pdu_class(True, 1)
         pdu.control = ModbusControlBlock()
-        pdu.control.Identity.MajorMinorRevision = "1.0"
+        pdu.control.identity.MajorMinorRevision = "1.0"
         assert not pdu.from_bytes(msg_req)
         if "bits" in params2:
             v_get = mock.AsyncMock(return_value=[True])

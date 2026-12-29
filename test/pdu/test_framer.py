@@ -115,7 +115,7 @@ class TestFramer:
     def test_frame_7(self):
         """Test ASCII framer encode uses the configured delimiter."""
         control = ModbusControlBlock()
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(False, lambda x: control)
         assert (
             framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0)
@@ -125,7 +125,7 @@ class TestFramer:
     def test_frame_8(self):
         """Test ASCII framer decode uses the configured delimiter."""
         control = ModbusControlBlock()
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(True, lambda x: control)
         used_len, dev_id, tr_id, payload = framer.intern_decode(b":0003007C00027F\r=")
         assert used_len == len(b":0003007C00027F\r=")
@@ -136,7 +136,7 @@ class TestFramer:
     def test_frame_control(self):
         """Test ASCII framer uses the control block it is given."""
         control = mock.Mock(spec=ModbusControlBlock)
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(True, lambda x: control)
         frame = b":0003007C00027F\r="
         assert framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame

@@ -103,8 +103,8 @@ class PDUrestartCommunicationsOption(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        control.ListenOnly = False
-        control.Counter.reset()
+        control.listen_only = False
+        control.counters.reset()
         if self.message == b"\xff\x00":
             control.clearEvents()
         control.addEvent(CommunicationRestartEvent())
@@ -118,7 +118,7 @@ class PDUreturnDiagnosticRegister(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        bits = control.getDiagnosticRegister()
+        bits = control.diagnostic
         register = sum(1 << i for i, bit in enumerate(bits) if bit)
         self.message = register.to_bytes(2, "big")
 
@@ -131,8 +131,8 @@ class PDUchangeAsciiInputDelimiter(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        char = self.message[0]
-        control.Delimiter = char
+        char = self.message[0:1]
+        control.delimiter = char
 
 
 @DefinePDU.add
@@ -143,7 +143,7 @@ class PDUforceListenOnlyMode(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        control.ListenOnly = True
+        control.listen_only = True
         control.addEvent(EnteredListenModeEvent())
 
 
@@ -166,7 +166,7 @@ class PDUreturnBusMessageCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusMessage).to_bytes(2, "big")
+        self.message = int(control.counters.BusMessage).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -177,7 +177,7 @@ class PDUreturnBusCommunicationErrorCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusCommunicationError).to_bytes(2, "big")
+        self.message = int(control.counters.BusCommunicationError).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -188,7 +188,7 @@ class PDUreturnBusExceptionErrorCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusExceptionError).to_bytes(2, "big")
+        self.message = int(control.counters.BusExceptionError).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -199,7 +199,7 @@ class PDUreturnDeviceMessageCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.DeviceMessage).to_bytes(2, "big")
+        self.message = int(control.counters.DeviceMessage).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -210,7 +210,7 @@ class PDUreturnDeviceNoResponseCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.DeviceNoResponse).to_bytes(2, "big")
+        self.message = int(control.counters.DeviceNoResponse).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -221,7 +221,7 @@ class PDUreturnDeviceNAKCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.DeviceNAK).to_bytes(2, "big")
+        self.message = int(control.counters.DeviceNAK).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -232,7 +232,7 @@ class PDUreturnDeviceBusyCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.DEVICE_BUSY).to_bytes(2, "big")
+        self.message = int(control.counters.DEVICE_BUSY).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -243,7 +243,7 @@ class PDUreturnDeviceBusCharacterOverrunCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusCharacterOverrun).to_bytes(2, "big")
+        self.message = int(control.counters.BusCharacterOverrun).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -254,7 +254,7 @@ class PDUreturnIopOverrunCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusCharacterOverrun).to_bytes(2, "big")
+        self.message = int(control.counters.BusCharacterOverrun).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -265,7 +265,7 @@ class PDUclearOverrunCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        control.Counter.BusCharacterOverrun = 0x0000
+        control.counters.BusCharacterOverrun = 0x0000
 
 
 @DefinePDU.add
@@ -295,10 +295,10 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
         if self.getclear == CLEAR_STATISTICS:
-            control.Plus.reset()
+            control.plus.reset()
         else:
             self.message = b""
-            for piece in control.Plus.encode():
+            for piece in control.plus.encode():
                 self.message += struct.pack(">H", piece)
 
     def to_bytes(self) -> bytes:

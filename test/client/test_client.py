@@ -189,7 +189,7 @@ class TestMixin:
         requests[1].from_bytes(requests[1].to_bytes())
         requests[1].control = control
         asyncio.run(requests[1].build_response(None, None))
-        assert control.Delimiter == b"A"
+        assert control.delimiter == b"A"
 
     @pytest.mark.parametrize(("word_order"), ["big", "little", None])
     @pytest.mark.parametrize(

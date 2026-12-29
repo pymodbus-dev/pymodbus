@@ -145,7 +145,7 @@ class ModbusPdu:  # pylint: disable=too-many-instance-attributes
         request, rather than by the handler, so a PDU this code has never seen
         gets the same protection.
         """
-        return self.control is None or not self.control.ListenOnly
+        return self.control is None or not self.control.listen_only
 
     def preamble(self) -> bytes:
         """Encode the message."""

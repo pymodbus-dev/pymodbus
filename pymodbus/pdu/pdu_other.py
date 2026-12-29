@@ -54,7 +54,7 @@ class PDUreadExceptionStatus(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        self.status = self.control.Counter.summary()
+        self.status = self.control.counters.summary()
         self.is_request = False
         return self
 
@@ -104,7 +104,7 @@ class PDUgetCommEventCounter(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        self.count = self.control.Counter.Event
+        self.count = self.control.counters.Event
         self.is_request = False
         return self
 
@@ -177,8 +177,8 @@ class PDUgetCommEventLog(ModbusPdu):
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
         self.status = True
-        self.message_count = self.control.Counter.BusMessage
-        self.event_count = self.control.Counter.Event
+        self.message_count = self.control.counters.BusMessage
+        self.event_count = self.control.counters.Event
         self.events = list(self.control.getEvents())
         self.is_request = False
         return self

@@ -214,20 +214,20 @@ async def test_unknown_device_is_answered_because_it_cannot_be_silent():
 
 
 def test_control_block_is_per_device_on_the_legacy_context():
-    """The counters and ListenOnly live in the device's own block."""
+    """The counters and listen_only live in the device's own block."""
     context = _context()
     block = context.getMCB(1)
     assert context.getMCB(1) is block
-    block.ListenOnly = True
-    assert context.getMCB(1).ListenOnly
-    block.Counter.BusMessage += 1
-    assert context.getMCB(1).Counter.BusMessage == 1
+    block.listen_only = True
+    assert context.getMCB(1).listen_only
+    block.counters.BusMessage += 1
+    assert context.getMCB(1).counters.BusMessage == 1
 
 
 class _SilentBlock:
     """The part of a device control block the store gate reads."""
 
-    ListenOnly = True
+    listen_only = True
 
 
 @pytest.mark.parametrize(

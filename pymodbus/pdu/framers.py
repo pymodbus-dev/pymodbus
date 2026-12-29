@@ -370,7 +370,7 @@ class FramerAscii(FramerBase):
                 Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
                 used_len += 1
                 continue
-            end_marker = b"\r" + self.get_mcb(dev_id).Delimiter
+            end_marker = b"\r" + self.get_mcb(dev_id).delimiter
             if (end := buffer.find(end_marker)) == -1:
                 Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
                 return used_len, 0, 0, self.EMPTY
@@ -400,7 +400,7 @@ class FramerAscii(FramerBase):
             + b2a_hex(payload)
             + f"{checksum:02x}".encode()
             + b"\r"
-            + self.get_mcb(dev_id).Delimiter
+            + self.get_mcb(dev_id).delimiter
         ).upper()
         return frame
 

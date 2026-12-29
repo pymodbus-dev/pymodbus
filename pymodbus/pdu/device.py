@@ -7,7 +7,6 @@ should be inserted in the correct locations.
 
 from __future__ import annotations
 
-import struct
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any
@@ -16,13 +15,6 @@ from ..constants import DeviceInformation
 from ..exceptions import ParameterException
 
 
-# ---------------------------------------------------------------------------#
-#  Modbus Event
-#
-# An event byte returned by the Get Communications Event Log function
-# can be any one of four types. The type is defined by bit 7
-# (the high-order bit) in each byte. It may be further defined by bit 6.
-# ---------------------------------------------------------------------------#
 class ModbusEvent(ABC):
     """Define modbus events."""
 
@@ -193,9 +185,6 @@ class CommunicationRestartEvent(ModbusEvent):
             raise ParameterException("Invalid decoded value")
 
 
-# ---------------------------------------------------------------------------#
-#  Modbus Plus Statistics
-# ---------------------------------------------------------------------------#
 class ModbusPlusStatistics:
     """This is used to maintain the current modbus plus statistics count.
 
@@ -278,9 +267,6 @@ class ModbusPlusStatistics:
         return total
 
 
-# ---------------------------------------------------------------------------#
-#  Device Information Control
-# ---------------------------------------------------------------------------#
 class ModbusDeviceIdentification:
     """This is used to supply the device identification.
 
@@ -459,7 +445,7 @@ class DeviceInformationFactory:  # pylint: disable=too-few-public-methods
         object_id: int = 0x00,
     ) -> dict[int, Any]:
         """Get the requested device data from the system."""
-        identity = control.Identity
+        identity = control.identity
         return cls.__lookup[read_code](cls, identity, object_id)
 
     @classmethod
@@ -477,9 +463,6 @@ class DeviceInformationFactory:  # pylint: disable=too-few-public-methods
         return {oid: identity[oid] for oid in object_ids if identity[oid]}
 
 
-# ---------------------------------------------------------------------------#
-#  Counters Handler
-# ---------------------------------------------------------------------------#
 class ModbusCountersHandler:
     """This is a helper class to simplify the properties for the counters.
 
@@ -585,9 +568,6 @@ class ModbusCountersHandler:
             count <<= 1
         return result
 
-    # -------------------------------------------------------------------------#
-    #  Properties
-    # -------------------------------------------------------------------------#
     @property
     def BusMessage(self) -> int:
         """Return the bus message count."""
@@ -693,9 +673,6 @@ class ModbusControlBlock:
         self.plus = ModbusPlusStatistics()
         self.events: list[ModbusEvent] = []
 
-    # -------------------------------------------------------------------------#
-    #  Magic
-    # -------------------------------------------------------------------------#
     def __str__(self) -> str:
         """Build a representation of the control block."""
         return "ModbusControl"
@@ -704,14 +681,11 @@ class ModbusControlBlock:
         """Iterate over the device counters."""
         return iter(self.counters)
 
-    # -------------------------------------------------------------------------#
-    #  Events
-    # -------------------------------------------------------------------------#
     def addEvent(self, event: ModbusEvent) -> None:
         """Add a new event to the event log."""
         self.events.insert(0, event)
         self.events = self.events[0:64]  # chomp to 64 entries
-        self.Counter.Event = len(self.events)
+        self.counters.Event = len(self.events)
 
     def getEvents(self) -> bytes:
         """Return an encoded collection of the event log."""
@@ -722,100 +696,11 @@ class ModbusControlBlock:
         """Clear the current list of events."""
         self.events = []
 
-    # -------------------------------------------------------------------------#
-    #  Other Properties
-    # -------------------------------------------------------------------------#
-    @property
-    def Identity(self) -> ModbusDeviceIdentification:
-        """Return the device identification."""
-        return self.identity
-
-    @property
-    def Counter(self) -> ModbusCountersHandler:
-        """Return the diagnostic counters."""
-        return self.counters
-
-    @property
-    def Events(self) -> list[ModbusEvent]:
-        """Return the event log."""
-        return self.events
-
-    @property
-    def Plus(self) -> ModbusPlusStatistics:
-        """Return the modbus plus statistics."""
-        return self.plus
-
     def reset(self) -> None:
         """Clear all of the system counters and the diagnostic register."""
         self.events = []
         self.counters.reset()
         self.diagnostic = [False] * 16
-
-    # -------------------------------------------------------------------------#
-    #  Listen Properties
-    # -------------------------------------------------------------------------#
-    @property
-    def ListenOnly(self) -> bool:
-        """Return the listen only status."""
-        return self.listen_only
-
-    @ListenOnly.setter
-    def ListenOnly(self, value: bool) -> None:
-        """Toggle the listen only status."""
-        self.listen_only = bool(value)
-
-    # -------------------------------------------------------------------------#
-    #  Mode Properties
-    # -------------------------------------------------------------------------#
-    @property
-    def Mode(self) -> str:
-        """Return the current serial mode."""
-        return self.mode
-
-    @Mode.setter
-    def Mode(self, mode: str) -> None:
-        """Toggle the current serial mode."""
-        if mode in {"ASCII", "RTU"}:
-            self.mode = mode
-
-    # -------------------------------------------------------------------------#
-    #  Delimiter Properties
-    # -------------------------------------------------------------------------#
-    @property
-    def Delimiter(self) -> bytes:
-        """Return the serial delimiter character."""
-        return self.delimiter
-
-    @Delimiter.setter
-    def Delimiter(self, char: str | bytes | int) -> None:
-        """Change the serial delimiter character."""
-        if isinstance(char, str):
-            self.delimiter = char.encode()
-        if isinstance(char, bytes):
-            self.delimiter = char
-        elif isinstance(char, int):
-            self.delimiter = struct.pack(">B", char)
-
-    # -------------------------------------------------------------------------#
-    #  Diagnostic Properties
-    # -------------------------------------------------------------------------#
-    def setDiagnostic(self, mapping: dict[int, bool]) -> None:
-        """Set the value in the diagnostic register."""
-        for entry in iter(mapping.items()):
-            self.diagnostic[entry[0]] = bool(entry[1])
-
-    def getDiagnostic(self, bit: int) -> bool | None:
-        """Get the value in the diagnostic register."""
-        try:
-            if 0 <= bit < len(self.diagnostic):
-                return self.diagnostic[bit]
-        except Exception:  # pylint: disable=broad-except
-            return None
-        return None
-
-    def getDiagnosticRegister(self) -> list[bool]:
-        """Get the entire diagnostic register."""
-        return self.diagnostic
 
 
 def pack_bitstring(bits: Sequence[bool], align_byte: bool = True) -> bytes:

@@ -122,13 +122,13 @@ class ServerRequestHandler(TransactionManager):
                     do_send = not self.server.ignore_missing_devices
                 else:
                     control = self.server.context.getMCB(dev_ids[0])
-                    control.Counter.BusMessage += 1
-                    control.Counter.DeviceMessage += 1
-                    if control.ListenOnly:
-                        control.Counter.DeviceNoResponse += 1
+                    control.counters.BusMessage += 1
+                    control.counters.DeviceMessage += 1
+                    if control.listen_only:
+                        control.counters.DeviceNoResponse += 1
                     else:
-                        control.Counter.BusExceptionError += 1
-                    do_send = not control.ListenOnly
+                        control.counters.BusExceptionError += 1
+                    do_send = not control.listen_only
                 if do_send:
                     self.server_send(response, addr)
             used_len += new_len
@@ -179,8 +179,8 @@ class ServerRequestHandler(TransactionManager):
         """Execute request on its device, None means the device does not answer."""
         control = self.server.context.getMCB(dev_id)
         pdu.control = control
-        control.Counter.BusMessage += 1
-        control.Counter.DeviceMessage += 1
+        control.counters.BusMessage += 1
+        control.counters.DeviceMessage += 1
         if not isinstance(
             pdu,
             (
@@ -195,15 +195,15 @@ class ServerRequestHandler(TransactionManager):
         )
         if broadcast:
             return None
-        if control.ListenOnly:
-            control.Counter.DeviceNoResponse += 1
+        if control.listen_only:
+            control.counters.DeviceNoResponse += 1
             return None
         if isinstance(response, PDUexception):
-            control.Counter.BusExceptionError += 1
+            control.counters.BusExceptionError += 1
             if response.exception_code == ExcCodes.DEVICE_BUSY:
-                control.Counter.DEVICE_BUSY += 1
+                control.counters.DEVICE_BUSY += 1
             elif response.exception_code == ExcCodes.NEGATIVE_ACKNOWLEDGE:
-                control.Counter.DeviceNAK += 1
+                control.counters.DeviceNAK += 1
         return response
 
     def server_send(self, pdu: ModbusPdu | None, addr: tuple[Any, ...] | None) -> None:

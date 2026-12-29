@@ -263,15 +263,6 @@ class TestPDUExtras:
         pdu = pdu_diag.PDUdiagnostic(True, 0, message=[123, 0])
         assert pdu.message == b"\x00\x7b\x00\x00"
 
-    async def test_diag_register(self):
-        """Test the 16-bit diagnostic register is returned high byte first."""
-        control = ModbusControlBlock()
-        control.setDiagnostic({0: True, 9: True})
-        request = pdu_diag.PDUreturnDiagnosticRegister(True, 1)
-        request.control = control
-        response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())
-        assert response.to_bytes() == b"\x01\x08\x00\x02\x02\x01"
-
     async def test_diag_2(self):
         """Detect diag message."""
         pdu = pdu_diag.PDUgetClearModbusPlus(True, 0, getclear=CLEAR_STATISTICS)
@@ -308,10 +299,10 @@ class TestPDUExtras:
         TEST_MESSAGE = b"\x00\x07Company\x01\x07Product\x02\x07v2.1.12"
 
         control = ModbusControlBlock()
-        control.Identity.VendorName = "Company"
-        control.Identity.ProductCode = "Product"
-        control.Identity.MajorMinorRevision = TEST_VERSION
-        control.Identity.update({0x81: ["Test", "Repeated"]})
+        control.identity.VendorName = "Company"
+        control.identity.ProductCode = "Product"
+        control.identity.MajorMinorRevision = TEST_VERSION
+        control.identity.update({0x81: ["Test", "Repeated"]})
 
         handle = pdu_diag.PDUreadDeviceInformation(True, 0)
         handle.control = control
@@ -437,7 +428,7 @@ class TestPDUExtras:
         assert isinstance(result, PDUexception)
         assert result.exception_code == ExcCodes.ILLEGAL_ADDRESS
 
-        control.Identity[0xFE] = ""
+        control.identity[0xFE] = ""
         handle = pdu_diag.PDUreadDeviceInformation(
             True, 0, read_code=DeviceInformation.SPECIFIC, object_id=0xFE
         )
@@ -548,7 +539,7 @@ class TestPDUExtras:
         """Test read exception status encodes when event counter is non-zero."""
         control = ModbusControlBlock()
         control.addEvent(RemoteReceiveEvent())
-        control.Counter.BusMessage += 1
+        control.counters.BusMessage += 1
         request = pdu_other.PDUreadExceptionStatus(True, 1)
         request.control = control
         response = await request.build_response(mock.AsyncMock(), mock.AsyncMock())

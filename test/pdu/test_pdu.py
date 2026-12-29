@@ -315,7 +315,7 @@ class TestPdu_alone:
                 PDUreadDeviceInformation(True, 1, 7, read_code=2, object_id=3),
                 "PDUreadDeviceInformation-request (dev_id=1, function_code=43, "
                 "transaction_id=7), read_code=2, object_id=3, information={}, "
-                "number_of_objects=0, conformity=131, next_object_id=0, "
+                "conformity=131, next_object_id=0, "
                 "more_follows=0, space_left=247",
             ),
         ],

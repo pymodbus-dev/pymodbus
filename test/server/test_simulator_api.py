@@ -143,7 +143,6 @@ class TestSimulatorApi:
         finally:
             await simulator.stop()
 
-    @pytest.mark.asyncio
     async def test_registers_json_valid(self, client, simulator):
         """Test the /restapi/registers endpoint with valid parameters."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
@@ -177,7 +176,6 @@ class TestSimulatorApi:
             assert "count_read" in json_response["register_rows"][0]
             assert "count_write" in json_response["register_rows"][0]
 
-    @pytest.mark.asyncio
     async def test_registers_json_invalid_params(self, client, simulator):
         """Test the /restapi/registers endpoint with invalid parameters."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
@@ -197,7 +195,6 @@ class TestSimulatorApi:
             assert "error" in json_response
             assert json_response["error"] == "Invalid range parameters"
 
-    @pytest.mark.asyncio
     async def test_registers_json_non_existent_range(self, client, simulator):
         """Test the /restapi/registers endpoint with a non-existent range."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
@@ -224,7 +221,6 @@ class TestSimulatorApi:
             assert json_response["register_rows"][2]["index"] == "7"
             assert json_response["register_rows"][2]["type"] == "bits"
 
-    @pytest.mark.asyncio
     async def test_registers_json_set_value(self, client, simulator):
         """Test the /restapi/registers endpoint with a set value request."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
@@ -267,7 +263,6 @@ class TestSimulatorApi:
             assert json_response["register_rows"][0]["value"] == "1234"
 
     @pytest.mark.parametrize(("register", "value"), [(16, 0), (0, 1234)])
-    @pytest.mark.asyncio
     async def test_registers_json_set_zero(self, client, simulator, register, value):
         """Test the /restapi/registers endpoint with 0 as value and as register."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
@@ -287,7 +282,6 @@ class TestSimulatorApi:
             assert json_response["register_rows"][0]["index"] == str(register)
             assert json_response["register_rows"][0]["value"] == str(value)
 
-    @pytest.mark.asyncio
     async def test_registers_json_set_invalid_value(self, client, simulator):
         """Test the /restapi/registers endpoint with an invalid set value request."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
@@ -326,7 +320,6 @@ class TestSimulatorApi:
             ("response_clear_after", 1),
         ],
     )
-    @pytest.mark.asyncio
     async def test_calls_json_simulate(self, client, simulator, response_type, call):
         """
         Test the /restapi/calls endpoint to make sure simulations are set without errors.
@@ -358,7 +351,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["result"] == "ok"
 
-    @pytest.mark.asyncio
     async def test_calls_json_simulate_reset_no_simulation(self, client, simulator):
         """
         Test the /restapi/calls endpoint with a reset request.
@@ -378,7 +370,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["result"] == "ok"
 
-    @pytest.mark.asyncio
     async def test_calls_json_simulate_reset_with_simulation(self, client, simulator):
         """Test the /restapi/calls endpoint with a reset request after a simulation."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/calls"
@@ -412,7 +403,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["result"] == "ok"
 
-    @pytest.mark.asyncio
     async def test_log_json_download(self, client, simulator):
         """
         Test the /restapi/log endpoint with a download request.
@@ -432,7 +422,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["error"] == "log endpoint not implemented"
 
-    @pytest.mark.asyncio
     async def test_log_json_monitor(self, client, simulator):
         """
         Test the /restapi/log endpoint with a monitor request.
@@ -452,7 +441,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["error"] == "log endpoint not implemented"
 
-    @pytest.mark.asyncio
     async def test_log_json_clear(self, client, simulator):
         """
         Test the /restapi/log endpoint with a clear request.
@@ -472,7 +460,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["error"] == "log endpoint not implemented"
 
-    @pytest.mark.asyncio
     async def test_server_json_restart(self, client, simulator):
         """
         Test the /restapi/server endpoint with a restart request.
@@ -492,7 +479,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["error"] == "server endpoint not implemented"
 
-    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "headers",
         [
@@ -529,7 +515,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["register_rows"][0]["value"] == "3124"
 
-    @pytest.mark.asyncio
     async def test_api_accepts_same_origin_request(self, client, simulator):
         """Test that requests from the web interface itself are accepted."""
         base = f"http://{simulator.http_host}:{simulator.http_port}"
@@ -548,7 +533,6 @@ class TestSimulatorApi:
             json_response = await resp.json()
             assert json_response["register_rows"][0]["value"] == "1234"
 
-    @pytest.mark.asyncio
     async def test_api_host_not_checked_on_all_interfaces(self, client, simulator):
         """Test that any Host header is accepted when not bound to loopback."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
@@ -559,7 +543,6 @@ class TestSimulatorApi:
         ) as resp:
             assert resp.status == 200
 
-    @pytest.mark.asyncio
     async def test_default_http_host(self, tmp_path):
         """Test that the http server binds to localhost by default, as documented."""
         config_path = tmp_path / "config.json"

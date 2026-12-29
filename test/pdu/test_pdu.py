@@ -6,8 +6,7 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.constants import ExcCodes
-from pymodbus.exceptions import ModbusIOException
+from pymodbus import ExcCodes, ModbusIOException
 from pymodbus.pdu import (
     DefinePDU,
     ModbusControlBlock,

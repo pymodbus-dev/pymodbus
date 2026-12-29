@@ -11,7 +11,6 @@ import pytest
 import pymodbus.client as lib_client
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import (
-    ConnectionException,
     FramerType,
     ModbusControlBlock,
     ModbusException,
@@ -20,7 +19,6 @@ from pymodbus import (
 )
 from pymodbus.client import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
-from pymodbus.exceptions import ParameterException
 from pymodbus.pdu import pdu_data, pdu_diag, pdu_other
 from pymodbus.transport.transport import CommParams, CommType
 
@@ -397,13 +395,13 @@ class TestMixin:
         assert result == value
 
     def test_client_mixin_convert_unsupported_encoding(self):
-        """Test an unknown string encoding raises ParameterException."""
+        """Test an unknown string encoding raises TypeError."""
         datatype = ModbusClientMixin.DATATYPE.STRING
-        with pytest.raises(ParameterException, match="no-such-encoding"):
+        with pytest.raises(TypeError, match="no-such-encoding"):
             ModbusClientMixin.convert_to_registers(
                 "abcd", datatype, string_encoding="no-such-encoding"
             )
-        with pytest.raises(ParameterException, match="no-such-encoding"):
+        with pytest.raises(TypeError, match="no-such-encoding"):
             ModbusClientMixin.convert_from_registers(
                 [0x6162, 0x6364], datatype, string_encoding="no-such-encoding"
             )
@@ -684,7 +682,7 @@ class TestClientBase:
         client.connect = lambda: False
         client.transport = None
         pdu = pdu_data.PDUreadCoils(True, 1, address=1, count=1)
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.execute(False, pdu)
 
     async def test_client_modbusbaseclient(self):
@@ -927,7 +925,7 @@ class TestClientBase:
         """Test sync execute."""
         client = lib_client.ModbusTcpClient("127.0.0.1")
         client.connect = mock.Mock(return_value=False)  # type: ignore[method-assign]
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.execute(False, None)  # type: ignore[arg-type]
         client.transaction = mock.Mock()
         client.connect.return_value = True

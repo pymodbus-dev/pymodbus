@@ -4,20 +4,17 @@ import asyncio
 
 import pytest
 
+from pymodbus import ExcCodes, ModbusControlBlock, ModbusIOException
 from pymodbus.client import AsyncModbusTcpClient
-from pymodbus.constants import ExcCodes
-from pymodbus.exceptions import ModbusIOException
-from pymodbus.pdu import PDUexception, PDUreadHoldingRegisters, pdu_diag
-from pymodbus.pdu.device import (
-    CommunicationRestartEvent,
-    EnteredListenModeEvent,
-    ModbusControlBlock,
-)
-from pymodbus.pdu.pdu_diag import (
+from pymodbus.pdu import (
+    PDUexception,
+    PDUreadHoldingRegisters,
     PDUreturnBusExceptionErrorCount,
     PDUreturnBusMessageCount,
     PDUreturnDeviceMessageCount,
+    pdu_diag,
 )
+from pymodbus.pdu.device import CommunicationRestartEvent, EnteredListenModeEvent
 from pymodbus.pdu.pdu_other import PDUgetCommEventCounter, PDUgetCommEventLog
 from pymodbus.server import ModbusTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice

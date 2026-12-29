@@ -2,12 +2,7 @@
 
 import pytest
 
-from pymodbus.exceptions import (
-    ConnectionException,
-    ModbusException,
-    ModbusIOException,
-    ParameterException,
-)
+from pymodbus import ModbusException, ModbusIOException
 
 
 class TestExceptions:  # pylint: disable=too-few-public-methods
@@ -16,8 +11,7 @@ class TestExceptions:  # pylint: disable=too-few-public-methods
     exceptions = [
         ModbusException("bad base"),
         ModbusIOException("bad register"),
-        ParameterException("bad parameter"),
-        ConnectionException("bad connection"),
+        ModbusException("bad connection"),
     ]
 
     def test_exceptions(self):
@@ -31,9 +25,7 @@ class TestExceptions:  # pylint: disable=too-few-public-methods
         [
             (ModbusException("bad base"), "bad base"),
             (ModbusIOException("bad register"), "[Input/Output] bad register"),
-            (ParameterException("bad parameter"), "[Invalid Parameter] bad parameter"),
-            (ConnectionException("bad connection"), "[Connection] bad connection"),
-            (ParameterException(), "[Invalid Parameter] "),
+            (ModbusException("bad connection"), "bad connection"),
         ],
     )
     def test_exception_text(self, exc, text):

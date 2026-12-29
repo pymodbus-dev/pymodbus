@@ -10,7 +10,6 @@ __all__ = [
     "AsyncModbusTlsClient",
     "AsyncModbusUdpClient",
     "CellType",
-    "ConnectionException",
     "DataType",
     "DefinePDU",
     "ExcCodes",
@@ -67,9 +66,8 @@ from .client import (
     ModbusTlsClient,
     ModbusUdpClient,
 )
-from .constants import ExcCodes
+from .constants import ExcCodes, ModbusException, ModbusIOException
 from .datastore import CellType, ModbusSimulatorContext
-from .exceptions import ConnectionException, ModbusException, ModbusIOException
 from .logging import Log, pymodbus_apply_logging_config
 from .pdu import (
     DefinePDU,

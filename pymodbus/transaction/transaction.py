@@ -8,7 +8,7 @@ from threading import RLock
 from time import monotonic
 from typing import Any
 
-from ..exceptions import ConnectionException, ModbusIOException
+from ..constants import ModbusException, ModbusIOException
 from ..logging import Log
 from ..pdu import FramerBase, ModbusPdu
 from ..transport.transport import CommParams, CommType, ModbusProtocol
@@ -189,7 +189,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 any changes in either method MUST be mirrored !!!
         """
         if not self.sync_client.connect():
-            raise ConnectionException(
+            raise ModbusException(
                 "Client cannot connect (automatic retry continuing) !!"
             )
         with self._sync_lock:
@@ -224,7 +224,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         if not self.transport:
             Log.warning("Not connected, trying to connect!")
             if not await self.connect():
-                raise ConnectionException(
+                raise ModbusException(
                     "Client cannot connect (automatic retry continuing) !!"
                 )
 
@@ -243,7 +243,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             count_retries = 0
             while count_retries <= self.retries:
                 if self.is_closing:
-                    raise ConnectionException("Client was closed, request stopped")
+                    raise ModbusException("Client was closed, request stopped")
                 self.recv_buffer = b""
                 self.response_future = asyncio.Future()
                 self.pdu_send(request)
@@ -303,7 +303,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         if self.is_server or self.is_sync or self.response_future.done():
             return
         self.response_future.set_exception(
-            ConnectionException("Connection lost before a response was received")
+            ModbusException("Connection lost before a response was received")
         )
         # Mark as retrieved, asyncio logs an error if no request is waiting.
         self.response_future.exception()

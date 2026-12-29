@@ -9,8 +9,7 @@ from copy import copy
 from time import monotonic
 from typing import TYPE_CHECKING, Any, cast
 
-from ..constants import ExcCodes
-from ..exceptions import ModbusIOException
+from ..constants import ExcCodes, ModbusIOException
 from ..logging import Log
 from ..pdu import (
     ModbusPdu,

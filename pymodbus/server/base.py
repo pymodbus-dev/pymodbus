@@ -8,7 +8,6 @@ from contextlib import suppress
 from typing import Any
 
 from ..datastore import ModbusServerContext
-from ..exceptions import ParameterException
 from ..logging import Log
 from ..pdu import FRAMER_NAME_TO_CLASS, FramerType, ModbusPdu
 from ..simulator import SimDevice
@@ -39,13 +38,11 @@ class ModbusBaseServer(ModbusProtocol):
     ) -> None:
         """Initialize base server."""
         if not 0 < params.max_connections <= MAX_CONNECTIONS:
-            raise ParameterException(
+            raise TypeError(
                 f"max_connections= must be between 0 and {MAX_CONNECTIONS}."
             )
         if not 0.0 <= params.max_silence <= MAX_SILENCE:
-            raise ParameterException(
-                f"max_silence= must be between 0 and {MAX_SILENCE}."
-            )
+            raise TypeError(f"max_silence= must be between 0 and {MAX_SILENCE}.")
         super().__init__(
             params,
             True,
@@ -59,7 +56,7 @@ class ModbusBaseServer(ModbusProtocol):
         elif context.old_simulator:
             self.context = context
         else:
-            raise ParameterException("context= contains unknown object.")
+            raise TypeError("context= contains unknown object.")
         self.ignore_missing_devices = ignore_missing_devices
         self.broadcast_enable = broadcast_enable
         self.trace_packet = trace_packet

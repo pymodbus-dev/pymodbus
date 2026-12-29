@@ -12,7 +12,6 @@ from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
 from ..constants import DeviceInformation
-from ..exceptions import ParameterException
 
 
 class ModbusEvent(ABC):
@@ -152,7 +151,7 @@ class EnteredListenModeEvent(ModbusEvent):
     def decode(self, event: bytes) -> None:
         """Decode the event message to its status bits."""
         if event != self.__encoded:
-            raise ParameterException("Invalid decoded value")
+            raise TypeError("Invalid decoded value")
 
 
 class CommunicationRestartEvent(ModbusEvent):
@@ -182,7 +181,7 @@ class CommunicationRestartEvent(ModbusEvent):
     def decode(self, event: bytes) -> None:
         """Decode the event message to its status bits."""
         if event != self.__encoded:
-            raise ParameterException("Invalid decoded value")
+            raise TypeError("Invalid decoded value")
 
 
 class ModbusPlusStatistics:

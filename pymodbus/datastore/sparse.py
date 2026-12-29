@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..exceptions import ParameterException
 from ..simulator.simdata import SimData
 from ..simulator.simutils import DataType
 
@@ -35,7 +34,5 @@ class ModbusSparseDataBlock:  # pylint: disable=too-few-public-methods
         elif values is None:
             values = {}  # Must make a new dict here per instance
         else:
-            raise ParameterException(
-                "Values for datastore must be a list or dictionary"
-            )
+            raise TypeError("Values for datastore must be a list or dictionary")
         _process_as_dict(values)

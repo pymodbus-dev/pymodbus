@@ -66,9 +66,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             self._lock = asyncio.Lock()
             self.low_level_send = self.send
             self.response_future: asyncio.Future[ModbusPdu] = asyncio.Future()
-            self.cancelled_requests: dict[
-                tuple[int, int], tuple[asyncio.Future[ModbusPdu], float]
-            ] = {}
             self.last_pdu: ModbusPdu | None = None
             self.last_addr: tuple[Any, ...] | None = None
 
@@ -237,15 +234,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         """Execute requests asynchronously.
 
         REMARK: this method is identical to sync_execute, apart from the lock, try/except,
-                the wait after a cancel and the check for close() (pdu_send raises in
+                the close after a cancel and the check for close() (pdu_send raises in
                 sync_execute). any changes in either method MUST be mirrored !!!
         """
         await self._connect_if_needed()
         async with self._lock:
-            cancel_key = (request.dev_id, request.function_code)
-            if cancelled := self.cancelled_requests.pop(cancel_key, None):
-                late_response, until = cancelled
-                await asyncio.wait([late_response], timeout=until - monotonic())
             request.transaction_id = self.getNextTID()
             count_retries = 0
             while count_retries <= self.retries:
@@ -280,17 +273,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
                 except asyncio.exceptions.CancelledError:
-                    # RTU/ASCII responses carry no transaction id, so the next
-                    # request to this device with this function code first
-                    # waits for the response to this one. A response from
-                    # another device or with another function code is skipped,
-                    # so other requests are not delayed.
-                    if not request.transaction_id:
-                        self.response_future = asyncio.Future()
-                        self.cancelled_requests[cancel_key] = (
-                            self.response_future,
-                            monotonic() + self.comm_params.timeout_connect,
-                        )
+                    self.close()
                     raise
             raise self._no_response(request)
 
@@ -312,7 +295,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
     def callback_connected(self) -> None:
         """Call when connection is successful."""
         self.count_until_disconnect = self.max_until_disconnect
-        self.next_tid = 0
         self.trace_connect(True)
 
     def callback_disconnected(self, exc: Exception | None) -> None:

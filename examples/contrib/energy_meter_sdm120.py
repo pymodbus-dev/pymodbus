@@ -71,7 +71,7 @@ SIMULATED_VALUES = {
     "Current": 2.5,
     "Active power": 529.92,
     "Apparent power": 576.0,
-    "Reactive power": 225.84,
+    "Reactive power": 225.91,
     "Power factor": 0.92,
     "Frequency": 49.98,
     "Imported energy": 1234.56,

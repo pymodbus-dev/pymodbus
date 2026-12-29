@@ -80,7 +80,6 @@ async def _silent(
     return not await _reply(reader, writer, pdu)
 
 
-@pytest.mark.asyncio
 async def test_force_listen_only_silences_the_device():
     """FC8/04 gets no answer, and the reads after it get none either."""
     server = asyncio.create_task(
@@ -99,7 +98,6 @@ async def test_force_listen_only_silences_the_device():
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_restart_communications_option_ends_listen_only():
     """FC8/01 is the one request a silent device still runs (6.8)."""
     server = asyncio.create_task(
@@ -118,7 +116,6 @@ async def test_restart_communications_option_ends_listen_only():
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_a_write_is_not_applied_while_listen_only():
     """A write sent to a silent device leaves the datastore alone."""
     server = asyncio.create_task(
@@ -139,7 +136,6 @@ async def test_a_write_is_not_applied_while_listen_only():
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_broadcast_runs_each_device_once(monkeypatch):
     """A broadcast with a device 0 in the store runs each device once."""
     calls: list[int] = []
@@ -176,7 +172,6 @@ async def test_broadcast_runs_each_device_once(monkeypatch):
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_a_write_in_the_same_batch_as_a_restart_does_not_reach_the_store():
     """A write that arrives with the restart still does not touch the store."""
     server = asyncio.create_task(
@@ -201,7 +196,6 @@ async def test_a_write_in_the_same_batch_as_a_restart_does_not_reach_the_store()
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_unknown_device_is_answered_because_it_cannot_be_silent():
     """An unknown device id has no control block, so its error reply goes out."""
     server = asyncio.create_task(

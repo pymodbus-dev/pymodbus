@@ -9,12 +9,13 @@ from copy import copy
 from time import monotonic
 from typing import TYPE_CHECKING, Any, cast
 
-from ..constants import ExcCodes, ModbusIOException
+from ..constants import ExcCodes
 from ..logging import Log
 from ..pdu import (
     ModbusPdu,
     PDUclearCounters,
     PDUexception,
+    PDUforceListenOnlyMode,
     PDUgetCommEventCounter,
     PDUrestartCommunicationsOption,
 )
@@ -106,34 +107,13 @@ class ServerRequestHandler(TransactionManager):
         while True:
             if used_len >= tot_len:
                 break
-            try:
-                new_len = super().callback_data(data[used_len:], addr)
-            except ModbusIOException as exc:
-                function_code = 0x00 if exc.fcode is None else exc.fcode
-                response = PDUexception(
-                    exc.dev_id,
-                    function_code,
-                    ExcCodes.ILLEGAL_FUNCTION,
-                    transaction_id=exc.transaction_id,
-                )
-                new_len = exc.used_len
-                if (dev_ids := self.server.context.get_device_ids(exc.dev_id)) is None:
-                    do_send = not self.server.ignore_missing_devices
-                else:
-                    control = self.server.context.getMCB(dev_ids[0])
-                    control.counters.BusMessage += 1
-                    control.counters.DeviceMessage += 1
-                    if control.listen_only:
-                        control.counters.DeviceNoResponse += 1
-                    else:
-                        control.counters.BusExceptionError += 1
-                    do_send = not control.listen_only
-                if do_send:
-                    self.server_send(response, addr)
+            new_len, pdu = self.next_pdu(
+                data[used_len:], self.request_dev_id, self.request_transaction_id
+            )
             used_len += new_len
-            if self.last_pdu:
+            if pdu:
                 asyncio.run_coroutine_threadsafe(
-                    self.handle_request(self.last_pdu, self.last_addr), self.loop
+                    self.handle_request(pdu, addr), self.loop
                 )
             if not new_len:
                 break
@@ -179,6 +159,9 @@ class ServerRequestHandler(TransactionManager):
         control = self.server.context.getMCB(dev_id)
         pdu.control = control
         was_silent = control.listen_only
+        if control.listen_only and not isinstance(pdu, PDUrestartCommunicationsOption):
+            control.counters.DeviceNoResponse += 1
+            return None
         control.counters.BusMessage += 1
         control.counters.DeviceMessage += 1
         if not isinstance(
@@ -193,14 +176,8 @@ class ServerRequestHandler(TransactionManager):
         response = await pdu.build_response(
             self.server.context.async_getValues, self.server.context.async_setValues
         )
-        if broadcast:
-            return None
-        if control.listen_only:
+        if broadcast or was_silent or isinstance(pdu, PDUforceListenOnlyMode):
             control.counters.DeviceNoResponse += 1
-            return None
-        if was_silent:
-            # FC8/01 took the device out of listen only mode, it is not answered
-            # either (spec 6.8.1, sub-function 01).
             return None
         if isinstance(response, PDUexception):
             control.counters.BusExceptionError += 1

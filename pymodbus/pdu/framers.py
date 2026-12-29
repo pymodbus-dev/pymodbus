@@ -11,8 +11,7 @@ from binascii import a2b_hex, b2a_hex
 from collections.abc import Callable
 from enum import Enum
 
-from ..constants import ExcCodes
-from ..exceptions import ModbusIOException
+from ..constants import ExcCodes, ModbusIOException
 from ..logging import Log
 from .device import ModbusControlBlock
 from .pdu import DefinePDU, ModbusPdu, PDUexception

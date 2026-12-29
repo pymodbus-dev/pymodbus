@@ -13,8 +13,8 @@ from unittest import mock
 import pytest
 
 from pymodbus import (
-    ConnectionException,
     FramerType,
+    ModbusException,
     ModbusIOException,
     ModbusTcpClient,
     ModbusUdpClient,
@@ -114,7 +114,7 @@ class TestSyncClientLoop:
                 client.comm_params.source_address = busy.getsockname()
             assert not client.connect()
             assert not client_threads()
-            with pytest.raises(ConnectionException):
+            with pytest.raises(ModbusException):
                 client.read_holding_registers(0, count=1)
             assert not client_threads()
 

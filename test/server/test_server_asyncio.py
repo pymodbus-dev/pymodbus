@@ -12,7 +12,6 @@ import pytest
 
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import FramerType
-from pymodbus.exceptions import ParameterException
 from pymodbus.server import (
     ModbusBaseServer,
     ModbusSerialServer,
@@ -421,7 +420,7 @@ class TestAsyncioServer:
     @pytest.mark.parametrize("limit", [-1, 1001, 999999])
     async def test_async_server_illegal_max_connections(self, args, limit):
         """Test the connection limit is checked."""
-        with pytest.raises(ParameterException):
+        with pytest.raises(TypeError):
             await self.start_server(do_forever=False, max_connections=limit, **args)
 
     @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
@@ -517,7 +516,7 @@ class TestAsyncioServer:
     @pytest.mark.parametrize("silence", [-1.0, 3600.1, 999999.0, float("nan")])
     async def test_async_server_illegal_max_silence(self, args, silence):
         """Test a silence limit outside the range, NaN included, is rejected."""
-        with pytest.raises(ParameterException):
+        with pytest.raises(TypeError):
             await self.start_server(do_forever=False, max_silence=silence, **args)
 
     # -----------------------------------------------------------------------#

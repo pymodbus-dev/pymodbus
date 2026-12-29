@@ -5,16 +5,20 @@ from unittest import mock
 
 import pytest
 
-from pymodbus import FramerType
-from pymodbus.constants import ExcCodes
-from pymodbus.exceptions import ModbusIOException
+from pymodbus import (
+    DataType,
+    ExcCodes,
+    FramerType,
+    ModbusIOException,
+    SimData,
+    SimDevice,
+)
 from pymodbus.pdu import (
     PDUexception,
     PDUreadWriteMultipleRegisters,
     PDUwriteSingleRegister,
 )
 from pymodbus.server import ModbusBaseServer
-from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.simulator.simcore import SimCore
 from pymodbus.transport.transport import CommParams, CommType
 

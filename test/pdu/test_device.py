@@ -3,7 +3,6 @@
 import pytest
 
 from pymodbus.constants import DeviceInformation
-from pymodbus.exceptions import ParameterException
 from pymodbus.pdu.device import (
     CommunicationRestartEvent,
     DeviceInformationFactory,
@@ -19,10 +18,6 @@ from pymodbus.pdu.device import (
 
 class TestDevice:
     """Tests for the pymodbus.device module."""
-
-    # -----------------------------------------------------------------------#
-    #  Setup/TearDown
-    # -----------------------------------------------------------------------#
 
     info: dict
     ident: ModbusDeviceIdentification
@@ -490,7 +485,7 @@ class TestEvents:
         assert result == b"\x04"
         event.decode(b"\x04")
         assert event.value == 0x04
-        with pytest.raises(ParameterException):
+        with pytest.raises(TypeError):
             event.decode(b"\x00")
 
     def test_communication_restart_event(self):
@@ -500,5 +495,5 @@ class TestEvents:
         assert result == b"\x00"
         event.decode(b"\x00")
         assert not event.value
-        with pytest.raises(ParameterException):
+        with pytest.raises(TypeError):
             event.decode(b"\x04")

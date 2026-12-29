@@ -7,8 +7,8 @@ import pytest
 import serial
 
 from pymodbus import (
-    ConnectionException,
     FramerType,
+    ModbusException,
     ModbusIOException,
     ModbusSerialClient,
     ModbusTcpClient,
@@ -71,7 +71,7 @@ class TestSyncClientUdp:
     def test_udp_client_send(self, mockSocket):
         """Test the udp client send method."""
         client = ModbusUdpClient("127.0.0.1")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.send(b"")
         client.socket = mockSocket()  # type: ignore[assignment]
         assert not client.send(b"")
@@ -80,7 +80,7 @@ class TestSyncClientUdp:
     def test_udp_client_recv(self, mockSocket):
         """Test the udp client receive method."""
         client = ModbusUdpClient("127.0.0.1")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.recv(1024)
         x = mockSocket()
         x.mock_prepare_receive(b"\x00" * 4)
@@ -137,7 +137,7 @@ class TestSyncClientTcp:
         assert client.connected
         assert client.connect()
         mock_select.select.side_effect = ValueError
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.recv(1)
         client.close()
 
@@ -155,7 +155,7 @@ class TestSyncClientTcp:
     def test_tcp_client_send(self, mockSocket):
         """Test the tcp client send method."""
         client = ModbusTcpClient("127.0.0.1")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.send(b"")
         client.socket = mockSocket()  # type: ignore[assignment]
         assert not client.send(b"")
@@ -168,7 +168,7 @@ class TestSyncClientTcp:
         mock_socket = mock.MagicMock()
         mock_socket.send.side_effect = BrokenPipeError(32, "Broken pipe")
         client.socket = mock_socket
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.send(b"1234")
         assert not client.connected
         assert client.socket is None
@@ -194,7 +194,7 @@ class TestSyncClientTcp:
         mock_select.select.return_value = [True]
         mock_time.time.side_effect = count()
         client = ModbusTcpClient("127.0.0.1")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.recv(1024)
         x = mockSocket()
         x.mock_prepare_receive(b"\x00" * 4)
@@ -220,7 +220,7 @@ class TestSyncClientTcp:
         mock_socket = mock.MagicMock()
         mock_socket.recv.return_value = b""
         client.socket = mock_socket
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.recv(1024)
         mock_socket.recv.side_effect = iter([b"\x00", b"\x01", b"\x02", b""])
         client.socket = mock_socket
@@ -278,7 +278,7 @@ class TestSyncClientTls:
     def test_tls_client_send(self, mockSocket):
         """Test the tls client send method."""
         client = ModbusTlsClient("127.0.0.1")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.send(b"")
         client.socket = mockSocket()  # type: ignore[assignment]
         assert not client.send(b"")
@@ -290,7 +290,7 @@ class TestSyncClientTls:
         """Test the tls client receive method."""
         mock_select.select.return_value = [True]
         client = ModbusTlsClient("127.0.0.1")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.recv(1024)
         mock_time.time.side_effect = count()
 
@@ -400,7 +400,7 @@ class TestSyncClientSerial:
         mock_serial.in_waiting = None
         mock_serial.write = lambda x: len(x)  # pylint: disable=unnecessary-lambda
         client = ModbusSerialClient("/dev/null")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.send(b"")
         client.socket = mock_serial
         assert not client.send(b"")
@@ -413,7 +413,7 @@ class TestSyncClientSerial:
         mock_serial.read = lambda x: b"1" * x
         mock_serial.write = lambda x: len(x)  # pylint: disable=unnecessary-lambda
         client = ModbusSerialClient("/dev/null")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.send(b"")
         client.socket = mock_serial
         assert not client.send(b"")
@@ -426,7 +426,7 @@ class TestSyncClientSerial:
         mock_socket.in_waiting = 0
         mock_socket.write.side_effect = OSError(5, "Input/output error")
         client.socket = mock_socket
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.send(b"1234")
         assert not client.connected
         assert client.socket is None
@@ -452,7 +452,7 @@ class TestSyncClientSerial:
         mock_socket.in_waiting = 0
         mock_socket.write.side_effect = serial.SerialTimeoutException("Write timeout")
         client.socket = mock_socket
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.send(b"1234")
         assert client.connected
         assert client.socket is mock_socket
@@ -460,7 +460,7 @@ class TestSyncClientSerial:
     def test_serial_client_recv(self, mockSocket):
         """Test the serial client receive method."""
         client = ModbusSerialClient("/dev/null")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.recv(1024)
         x = mockSocket()
         client.socket = x  # type: ignore[assignment]
@@ -505,7 +505,7 @@ class TestSyncClientSerial:
         mock_socket.in_waiting = 10
         mock_socket.read.side_effect = OSError(5, "Input/output error")
         client.socket = mock_socket
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.recv(4)
         assert not client.connected
         assert client.socket is None
@@ -527,7 +527,7 @@ class TestSyncClientSerial:
     def test_serial_client_recv_split(self, mockSocket):
         """Test the serial client receive method."""
         client = ModbusSerialClient("/dev/null")
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.recv(1024)
         x = mockSocket(copy_send=False)
         x.mock_prepare_receive(b"")

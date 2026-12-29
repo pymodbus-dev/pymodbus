@@ -10,7 +10,7 @@ from collections.abc import Callable
 from ssl import SSLWantReadError
 from typing import Any
 
-from ..exceptions import ConnectionException
+from ..constants import ModbusException
 from ..logging import Log
 from ..pdu import FramerType, ModbusPdu
 from ..transport.transport import CommParams, CommType
@@ -241,7 +241,7 @@ class ModbusTcpClient(ModbusBaseSyncClient):
         """Send data on the underlying socket."""
         _ = addr
         if not self.socket:
-            raise ConnectionException(str(self))
+            raise ModbusException(str(self))
         if request:
             try:
                 return self.socket.send(request)
@@ -249,13 +249,13 @@ class ModbusTcpClient(ModbusBaseSyncClient):
                 raise
             except OSError:
                 self.close()
-                raise ConnectionException(str(self)) from None
+                raise ModbusException(str(self)) from None
         return 0
 
     def recv(self, size: int | None) -> bytes:
         """Read data from the underlying descriptor."""
         if not self.socket:
-            raise ConnectionException(str(self))
+            raise ModbusException(str(self))
 
         # socket.recv(size) waits until it gets some data from the host but
         # not necessarily the entire response that can be fragmented in
@@ -323,7 +323,7 @@ class ModbusTcpClient(ModbusBaseSyncClient):
                until it was determined that the remote closed the
                socket
         :return: The more than zero bytes read from the remote end
-        :raises ConnectionException: If the remote end didn't send any
+        :raises ModbusException: If the remote end didn't send any
                  data at all before closing the connection.
         """
         self.close()
@@ -338,7 +338,7 @@ class ModbusTcpClient(ModbusBaseSyncClient):
             Log.warning(" after returning {} bytes: {} ", len(result), result)
             return result
         msg += " without response from device before it closed connection"
-        raise ConnectionException(msg)
+        raise ModbusException(msg)
 
     def is_socket_open(self) -> bool:
         """Check if socket is open."""

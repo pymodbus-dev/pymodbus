@@ -7,8 +7,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeAlias
 
-from ..constants import MAX_TRANSACTION_ID, ExcCodes
-from ..exceptions import ModbusException, ModbusIOException
+from ..constants import MAX_TRANSACTION_ID, ExcCodes, ModbusException, ModbusIOException
 from .device import ModbusControlBlock
 
 

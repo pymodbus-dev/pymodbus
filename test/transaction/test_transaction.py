@@ -7,10 +7,13 @@ from unittest import mock
 
 import pytest
 
-from pymodbus import FramerType
+from pymodbus import (
+    ExcCodes,
+    FramerType,
+    ModbusException,
+    ModbusIOException,
+)
 from pymodbus.client import ModbusBaseSyncClient
-from pymodbus.constants import ExcCodes
-from pymodbus.exceptions import ConnectionException, ModbusIOException
 from pymodbus.pdu import (
     FramerAscii,
     FramerRTU,
@@ -159,7 +162,7 @@ class TestTransaction:
         await asyncio.sleep(0.1)
         assert not resp.done()
         transact.connection_lost(None)
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             await asyncio.wait_for(resp, timeout=5)
         transport.write.assert_called_once()
 
@@ -373,7 +376,7 @@ class TestTransaction:
         transact.transport.write = mock.Mock()  # type: ignore[method-assign, attr-defined]
         if scenario == 0:  # transport not ok and no connect
             transact.transport = None  # type: ignore[assignment]
-            with pytest.raises(ConnectionException):
+            with pytest.raises(ModbusException):
                 await transact.execute(False, request)
         elif scenario == 1:  # transport not ok and connect, no trace
             transact.transport = None  # type: ignore[assignment]
@@ -536,7 +539,7 @@ class TestTransaction:
             sent.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await sent
-            with pytest.raises(ConnectionException):
+            with pytest.raises(ModbusException):
                 await waiting
             transport.close.assert_called_once()
         assert transport.write.call_count == 1
@@ -669,7 +672,7 @@ class TestSyncTransaction:
         if scenario == 0:  # transport not ok and no connect
             transact.transport = None  # type: ignore[assignment]
             transact.sync_client.connect = mock.Mock(return_value=False)
-            with pytest.raises(ConnectionException):
+            with pytest.raises(ModbusException):
                 transact.sync_execute(False, request)
         elif scenario == 1:  # transport not ok and connect, no trace
             transact.transport = None  # type: ignore[assignment]

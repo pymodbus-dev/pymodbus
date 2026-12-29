@@ -12,7 +12,7 @@ import pytest
 
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import FramerType
-from pymodbus.exceptions import NoSuchIdException, ParameterException
+from pymodbus.exceptions import ParameterException
 from pymodbus.server import (
     ModbusBaseServer,
     ModbusSerialServer,
@@ -327,17 +327,6 @@ class TestAsyncioServer:
         assert not BasicClient.eof.done()
         await self.server.shutdown()  # type: ignore[union-attr]
         self.server = None
-
-    async def test_async_tcp_server_modbus_error(self):
-        """Test sending garbage data on a TCP socket should drop the connection."""
-        BasicClient.data = TEST_DATA
-        await self.start_server()
-        with mock.patch(
-            "pymodbus.pdu.PDUreadHoldingRegisters.build_response",
-            side_effect=NoSuchIdException,
-        ):
-            await self.connect_server()
-            await asyncio.wait_for(BasicClient.done, timeout=0.1)
 
     async def open_clients(self, count, do_tls=False):
         """Open a number of client connections simultaneously."""

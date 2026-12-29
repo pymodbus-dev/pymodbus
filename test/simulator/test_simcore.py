@@ -109,13 +109,13 @@ class TestSimCore:
         assert exp == core.get_device_ids(dev_id)
 
     async def test_simcore_get_missing_device(self):
-        """Test unknown device id without device 0 raises NoSuchIdException."""
+        """Test unknown device id without device 0."""
         core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
         with pytest.raises(ParameterException):
             await core.async_getValues(device_id=4, func_code=3, address=1)
 
     async def test_simcore_set_missing_device(self):
-        """Test unknown device id without device 0 raises NoSuchIdException."""
+        """Test unknown device id without device 0."""
         core = SimCore(devices=SimDevice(1, simdata=self.simdata2))
         with pytest.raises(ParameterException):
             await core.async_setValues(device_id=4, func_code=6, address=1, values=[1])

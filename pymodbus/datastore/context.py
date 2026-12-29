@@ -7,7 +7,6 @@ from copy import deepcopy
 from typing import Any
 
 from ..constants import ExcCodes
-from ..exceptions import NoSuchIdException
 from ..logging import Log
 from ..pdu import ModbusControlBlock
 from ..simulator.simdevice import SimDevice
@@ -136,21 +135,9 @@ class ModbusServerContext:
             "Please read https://pymodbus.readthedocs.io/en/dev/source/upgrade_40.html#convert-to-simdata-simdevice"
         )
 
-    def __get_device(
-        self, device_id: int
-    ) -> ModbusDeviceContext | ModbusSimulatorContext:
-        """Return device object."""
-        if device_id in self._devices:
-            return self._devices[device_id]
-        if 0 in self._devices:
-            return self._devices[0]
-        raise NoSuchIdException(
-            f"device_id - {device_id} does not exist, or is out of range"
-        )
-
     def getMCB(self, device_id: int) -> ModbusControlBlock:
         """Get ModbusControlBlock assigned to device."""
-        return self.__get_device(device_id).getMCB()
+        return self._devices[device_id].getMCB()
 
     async def async_getValues(
         self, device_id: int, func_code: int, address: int, count: int = 1
@@ -163,7 +150,9 @@ class ModbusServerContext:
         :param count: The number of values to retrieve
         :returns: The requested values from a:a+c
         """
-        dev = self.__get_device(device_id)
+        if not (dev_id := self.get_device_ids(device_id)):
+            return ExcCodes.DEVICE_BUSY
+        dev = self._devices[dev_id[0]]
         if isinstance(dev, ModbusSimulatorContext):
             return await dev.async_OLD_getValues(func_code, address, count)
         return ExcCodes.DEVICE_BUSY
@@ -182,7 +171,9 @@ class ModbusServerContext:
         :param address: The starting address
         :param values: The new values to be set
         """
-        dev = self.__get_device(device_id)
+        if not (dev_id := self.get_device_ids(device_id)):
+            return ExcCodes.DEVICE_BUSY
+        dev = self._devices[dev_id[0]]
         if isinstance(dev, ModbusSimulatorContext):  # pragma: no cover
             return await dev.async_OLD_setValues(func_code, address, values)
         return ExcCodes.DEVICE_BUSY

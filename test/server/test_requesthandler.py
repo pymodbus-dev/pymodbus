@@ -7,7 +7,7 @@ import pytest
 
 from pymodbus import FramerType
 from pymodbus.constants import ExcCodes
-from pymodbus.exceptions import ModbusIOException, NoSuchIdException
+from pymodbus.exceptions import ModbusIOException
 from pymodbus.pdu import (
     PDUexception,
     PDUreadWriteMultipleRegisters,
@@ -262,10 +262,15 @@ class TestRequesthandler:
         requesthandler.server.broadcast_enable = True
         requesthandler.last_pdu.dev_id = 0
         await requesthandler.handle_request(requesthandler.last_pdu)
-        requesthandler.last_pdu.build_response.side_effect = NoSuchIdException
-        await requesthandler.handle_request(requesthandler.last_pdu)
         requesthandler.server.broadcast_enable = False
         requesthandler.server.ignore_missing_devices = True
+        await requesthandler.handle_request(requesthandler.last_pdu)
+        requesthandler.server.ignore_missing_devices = True
+        requesthandler.last_pdu.dev_id = 21
+        requesthandler.server.context.dev_ids[0] = 1
+        requesthandler.server.context.devices[1] = (
+            requesthandler.server.context.devices.pop(0)
+        )
         await requesthandler.handle_request(requesthandler.last_pdu)
 
     async def test_rh_unknown_device_exception_response(self):

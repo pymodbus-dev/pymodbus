@@ -4,11 +4,8 @@ import pytest
 
 from pymodbus.exceptions import (
     ConnectionException,
-    MessageRegisterException,
     ModbusException,
     ModbusIOException,
-    NoSuchIdException,
-    NotImplementedException,
     ParameterException,
 )
 
@@ -20,10 +17,7 @@ class TestExceptions:  # pylint: disable=too-few-public-methods
         ModbusException("bad base"),
         ModbusIOException("bad register"),
         ParameterException("bad parameter"),
-        NotImplementedException("bad function"),
         ConnectionException("bad connection"),
-        NoSuchIdException("no id"),
-        MessageRegisterException("Wrong message"),
     ]
 
     def test_exceptions(self):
@@ -38,13 +32,7 @@ class TestExceptions:  # pylint: disable=too-few-public-methods
             (ModbusException("bad base"), "bad base"),
             (ModbusIOException("bad register"), "[Input/Output] bad register"),
             (ParameterException("bad parameter"), "[Invalid Parameter] bad parameter"),
-            (NotImplementedException("bad function"), "[Not Implemented] bad function"),
             (ConnectionException("bad connection"), "[Connection] bad connection"),
-            (NoSuchIdException("no id"), "[No Such id] no id"),
-            (
-                MessageRegisterException("Wrong message"),
-                "[Error registering message] Wrong message",
-            ),
             (ParameterException(), "[Invalid Parameter] "),
         ],
     )

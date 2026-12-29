@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Read an Eastron SDM120 energy meter, or simulate one.
 
 The SDM120 (and similar single-phase SDM meters) exposes measurements
@@ -23,9 +24,9 @@ Simulator:
     The same file can also simulate an SDM120, which is handy for
     testing client code when no meter is available. With ``--simulate``
     it serves the same register map (``MEASUREMENTS``) over Modbus TCP
-    with plausible values, and the imported energy slowly increases.
-    Add ``--check`` to read the simulated values back and verify them,
-    then exit.
+    with electrically consistent values, and the imported energy slowly
+    increases. Add ``--check`` to read the simulated values back and
+    verify them, then exit.
 
     python examples/contrib/energy_meter_sdm120.py --simulate
     python examples/contrib/energy_meter_sdm120.py --simulate --check
@@ -61,18 +62,20 @@ MEASUREMENTS = [
     ("Exported energy", 74, "kWh"),
 ]
 
-# Plausible values served by the simulator, keyed by measurement label so
-# the register map above is defined only once.
+# Electrically consistent values served by the simulator, keyed by
+# measurement label so the register map above is defined only once:
+# apparent power is voltage * current, active power also uses the
+# power factor, and reactive power follows from those two.
 SIMULATED_VALUES = {
     "Voltage": 230.4,
-    "Current": 1.82,
-    "Active power": 401.5,
-    "Apparent power": 419.3,
-    "Reactive power": 121.0,
-    "Power factor": 0.958,
-    "Frequency": 50.02,
-    "Imported energy": 1234.567,
-    "Exported energy": 12.345,
+    "Current": 2.5,
+    "Active power": 529.92,
+    "Apparent power": 576.0,
+    "Reactive power": 225.84,
+    "Power factor": 0.92,
+    "Frequency": 49.98,
+    "Imported energy": 1234.56,
+    "Exported energy": 12.34,
 }
 
 

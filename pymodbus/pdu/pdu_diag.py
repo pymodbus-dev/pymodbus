@@ -107,8 +107,7 @@ class PDUrestartCommunicationsOption(PDUdiagnostic):
         control.Counter.reset()
         if self.message == b"\xff\x00":
             control.clearEvents()
-        else:
-            control.addEvent(CommunicationRestartEvent())
+        control.addEvent(CommunicationRestartEvent())
 
 
 @DefinePDU.add

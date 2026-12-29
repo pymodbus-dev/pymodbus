@@ -14,7 +14,10 @@ from ..exceptions import ModbusIOException
 from ..logging import Log
 from ..pdu import (
     ModbusPdu,
+    PDUclearCounters,
     PDUexception,
+    PDUgetCommEventCounter,
+    PDUrestartCommunicationsOption,
 )
 from ..pdu.device import RemoteSendEvent
 from ..transaction.transaction import TransactionManager
@@ -178,7 +181,15 @@ class ServerRequestHandler(TransactionManager):
         pdu.control = control
         control.Counter.BusMessage += 1
         control.Counter.DeviceMessage += 1
-        control.addEvent(RemoteSendEvent())
+        if not isinstance(
+            pdu,
+            (
+                PDUclearCounters,
+                PDUgetCommEventCounter,
+                PDUrestartCommunicationsOption,
+            ),
+        ):
+            control.addEvent(RemoteSendEvent())
         response = await pdu.build_response(
             self.server.context.async_getValues, self.server.context.async_setValues
         )

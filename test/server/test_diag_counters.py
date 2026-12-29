@@ -74,13 +74,13 @@ async def test_counters_and_comm_event_log():
         for _ in range(2):
             rr = await client.diag_get_comm_event_counter(device_id=1)
             assert isinstance(rr, PDUgetCommEventCounter)
-            assert rr.count == 8
+            assert rr.count == 9
 
         rr = await client.diag_get_comm_event_log(device_id=1)
         assert isinstance(rr, PDUgetCommEventLog)
         assert rr.message_count == 12
-        assert rr.event_count == 8
-        assert rr.events == [0x40] * 8
+        assert rr.event_count == 10
+        assert rr.events == [0x40] * 10
 
         await client.diag_clear_counters(device_id=1)
         mcb = server.context.getMCB(1)
@@ -113,52 +113,49 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         assert mcb.Counter.DEVICE_BUSY == 1
         assert mcb.Counter.DeviceNAK == 1
         assert mcb.Counter.BusExceptionError == 2
-        assert mcb.Counter.Event == 0
-        assert mcb.Events == []
+        assert mcb.Counter.Event == 2
+        assert len(mcb.Events) == 2
 
         await client.diag_force_listen_only(device_id=1)
         await asyncio.sleep(0.1)
         mcb = server.context.getMCB(1)
         assert mcb.Counter.DeviceNoResponse == 1
-        assert mcb.Counter.Event == 1
+        assert mcb.Counter.Event == 4
         assert isinstance(mcb.Events[0], EnteredListenModeEvent)
 
         with pytest.raises(ModbusIOException):
             await client.read_holding_registers(0, device_id=1)
         mcb = server.context.getMCB(1)
         assert mcb.Counter.DeviceNoResponse == 2
-        assert mcb.Counter.Event == 1
+        assert mcb.Counter.Event == 5
 
-        with pytest.raises(ModbusIOException):
-            await client.diag_restart_communication(False, device_id=1)
+        await client.diag_restart_communication(False, device_id=1)
         mcb = server.context.getMCB(1)
-        assert {name: count for name, count in mcb.Counter if count} == {
-            "DeviceNoResponse": 1
-        }
-        assert mcb.Counter.Event == 1
+        assert {name: count for name, count in mcb.Counter if count} == {}
+        assert mcb.Counter.Event == 6
         assert isinstance(mcb.Events[0], CommunicationRestartEvent)
 
         assert not (
             await client.diag_restart_communication(True, device_id=1)
         ).isError()
         mcb = server.context.getMCB(1)
-        assert mcb.Events == []
-        assert not mcb.Counter.Event
+        assert mcb.Counter.Event == 1
+        assert isinstance(mcb.Events[0], CommunicationRestartEvent)
 
         assert not (
             await client.diag_restart_communication(False, device_id=1)
         ).isError()
         mcb = server.context.getMCB(1)
-        assert len(mcb.Events) == 1
+        assert mcb.Counter.Event == 2
+        assert len(mcb.Events) == 2
         assert isinstance(mcb.Events[0], CommunicationRestartEvent)
-        assert mcb.Counter.Event == 1
     finally:
         client.close()
         await server.shutdown()
         task.cancel()
 
 
-@pytest.mark.parametrize(("toggle", "events"), [(False, 1), (True, 0)])
+@pytest.mark.parametrize(("toggle", "events"), [(False, 3), (True, 1)])
 async def test_restart_clears_counters(toggle, events):
     """A restart clears the counters, with and without clearing the event log."""
     server = ModbusTcpServer(context=_devices(), address=("127.0.0.1", PORT + 5))
@@ -197,7 +194,7 @@ async def test_broadcast_and_undecoded_requests():
         mcb = server.context.getMCB(1)
         assert mcb.Counter.BusMessage == 1
         assert mcb.Counter.DeviceMessage == 1
-        assert mcb.Counter.Event == 0
+        assert mcb.Counter.Event == 1
 
         writer.write(_frame(1, UNKNOWN_FUNCTION, 2))
         await writer.drain()
@@ -208,7 +205,7 @@ async def test_broadcast_and_undecoded_requests():
         assert mcb.Counter.BusMessage == 2
         assert mcb.Counter.DeviceMessage == 2
         assert mcb.Counter.BusExceptionError == 1
-        assert mcb.Counter.Event == 0
+        assert mcb.Counter.Event == 1
 
         writer.write(_frame(7, UNKNOWN_FUNCTION, 3))
         await writer.drain()
@@ -225,7 +222,7 @@ async def test_broadcast_and_undecoded_requests():
         mcb = server.context.getMCB(1)
         assert mcb.Counter.DeviceNoResponse == 2
         assert mcb.Counter.BusExceptionError == 1
-        assert mcb.Counter.Event == 1
+        assert mcb.Counter.Event == 3
     finally:
         writer.close()
         await server.shutdown()

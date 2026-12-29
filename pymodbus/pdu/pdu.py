@@ -78,7 +78,6 @@ class ModbusPdu:  # pylint: disable=too-many-instance-attributes
         self.read_code: int
         self.object_id: int
         self.information: dict[int, Any]
-        self.number_of_objects: int
         self.conformity: int
         self.next_object_id: int
         self.more_follows: int

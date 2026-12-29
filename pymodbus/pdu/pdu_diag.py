@@ -373,7 +373,6 @@ class PDUreadDeviceInformation(ModbusPdu):
         self.read_code = read_code or int(DeviceInformation.BASIC)
         self.object_id = object_id
         self.information: dict[int, Any] = information or {}
-        self.number_of_objects = 0
         self.conformity = 0x83  # I support everything right now
         self.next_object_id = 0x00
         self.more_follows = MoreData.NOTHING
@@ -385,7 +384,6 @@ class PDUreadDeviceInformation(ModbusPdu):
             f", read_code={self.read_code}, "
             + f"object_id={self.object_id}, "
             + f"information={self.information}, "
-            + f"number_of_objects={self.number_of_objects}, "
             + f"conformity={self.conformity}, "
             + f"next_object_id={self.next_object_id}, "
             + f"more_follows={self.more_follows}, "
@@ -471,8 +469,7 @@ class PDUreadDeviceInformation(ModbusPdu):
             self.conformity,
             self.more_follows,
             self.next_object_id,
-            self.number_of_objects,
-        ) = struct.unpack(">BBBBB", data[3:8])
+        ) = struct.unpack(">BBBB", data[3:7])
         self.information.clear()
         count = 8  # skip the header information
         while count < len(data):

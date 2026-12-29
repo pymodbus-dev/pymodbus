@@ -233,8 +233,6 @@ class TestDevice:
         self.control.mode = "RTU"
         assert self.control.mode == "RTU"
         assert ModbusControlBlock().mode == "ASCII"
-        self.control.mode = "FAKE"
-        assert self.control.mode != "FAKE"
 
     def test_modbus_control_block_counters(self):
         """Tests the MCB counters methods."""

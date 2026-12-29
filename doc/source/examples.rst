@@ -176,3 +176,11 @@ Source: :github:`examples/contrib/solar.py`
     :undoc-members:
     :noindex:
 
+
+Energy meter (SDM120)
+^^^^^^^^^^^^^^^^^^^^^
+Source: :github:`examples/contrib/energy_meter_sdm120.py`
+
+.. automodule:: examples.contrib.energy_meter_sdm120
+    :undoc-members:
+    :noindex:

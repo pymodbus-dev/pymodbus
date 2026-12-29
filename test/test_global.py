@@ -8,7 +8,12 @@ from unittest import mock
 
 import pytest
 
-from pymodbus import Log, pymodbus_apply_logging_config, ModbusException, ModbusIOException
+from pymodbus import (
+    Log,
+    ModbusException,
+    ModbusIOException,
+    pymodbus_apply_logging_config,
+)
 from pymodbus.logging import pymodbus_get_last_frames
 from pymodbus.utilities import hexlify_packets
 
@@ -175,7 +180,7 @@ class TestGlobal:
     def test_hexlify_packets(self):
         """Test hexlify_packets."""
         assert hexlify_packets(b"123") == "0x31 0x32 0x33"
-        assert hexlify_packets(None) == ""
+        assert not hexlify_packets(None)
 
     exceptions = [
         ModbusException("bad base"),

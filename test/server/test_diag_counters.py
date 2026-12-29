@@ -132,8 +132,10 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         with pytest.raises(ModbusIOException):
             await client.diag_restart_communication(False, device_id=1)
         mcb = server.context.getMCB(1)
-        assert mcb.Counter.DeviceNoResponse == 3
-        assert mcb.Counter.Event == 2
+        assert {name: count for name, count in mcb.Counter if count} == {
+            "DeviceNoResponse": 1
+        }
+        assert mcb.Counter.Event == 1
         assert isinstance(mcb.Events[0], CommunicationRestartEvent)
 
         assert not (
@@ -141,7 +143,7 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         ).isError()
         mcb = server.context.getMCB(1)
         assert mcb.Events == []
-        assert mcb.Counter.Event == 2
+        assert not mcb.Counter.Event
 
         assert not (
             await client.diag_restart_communication(False, device_id=1)
@@ -149,7 +151,31 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         mcb = server.context.getMCB(1)
         assert len(mcb.Events) == 1
         assert isinstance(mcb.Events[0], CommunicationRestartEvent)
-        assert mcb.Counter.Event == 3
+        assert mcb.Counter.Event == 1
+    finally:
+        client.close()
+        await server.shutdown()
+        task.cancel()
+
+
+@pytest.mark.parametrize(("toggle", "events"), [(False, 1), (True, 0)])
+async def test_restart_clears_counters(toggle, events):
+    """A restart clears the counters, with and without clearing the event log."""
+    server = ModbusTcpServer(context=_devices(), address=("127.0.0.1", PORT + 5))
+    task = asyncio.create_task(server.serve_forever())
+    await asyncio.sleep(0.5)
+    client = AsyncModbusTcpClient("127.0.0.1", port=PORT + 5)
+    await client.connect()
+    try:
+        await client.read_holding_registers(0, device_id=1)
+        await client.read_holding_registers(500, device_id=1)
+        mcb = server.context.getMCB(1)
+        assert mcb.Counter.BusMessage == 2
+        assert mcb.Counter.BusExceptionError == 1
+
+        await client.diag_restart_communication(toggle, device_id=1)
+        assert not any(count for _, count in mcb.Counter)
+        assert mcb.Counter.Event == events
     finally:
         client.close()
         await server.shutdown()

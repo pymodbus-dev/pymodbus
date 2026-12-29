@@ -266,6 +266,27 @@ class TestSimulatorApi:
             assert json_response["register_rows"][0]["index"] == "16"
             assert json_response["register_rows"][0]["value"] == "1234"
 
+    @pytest.mark.parametrize(("register", "value"), [(16, 0), (0, 1234)])
+    @pytest.mark.asyncio
+    async def test_registers_json_set_zero(self, client, simulator, register, value):
+        """Test the /restapi/registers endpoint with 0 as value and as register."""
+        url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
+        data = {
+            "submit": "Set",
+            "register": register,
+            "value": value,
+            "range_start": register,
+            "range_stop": register,
+        }
+
+        async with client.post(url, json=data) as resp:
+            assert resp.status == 200
+
+            json_response = await resp.json()
+            assert json_response["result"] == "ok"
+            assert json_response["register_rows"][0]["index"] == str(register)
+            assert json_response["register_rows"][0]["value"] == str(value)
+
     @pytest.mark.asyncio
     async def test_registers_json_set_invalid_value(self, client, simulator):
         """Test the /restapi/registers endpoint with an invalid set value request."""

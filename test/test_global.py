@@ -3,18 +3,17 @@
 import contextlib
 import logging
 import os
+import struct
 from unittest import mock
 
 import pytest
 
-from pymodbus.logging import (
-    Log,
-    pymodbus_apply_logging_config,
-    pymodbus_get_last_frames,
-)
+from pymodbus import Log, pymodbus_apply_logging_config, ModbusException, ModbusIOException
+from pymodbus.logging import pymodbus_get_last_frames
+from pymodbus.utilities import hexlify_packets
 
 
-class TestLogging:
+class TestGlobal:
     """Tests of pymodbus logging."""
 
     LOG_FILE = "pymodbus.log"
@@ -160,3 +159,56 @@ class TestLogging:
         Log.build_frame_log_line(Log.SEND_DATA, b"123", b"4")
         Log.build_frame_log_line(Log.RECV_DATA, b"123", b"4")
         Log.build_frame_log_line("Unknown", b"123", b"4")
+
+    def setup_method(self):
+        """Initialize the test environment."""
+        self.data = struct.pack(  # pylint: disable=attribute-defined-outside-init
+            ">HHHH", 0x1234, 0x2345, 0x3456, 0x4567
+        )
+        self.string = (  # pylint: disable=attribute-defined-outside-init
+            b"test the computation"
+        )
+
+    def teardown_method(self):
+        """Clean up the test environment."""
+
+    def test_hexlify_packets(self):
+        """Test hexlify_packets."""
+        assert hexlify_packets(b"123") == "0x31 0x32 0x33"
+        assert hexlify_packets(None) == ""
+
+    exceptions = [
+        ModbusException("bad base"),
+        ModbusIOException("bad register"),
+        ModbusException("bad connection"),
+    ]
+
+    def test_exceptions(self):
+        """Test all module exceptions."""
+        for exc in self.exceptions:
+            with pytest.raises(ModbusException, match="Modbus Error:"):
+                raise exc
+
+    @pytest.mark.parametrize(
+        ("exc", "text"),
+        [
+            (ModbusException("bad base"), "bad base"),
+            (ModbusIOException("bad register"), "[Input/Output] bad register"),
+            (ModbusException("bad connection"), "bad connection"),
+        ],
+    )
+    def test_exception_text(self, exc, text):
+        """Test the text of each exception, including its category."""
+        assert exc.string == text
+        assert exc.args == (text,)
+        assert str(exc) == f"Modbus Error: {text}"
+
+    def test_io_exception_message(self):
+        """Test ModbusIOException keeps its message attribute."""
+        assert (
+            ModbusIOException("bad register").message == "[Input/Output] bad register"
+        )
+
+    def test_is_error(self):
+        """Test is_error()."""
+        assert self.exceptions[0].isError()

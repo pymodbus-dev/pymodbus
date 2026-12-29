@@ -422,7 +422,7 @@ class DeviceInformationFactory:  # pylint: disable=too-few-public-methods
         DeviceInformation.REGULAR: lambda c, r, i: c.__gets(  # pylint: disable=protected-access
             r,
             list(range(i, 0x07))
-            if c.__get(r, i)[i]  # pylint: disable=protected-access
+            if i < 0x07 and c.__get(r, i)[i]  # pylint: disable=protected-access
             else list(range(0, 0x07)),
         ),
         DeviceInformation.EXTENDED: lambda c, r, i: c.__gets(  # pylint: disable=protected-access

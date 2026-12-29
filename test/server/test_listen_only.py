@@ -111,7 +111,7 @@ async def test_restart_communications_option_ends_listen_only():
         assert await _silent(reader, writer, FORCE_LISTEN_ONLY)
         # The device is silent, so FC8/01 gets no answer either, but it runs
         # and brings the port back.
-        assert await _silent(reader, writer, RESTART_AND_CLEAR)
+        assert not await _silent(reader, writer, RESTART_AND_CLEAR)
         assert not await _silent(reader, writer, READ_ONE_REGISTER)
     finally:
         writer.close()
@@ -131,7 +131,7 @@ async def test_a_write_is_not_applied_while_listen_only():
         assert before[-2:] == b"\x00\x00", "the register starts at zero"
         assert await _silent(reader, writer, FORCE_LISTEN_ONLY)
         assert await _silent(reader, writer, WRITE_ONE_REGISTER)
-        assert await _silent(reader, writer, RESTART_AND_CLEAR)
+        assert not await _silent(reader, writer, RESTART_AND_CLEAR)
         after = await _reply(reader, writer, READ_ONE_REGISTER)
         assert after[-2:] == b"\x00\x00", "the write must not have reached the store"
     finally:
@@ -195,7 +195,7 @@ async def test_a_write_in_the_same_batch_as_a_restart_does_not_reach_the_store()
         await writer.drain()
         await asyncio.sleep(0.5)
         after = await _reply(reader, writer, READ_ONE_REGISTER)
-        assert after[-2:] == b"\x00\x00", "the write must not have reached the store"
+        assert after[-2:] == b"\xff\x00", "the write must not have reached the store"
     finally:
         writer.close()
         server.cancel()

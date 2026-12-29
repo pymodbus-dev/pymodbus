@@ -9,7 +9,6 @@ from pymodbus.datastore import (
     ModbusServerContext,
     ModbusSimulatorContext,
 )
-from pymodbus.exceptions import NoSuchIdException
 
 
 class TestContextDataStore:
@@ -47,8 +46,9 @@ class TestContextDataStore:
         assert srv.dev_ids == [1]
         await srv.async_setValues(1, 0x05, 0, [1])
         assert await srv.async_getValues(1, 0x03, 0) == ExcCodes.DEVICE_BUSY
-        with pytest.raises(NoSuchIdException):
-            await srv.async_getValues(15, 0, 0)
+        assert await srv.async_getValues(15, 0, 0) == ExcCodes.DEVICE_BUSY
+        assert await srv.async_setValues(1, 0x03, 0, [1]) == ExcCodes.DEVICE_BUSY
+        assert await srv.async_setValues(15, 0, 0, [1]) == ExcCodes.DEVICE_BUSY
 
     async def test_datastore_build2(self):
         """Test ModbusServerContext."""
@@ -62,8 +62,7 @@ class TestContextDataStore:
         assert srv.dev_ids == [1]
         await srv.async_setValues(1, 0x05, 0, [1])
         assert await srv.async_getValues(1, 0x03, 0) == ExcCodes.DEVICE_BUSY
-        with pytest.raises(NoSuchIdException):
-            await srv.async_getValues(15, 0, 0)
+        assert await srv.async_getValues(15, 0, 0) == ExcCodes.DEVICE_BUSY
 
     async def test_datastore_server_device_id_0(self):
         """Test ModbusServerContext."""

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from contextlib import suppress
 from math import inf
-from threading import Condition
-from time import monotonic, perf_counter
+from threading import RLock
+from time import monotonic, perf_counter, sleep
 from typing import Any
 
 from ..exceptions import ConnectionException, ModbusIOException
@@ -64,10 +63,10 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         self.max_until_disconnect = self.count_until_disconnect = retries + 3
         if sync_client:
             self.sync_client = sync_client
-            self._sync_lock = Condition()
+            self._sync_lock = RLock()
             self.low_level_send = self.sync_client.send
         else:
-            self._lock = asyncio.Condition()
+            self._lock = asyncio.Lock()
             self.low_level_send = self.send
             self.response_future: asyncio.Future[ModbusPdu] = asyncio.Future()
             self.cancelled_requests: dict[
@@ -192,6 +191,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             0.0, self.comm_params.inter_request_delay - (perf_counter() - last_end)
         )
 
+    async def _wait_for_device(self, dev_id: int) -> None:
+        """Recheck the interval if a broadcast extended it during the wait."""
+        while delay := self._remaining_delay(dev_id):
+            await asyncio.sleep(delay)
+
     def _record_request_end(self, dev_id: int) -> None:
         """Record the completion time, superseding all devices on a broadcast."""
         if self.comm_params.inter_request_delay:
@@ -216,7 +220,7 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         return self._io_exception_from_request(txt, request)
 
     def sync_execute(self, no_response_expected: bool, request: ModbusPdu) -> ModbusPdu:
-        """Execute requests synchronously.
+        """Execute requests asynchronously.
 
         REMARK: this method is identical to execute, apart from the lock and sync_receive.
                 any changes in either method MUST be mirrored !!!
@@ -225,12 +229,12 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
             raise ConnectionException(
                 "Client cannot connect (automatic retry continuing) !!"
             )
+        if delay := self._remaining_delay(request.dev_id):
+            sleep(delay)
         with self._sync_lock:
             request.transaction_id = self.getNextTID()
             count_retries = 0
             while count_retries <= self.retries:
-                while delay := self._remaining_delay(request.dev_id):
-                    self._sync_lock.wait(delay)
                 self.pdu_send(request)
                 if no_response_expected:
                     self._record_request_end(request.dev_id)
@@ -266,18 +270,6 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                     "Client cannot connect (automatic retry continuing) !!"
                 )
 
-    async def _wait_for_device(self, cancel_key: tuple[int, int]) -> None:
-        """Wait for the device interval and any outstanding cancelled response."""
-        # Condition.wait releases the transaction lock only while idle. Another
-        # request may extend the deadline before we reacquire it.
-        while delay := self._remaining_delay(cancel_key[0]):
-            with suppress(TimeoutError):
-                async with asyncio.timeout(delay):
-                    await self._lock.wait()
-        if cancelled := self.cancelled_requests.pop(cancel_key, None):
-            late_response, until = cancelled
-            await asyncio.wait([late_response], timeout=until - monotonic())
-
     async def execute(
         self, no_response_expected: bool, request: ModbusPdu
     ) -> ModbusPdu:
@@ -288,12 +280,15 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 sync_execute). any changes in either method MUST be mirrored !!!
         """
         await self._connect_if_needed()
+        await self._wait_for_device(request.dev_id)
         async with self._lock:
             cancel_key = (request.dev_id, request.function_code)
+            if cancelled := self.cancelled_requests.pop(cancel_key, None):
+                late_response, until = cancelled
+                await asyncio.wait([late_response], timeout=until - monotonic())
             request.transaction_id = self.getNextTID()
             count_retries = 0
             while count_retries <= self.retries:
-                await self._wait_for_device(cancel_key)
                 if self.is_closing:
                     raise ConnectionException("Client was closed, request stopped")
                 self.recv_buffer = b""

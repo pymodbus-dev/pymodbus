@@ -40,7 +40,7 @@ class AsyncModbusSerialClient(ModbusBaseClient):
     :param reconnect_delay_max: Maximum delay when reconnecting, in seconds (use decimals for milliseconds).
     :param timeout: Timeout for connecting and receiving data, in seconds (use decimals for milliseconds).
     :param retries: Max number of retries per request.
-    :param inter_request_delay: Seconds to wait after each attempt before addressing the same device (0 to 3600, default 0).
+    :param inter_request_delay: Minimum seconds between the end of a request and the next call to that device (0 to 3600, default 0).
     :param trace_packet: Called with bytestream received/to be sent
     :param trace_pdu: Called with PDU received/to be sent
     :param trace_connect: Called when connected/disconnected
@@ -142,7 +142,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
     :param reconnect_delay_max: Not used in the sync client
     :param timeout: Timeout for connecting and receiving data, in seconds.
     :param retries: Max number of retries per request.
-    :param inter_request_delay: Seconds to wait after each attempt before addressing the same device (0 to 3600, default 0).
+    :param inter_request_delay: Minimum seconds between the end of a request and the next call to that device (0 to 3600, default 0).
     :param trace_packet: Called with bytestream received/to be sent
     :param trace_pdu: Called with PDU received/to be sent
     :param trace_connect: Called when connected/disconnected

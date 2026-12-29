@@ -249,14 +249,14 @@ The default of ``0.0`` adds no delay. For example::
             diagnostics_address, count=2, device_id=1
         )
 
-The second request waits until at least 20 ms after the first response.
-Elapsed idle time counts toward the interval. The same delay applies after
-a timeout (including before a retry) or a send that expects no response.
+The second call waits until at least 20 ms after the first response.
+Time spent idle counts toward the interval. A call to another device
+has its own interval. A broadcast (device ID 0) waits for all devices
+and starts a new interval for every device.
 
-While a device is waiting, either client can use the line for another device.
-Only one request can be in flight at a time. A broadcast (device ID 0) waits
-for all devices and starts a new interval for every device, including
-previously unused IDs.
+The delay applies between calls, including after a timeout or a send
+that expects no response. Automatic retries within a single call keep
+their existing timing. Applications must still serialize client calls.
 
 Client interface classes
 ------------------------

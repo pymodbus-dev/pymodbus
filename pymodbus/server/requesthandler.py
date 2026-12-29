@@ -178,6 +178,7 @@ class ServerRequestHandler(TransactionManager):
         """Execute request on its device, None means the device does not answer."""
         control = self.server.context.getMCB(dev_id)
         pdu.control = control
+        was_silent = control.listen_only
         control.counters.BusMessage += 1
         control.counters.DeviceMessage += 1
         if not isinstance(
@@ -196,6 +197,10 @@ class ServerRequestHandler(TransactionManager):
             return None
         if control.listen_only:
             control.counters.DeviceNoResponse += 1
+            return None
+        if was_silent:
+            # FC8/01 took the device out of listen only mode, it is not answered
+            # either (spec 6.8.1, sub-function 01).
             return None
         if isinstance(response, PDUexception):
             control.counters.BusExceptionError += 1

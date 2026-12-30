@@ -397,6 +397,34 @@ class TestPDUExtras:
         assert handle.information[0x02] == TEST_VERSION
         assert handle.information[0x81] == [b"Test", b"Repeated", b"Another"]
 
+    def test_diag_device_information_exact_fit_and_reencode(self):
+        """Test an object that exactly fills the response is included.
+
+        Encoding the same response again must give the same bytes.
+        """
+        handle = pdu_diag.PDUreadDeviceInformation(
+            False,
+            1,
+            read_code=DeviceInformation.BASIC,
+            information={0x00: b"A" * 245, 0x01: "Product"},
+        )
+        result = handle.to_bytes()
+        assert result[5] == 0xFF  # more follows
+        assert result[6] == 0x01  # next object id
+        assert result[7] == 1  # number of objects
+        assert result[8:] == b"\x00\xf5" + b"A" * 245
+        assert handle.to_bytes() == result
+        handle = pdu_diag.PDUreadDeviceInformation(
+            False,
+            1,
+            read_code=DeviceInformation.BASIC,
+            information={0x00: b"A" * 245},
+        )
+        result = handle.to_bytes()
+        assert result[5] == 0x00  # nothing more follows
+        assert result[7] == 1
+        assert handle.to_bytes() == result
+
     async def test_diag_5(self):
         """Test basic bit message encoding/decoding."""
         handle = pdu_diag.PDUreadDeviceInformation(True, 0)

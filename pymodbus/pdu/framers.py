@@ -45,8 +45,10 @@ class FramerBase:
             self.get_mcb = lambda x: self.mcb
         self.is_request = is_request
 
-    def intern_decode(self, _data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, _data: bytearray) -> tuple[int, int, int, bytes]:
         """Decode ADU.
+
+        The data buffer is cut from the front by the number of bytes consumed.
 
         returns:
             used_len (int) or 0 to read more
@@ -83,12 +85,13 @@ class FramerBase:
         self, data: bytes, exp_devid: int, exp_tid: int
     ) -> tuple[int, ModbusPdu | None]:
         """Process incoming data."""
+        data = bytearray(data)
         used_len = 0
         while True:
-            if used_len >= len(data):
+            if not data:
                 return used_len, None
             Log.debug("Processing: {}", data, ":hex")
-            data_len, dev_id, tid, frame_data = self.intern_decode(data[used_len:])
+            data_len, dev_id, tid, frame_data = self.intern_decode(data)
             used_len += data_len
             if not data_len or not frame_data:
                 return used_len, None
@@ -143,7 +146,7 @@ class FramerSocket(FramerBase):
 
     MIN_SIZE = 8
 
-    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytearray) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         if (data_len := len(data)) < self.MIN_SIZE:
             Log.debug("Very short frame (NO MBAP): {} wait for more data", data, ":hex")
@@ -151,10 +154,12 @@ class FramerSocket(FramerBase):
         tid = int.from_bytes(data[0:2], "big")
         if pid := int.from_bytes(data[2:4], "big"):
             Log.error("Invalid Modbus protocol id: {}", pid)
+            data.clear()
             return data_len, 0, 0, self.EMPTY
         msg_len = int.from_bytes(data[4:6], "big") + 6
         if not self.MIN_SIZE <= msg_len <= self.MAX_SIZE:
             Log.error("Invalid Modbus length: {}", msg_len - 6)
+            data.clear()
             return data_len, 0, 0, self.EMPTY
         dev_id = int(data[6])
         if data_len < msg_len:
@@ -162,7 +167,9 @@ class FramerSocket(FramerBase):
             return 0, 0, 0, self.EMPTY
         if msg_len == 8 and data_len == 9 and not self.is_request and data[7] & 0x80:
             msg_len = 9
-        return msg_len, dev_id, tid, data[6:msg_len]
+        frame = bytes(data[6:msg_len])
+        del data[:msg_len]
+        return msg_len, dev_id, tid, frame
 
     def next_transaction_id(self, transaction_id: int) -> int:
         """Return the transaction id to use for the next request.
@@ -248,7 +255,7 @@ class FramerRTU(FramerBase):
 
     crc16_table: list[int] = [0]
 
-    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytearray) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         data_len = len(data)
         void_len = hunt_end = 0
@@ -258,21 +265,28 @@ class FramerRTU(FramerBase):
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
                 if open_end and data_len <= self.MAX_SIZE:
                     return 0, 0, 0, self.EMPTY
+                del data[:void_len]
                 return void_len, 0, 0, self.EMPTY
             dev_id = int(data[used_len])
-            if not (pdu_class := DefinePDU.lookupPduClass(data[used_len:])):
+            # PDU classes get bytes, limited to avoid copying all data for each byte.
+            pdu_end = min(data_len, used_len + self.MAX_SIZE)
+            if not (
+                pdu_class := DefinePDU.lookupPduClass(bytes(data[used_len:pdu_end]))
+            ):
                 Log.error(
                     "Frame - unknown function code, skipping 1 byte to try again."
                 )
                 continue
-            if (
-                not (
-                    size := pdu_class.calculatePduSize(
-                        self.is_request, data[used_len:-2]
-                    )
+            rest_len = data_len - used_len - 2
+            size_end = used_len + min(rest_len, self.MAX_SIZE)
+            size_data = bytes(data[used_len:size_end])
+            size = pdu_class.calculatePduSize(self.is_request, size_data)
+            # Some PDUs (e.g. FC8/00) size themselves from the whole data field.
+            if not 0 < size < self.MAX_SIZE and size_end < data_len - 2:
+                size = pdu_class.calculatePduSize(
+                    self.is_request, bytes(data[used_len : data_len - 2])
                 )
-                or data_len < used_len + size + 2
-            ):
+            if not size or data_len < used_len + size + 2:
                 if void_len:
                     continue
                 Log.debug(
@@ -280,9 +294,9 @@ class FramerRTU(FramerBase):
                 )
                 return 0, dev_id, 0, self.EMPTY
             crc_start = used_len + size
-            crc = data[crc_start : crc_start + 2]
-            crc_val = (int(crc[0]) << 8) + int(crc[1])
-            if not FramerRTU.check_CRC(data[used_len:crc_start], crc_val):
+            crc_val = (data[crc_start] << 8) + data[crc_start + 1]
+            frame = bytes(data[used_len:crc_start])
+            if not FramerRTU.check_CRC(frame, crc_val):
                 Log.debug("Frame CRC check failed, possible garbage")
                 if not void_len:
                     # FC8/00 has no fixed length, the frame may be incomplete.
@@ -290,7 +304,8 @@ class FramerRTU(FramerBase):
                 void_len = data_len
                 hunt_end = hunt_end or used_len + self.MAX_SIZE
                 continue
-            return crc_start + 2, dev_id, 0, data[used_len:crc_start]
+            del data[: crc_start + 2]
+            return crc_start + 2, dev_id, 0, frame
         return 0, 0, 0, self.EMPTY
 
     def intern_encode(self, payload: bytes, _tid: int) -> bytes:
@@ -348,46 +363,50 @@ class FramerAscii(FramerBase):
     MIN_SIZE = 8
     MAX_SIZE = 516
 
-    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytearray) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         used_len = 0
         data_len = len(data)
         while True:
             if data_len - used_len < self.MIN_SIZE:
                 Log.debug("Short frame: {} wait for more data", data, ":hex")
+                del data[:used_len]
                 return used_len, 0, 0, self.EMPTY
-            buffer = data[used_len:]
-            if buffer[0:1] != self.START:
-                if (i := buffer.find(self.START)) == -1:
+            if not data.startswith(self.START, used_len):
+                if (start := data.find(self.START, used_len)) == -1:
                     Log.debug("No frame start in data: {}, wait for data", data, ":hex")
+                    data.clear()
                     return data_len, 0, 0, self.EMPTY
-                used_len += i
+                used_len = start
                 continue
             try:
-                dev_id = int.from_bytes(a2b_hex(buffer[1:3]))
+                dev_id = int.from_bytes(a2b_hex(data[used_len + 1 : used_len + 3]))
             except ValueError:
                 Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
                 used_len += 1
                 continue
             end_marker = b"\r" + self.get_mcb(dev_id).delimiter
-            if (end := buffer.find(end_marker)) == -1:
+            if (end := data.find(end_marker, used_len)) == -1:
                 Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
+                del data[:used_len]
                 return used_len, 0, 0, self.EMPTY
-            if (restart := buffer.find(self.START, 1, end)) != -1:
+            if (restart := data.find(self.START, used_len + 1, end)) != -1:
                 Log.debug("Frame restarted before end: {} skipping", data, ":hex")
-                used_len += restart
+                used_len = restart
                 continue
-            used_len += end + len(end_marker)
+            frame_start = used_len
+            used_len = end + len(end_marker)
             try:
-                dev_id = int(buffer[1:3], 16)
-                lrc = int(buffer[end - 2 : end], 16)
-                msg = a2b_hex(buffer[1 : end - 2])
+                dev_id = int(data[frame_start + 1 : frame_start + 3], 16)
+                lrc = int(data[end - 2 : end], 16)
+                msg = a2b_hex(data[frame_start + 1 : end - 2])
             except ValueError:
                 Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")
                 continue
             if not self.check_LRC(msg, lrc):
                 Log.debug("LRC wrong in frame: {} skipping", data, ":hex")
                 continue
+            del data[:used_len]
             return used_len, dev_id, 0, msg
 
     def intern_encode(self, payload: bytes, _tid: int) -> bytes:

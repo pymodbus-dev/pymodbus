@@ -162,12 +162,9 @@ class SimData:
         """Check all parameters."""
         self.__check_simple()
         x_values = self.values if isinstance(self.values, list) else [self.values]
-        x_datatype, x_struct, _x_len = SimUtils.DATATYPE_STRUCT[self.datatype]
+        x_datatype, x_struct, x_len = SimUtils.DATATYPE_STRUCT[self.datatype]
         if self.datatype == DataType.BITS:
             x_datatype = bool if isinstance(x_values[0], bool) else int
-        # SimDevice knows whether booleans are packed into shared registers.
-        if x_datatype is not bool and self.address + self.count - 1 > 65535:
-            raise TypeError("address= + count= outside address range")
         for x_value in x_values:
             if (
                 self.datatype == DataType.BITS
@@ -195,6 +192,20 @@ class SimData:
                 and abs(cast(float, x_value)) > FLOAT32_MAX
             ):
                 raise TypeError(f"values= {x_value} is outside FLOAT32 range")
+        # SimDevice knows whether booleans are packed into shared registers,
+        # so only check the register range for the other datatypes. The
+        # total must account for the registers per value and for a list
+        # of values, not just count= (e.g. one INT32 needs 2 registers).
+        if x_datatype is not bool:
+            if self.datatype == DataType.STRING:
+                regs_per_block = sum(
+                    (len(cast(str, x_value).encode(self.string_encoding)) + 1) // 2
+                    for x_value in x_values
+                )
+            else:
+                regs_per_block = len(x_values) * (x_len or 1)
+            if self.address + regs_per_block * self.count - 1 > 65535:
+                raise TypeError("address= + count= outside address range")
 
     def __post_init__(self) -> None:
         """Define a group of registers."""

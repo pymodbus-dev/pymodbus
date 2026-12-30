@@ -32,6 +32,8 @@ class TestSimData:
                 "string_encoding": "utf-8",
             },
             {"address": 0, "datatype": DataType.REGISTERS, "values": 17, "count": 5},
+            {"address": 65534, "datatype": DataType.INT32, "values": 1},
+            {"address": 65534, "datatype": DataType.STRING, "values": "ABCD"},
             {"address": 3, "datatype": DataType.INT16, "values": 17, "readonly": True},
             {"address": 0, "count": 2 ^ 16 - 1},
             {"address": 4, "datatype": DataType.BITS, "values": True},
@@ -51,6 +53,13 @@ class TestSimData:
             {"address": 70000},
             {"address": 1, "count": 65537},
             {"address": 65535, "count": 2},
+            # One INT32 needs 2 registers, so it cannot start at 65535.
+            {"address": 65535, "datatype": DataType.INT32, "values": 1},
+            # A list of values occupies one block per entry.
+            {"address": 65535, "datatype": DataType.REGISTERS, "values": [1, 2]},
+            # "ABCD" needs 2 registers.
+            {"address": 65535, "datatype": DataType.STRING, "values": "ABCD"},
+            {"address": 65534, "count": 2, "datatype": DataType.INT32, "values": 1},
             {"address": 1, "count": "not ok"},
             {"address": 1, "count": 1.0},
             {"address": 1, "count": -1},

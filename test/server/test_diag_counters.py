@@ -126,7 +126,9 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         assert mcb.counters.DeviceNoResponse == 2
         assert mcb.counters.Event == 5
 
-        await client.diag_restart_communication(False, device_id=1)
+        # the device was in listen only mode, so the restart is not answered
+        with pytest.raises(ModbusIOException):
+            await client.diag_restart_communication(False, device_id=1)
         mcb = server.context.getMCB(1)
         assert {name: count for name, count in mcb.counters if count} == {}
         assert mcb.counters.Event == 6

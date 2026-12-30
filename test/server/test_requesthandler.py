@@ -403,3 +403,10 @@ class TestRequesthandler:
         """Test __init__."""
         requesthandler.server_send(None, None)
         requesthandler.server_send(PDUexception(0, 17, 0), None)
+
+    async def test_rh_callback_data_many_frames(self, requesthandler):
+        """Test many frames in a single chunk are all handled."""
+        frame = bytes.fromhex("0001000000061103006b0003")
+        data = frame * 200
+        assert requesthandler.callback_data(data, None) == len(data)
+        assert requesthandler.last_pdu.function_code == 3

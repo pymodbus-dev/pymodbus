@@ -1121,3 +1121,18 @@ class TestFramerType:
         used_len, pdu = test_framer.handleFrame(msg2, 1, 0)
         assert used_len == len(msg2)
         assert not pdu
+
+    def test_frame_memoryview(self):
+        """Test framers accept a memoryview of a larger buffer."""
+        cases = [
+            (FramerSocket, bytes.fromhex("0001000000061103006b0003"), 1),
+            (FramerRTU, bytes.fromhex("1103006b00037687"), 0),
+            (FramerAscii, b":1103006B00037E\r\n", 0),
+        ]
+        for framer_cls, frame, tid in cases:
+            data = frame * 3
+            used_len, pdu = framer_cls(True, None).handleFrame(
+                memoryview(data), 0x11, tid
+            )
+            assert used_len == len(frame)
+            assert pdu

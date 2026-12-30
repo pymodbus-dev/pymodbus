@@ -54,7 +54,8 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         self.request_dev_id: int = 0
         self.request_transaction_id: int = 0
         self.request_function_code: int = 0
-        self.trace_packet = trace_packet or self.dummy_trace_packet
+        self._dummy_trace_packet = self.dummy_trace_packet
+        self.trace_packet = trace_packet or self._dummy_trace_packet
         self.trace_pdu = trace_pdu or self.dummy_trace_pdu
         self.trace_connect = trace_connect or self.dummy_trace_connect
         self.max_until_disconnect = self.count_until_disconnect = retries + 3
@@ -84,15 +85,17 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         _ = connect
 
     def _next_pdu(
-        self, data: bytes, dev_id: int, tid: int
+        self, data: bytes, dev_id: int, tid: int, offset: int = 0
     ) -> tuple[int, ModbusPdu | None]:
         """Return next PDU, invalid responses and other function codes are skipped."""
-        used_len = 0
+        used_len = offset
+        view = memoryview(data)
         while used_len < len(data):
             try:
-                frame_len, pdu = self.framer.handleFrame(
-                    self.trace_packet(False, data[used_len:]), dev_id, tid
-                )
+                frame_data = view[used_len:]
+                if self.trace_packet is not self._dummy_trace_packet:
+                    frame_data = self.trace_packet(False, bytes(frame_data))
+                frame_len, pdu = self.framer.handleFrame(frame_data, dev_id, tid)
             except ModbusIOException as exc:
                 # raised for an unknown function code or a wrong length
                 if self.is_server:
@@ -108,11 +111,11 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
                 not self.request_function_code
                 or (pdu.function_code & 0x7F) == self.request_function_code
             ):
-                return used_len, response
+                return used_len - offset, response
             Log.error(
                 f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
             )
-        return used_len, None
+        return used_len - offset, None
 
     def sync_get_response(self, dev_id: int, tid: int) -> ModbusPdu:
         """Receive until PDU is correct or timeout."""
@@ -308,11 +311,13 @@ class TransactionManager(ModbusProtocol):  # pylint: disable=too-many-instance-a
         # Mark as retrieved, asyncio logs an error if no request is waiting.
         self.response_future.exception()
 
-    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
+    def callback_data(
+        self, data: bytes, addr: tuple[Any, ...] | None = None, offset: int = 0
+    ) -> int:
         """Handle received data."""
         self.last_pdu = self.last_addr = None
         used_len, pdu = self._next_pdu(
-            data, self.request_dev_id, self.request_transaction_id
+            data, self.request_dev_id, self.request_transaction_id, offset
         )
         if pdu:
             self.last_pdu = pdu

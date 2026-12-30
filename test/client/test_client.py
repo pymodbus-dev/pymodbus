@@ -779,9 +779,7 @@ class TestClientBase:
         client.ctx.loop = mock.Mock()
         client.ctx.callback_connected()
         client.ctx.callback_disconnected(None)
-        client = lib_client.AsyncModbusTcpClient(
-            "127.0.0.1", trace_connect=client.ctx.dummy_trace_connect
-        )
+        client = lib_client.AsyncModbusTcpClient("127.0.0.1")
         client.ctx.loop = mock.Mock()
         client.ctx.callback_connected()
         client.ctx.callback_disconnected(None)

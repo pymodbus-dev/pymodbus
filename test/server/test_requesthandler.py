@@ -9,7 +9,6 @@ from pymodbus import (
     DataType,
     ExcCodes,
     FramerType,
-    ModbusIOException,
     SimData,
     SimDevice,
 )
@@ -54,39 +53,19 @@ class TestRequesthandler:
     async def test_requesthandler(self, requesthandler):
         """Test __init__."""
 
-    async def test_rh_callback_data(self, requesthandler):
-        """Test __init__."""
-        with mock.patch(
-            "pymodbus.transaction.TransactionManager.callback_data"
-        ) as cb_data:
-            data = b"012"
-            data_len = len(data)
-            cb_data.side_effect = ModbusIOException(used_len=data_len)
-            assert data_len == requesthandler.callback_data(data, None)
-
     async def test_rh_callback_data_undecodable_echoes_identity(self, requesthandler):
         """Undecodable FC exception must echo framing tid/dev_id (#2990)."""
         peer = ("192.0.2.1", 5020)
-        with mock.patch(
-            "pymodbus.transaction.TransactionManager.callback_data"
-        ) as cb_data:
-            data = b"\x00\x0a\x00\x00\x00\x06\x07\x0a\x00\x00\x00\x01"
-            data_len = len(data)
-            exc = ModbusIOException(
-                "Unable to decode request",
-                transaction_id=0x000A,
-                dev_id=7,
-                used_len=data_len,
-            )
-            cb_data.side_effect = exc
-            assert data_len == requesthandler.callback_data(data, peer)
-
+        data = b"\x00\x0a\x00\x00\x00\x06\x07\x0a\x00\x00\x00\x01"
+        data_len = len(data)
+        assert data_len == requesthandler.callback_data(data, peer)
+        await asyncio.sleep(0.1)
         requesthandler.pdu_send.assert_called_once()
         response = requesthandler.pdu_send.call_args.args[0]
         assert isinstance(response, PDUexception)
         assert response.transaction_id == 0x000A
         assert response.dev_id == 7
-        assert response.function_code == 0x80
+        assert response.function_code == 0x8A
         assert response.exception_code == 0x01
         assert requesthandler.pdu_send.call_args.kwargs.get("addr") == peer
 
@@ -94,20 +73,10 @@ class TestRequesthandler:
         self, requesthandler
     ):
         """Missing framing attrs fall back to zeros rather than crashing."""
-        with mock.patch(
-            "pymodbus.transaction.TransactionManager.callback_data"
-        ) as cb_data:
-            data = b"garbage"
-            data_len = len(data)
-            cb_data.side_effect = ModbusIOException(
-                "Unable to decode request", used_len=data_len
-            )
-            assert data_len == requesthandler.callback_data(data, None)
-
-        response = requesthandler.pdu_send.call_args.args[0]
-        assert response.transaction_id == 0
-        assert response.dev_id == 0
-        assert response.function_code == 0x80
+        data = b"a lot of garbage"
+        assert len(data) == requesthandler.callback_data(data, None)
+        await asyncio.sleep(0.1)
+        requesthandler.pdu_send.assert_not_called()
 
     async def test_rh_callback_data_undecodable_real_socket_frame(self, requesthandler):
         """End-to-end: undecodable socket FC echoes MBAP transaction id."""
@@ -261,22 +230,22 @@ class TestRequesthandler:
 
     async def test_rh_handle_request(self, requesthandler):
         """Test __init__."""
-        requesthandler.last_pdu = PDUexception(0, 17, 0)
-        await requesthandler.handle_request(requesthandler.last_pdu)
-        requesthandler.last_pdu.build_response = mock.AsyncMock()  # type: ignore[method-assign]
+        pdu = PDUexception(0, 17, 0)
+        await requesthandler.handle_request(pdu)
+        pdu.build_response = mock.AsyncMock()  # type: ignore[method-assign]
         requesthandler.server.broadcast_enable = True
-        requesthandler.last_pdu.dev_id = 0
-        await requesthandler.handle_request(requesthandler.last_pdu)
+        pdu.dev_id = 0
+        await requesthandler.handle_request(pdu)
         requesthandler.server.broadcast_enable = False
         requesthandler.server.ignore_missing_devices = True
-        await requesthandler.handle_request(requesthandler.last_pdu)
+        await requesthandler.handle_request(pdu)
         requesthandler.server.ignore_missing_devices = True
-        requesthandler.last_pdu.dev_id = 21
+        pdu.dev_id = 21
         requesthandler.server.context.dev_ids[0] = 1
         requesthandler.server.context.devices[1] = (
             requesthandler.server.context.devices.pop(0)
         )
-        await requesthandler.handle_request(requesthandler.last_pdu)
+        await requesthandler.handle_request(pdu)
 
     async def test_rh_unknown_device_exception_response(self):
         """Test unknown device id is answered with GATEWAY_NO_RESPONSE."""
@@ -318,6 +287,7 @@ class TestRequesthandler:
         )
         requesthandler.server.ignore_missing_devices = ignore
         requesthandler.callback_data(bytes.fromhex("000100000006096300000001"), None)
+        await asyncio.sleep(0.1)
         assert requesthandler.pdu_send.call_count == sent
 
     async def test_rh_broadcast_never_answered(self, requesthandler):

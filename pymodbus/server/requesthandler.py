@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, cast
 from ..constants import ExcCodes, ModbusIOException
 from ..logging import Log
 from ..pdu import (
+    ModbusControlBlock,
     ModbusPdu,
     PDUclearCounters,
     PDUexception,
@@ -53,7 +54,8 @@ class ServerRequestHandler(TransactionManager):
         self.running = False
         self.last_request = 0.0
         self.silence_task: asyncio.Task[None] | None = None
-        framer = owner.framer(True, self.server.context.getMCB)
+        self.unknown_mcb = ModbusControlBlock()
+        framer = owner.framer(True, self.framer_mcb)
         super().__init__(
             params,
             framer,
@@ -63,6 +65,12 @@ class ServerRequestHandler(TransactionManager):
             trace_pdu,
             trace_connect,
         )
+
+    def framer_mcb(self, dev_id: int) -> ModbusControlBlock:
+        """Get the control block for a frame, the device id may not be defined."""
+        if dev_ids := self.server.context.get_device_ids(dev_id):
+            return self.server.context.getMCB(dev_ids[0])
+        return self.unknown_mcb
 
     def callback_connected(self) -> None:
         """Call when connection is made."""

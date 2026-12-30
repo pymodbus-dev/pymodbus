@@ -14,6 +14,7 @@ from pymodbus import (
     SimDevice,
 )
 from pymodbus.pdu import (
+    FramerAscii,
     PDUexception,
     PDUreadWriteMultipleRegisters,
     PDUwriteSingleRegister,
@@ -52,6 +53,29 @@ class TestRequesthandler:
 
     async def test_requesthandler(self, requesthandler):
         """Test __init__."""
+
+    @pytest.mark.parametrize(
+        ("device", "dev_id"),
+        [
+            (1, 1),  # defined device
+            (1, 2),  # another device on the same line
+            (0, 5),  # answered by device 0
+            (1, 0),  # broadcast without device 0
+        ],
+    )
+    async def test_rh_ascii_dev_id(self, requesthandler, device, dev_id):
+        """An ASCII frame is decoded and encoded for any device id."""
+        server = requesthandler.server
+        server.context = SimCore(
+            SimDevice(device, SimData(0, datatype=DataType.REGISTERS))
+        )
+        server.framer = FramerAscii
+        conn = server.callback_new_connection()
+        frame = conn.framer.intern_encode(bytes([dev_id, 3, 0, 0, 0, 1]), 0)
+        used_len, pdu = conn.framer.handleFrame(frame, 0, 0)
+        assert used_len == len(frame)
+        assert pdu.dev_id == dev_id
+        assert conn.framer.buildFrame(pdu).endswith(b"\r\n")
 
     async def test_rh_callback_data(self, requesthandler):
         """Test __init__."""

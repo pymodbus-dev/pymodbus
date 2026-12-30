@@ -421,7 +421,7 @@ class PDUreadDeviceInformation(ModbusPdu):
             data = data.to_bytes()
         data_len = len(data)
         self.space_left -= 2 + data_len
-        if self.space_left <= 0:
+        if self.space_left < 0:
             raise _OutOfSpaceException(object_id)
         encoded_obj = struct.pack(">BB", object_id, data_len)
         encoded_obj += data
@@ -439,6 +439,9 @@ class PDUreadDeviceInformation(ModbusPdu):
         )
         objects = b""
         number_of_objects = 0
+        self.space_left = 253 - 6
+        self.more_follows = MoreData.NOTHING
+        self.next_object_id = 0x00
         try:
             for object_id, data in iter(self.information.items()):
                 if isinstance(data, list):

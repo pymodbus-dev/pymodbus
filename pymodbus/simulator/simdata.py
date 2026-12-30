@@ -198,7 +198,7 @@ class SimData:
             raise TypeError("address= + count= outside address range")
 
     def __value_registers(
-        self, x_value: int | float | str | bytes, x_datatype: type, x_len: int
+        self, x_value: int | float | str | bytes | bool, x_datatype: type, x_len: int
     ) -> int:
         """Return registers occupied by one value."""
         if x_datatype is str:

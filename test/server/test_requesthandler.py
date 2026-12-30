@@ -15,6 +15,7 @@ from pymodbus import (
 )
 from pymodbus.pdu import (
     PDUexception,
+    PDUreadHoldingRegisters,
     PDUreadWriteMultipleRegisters,
     PDUwriteSingleRegister,
 )
@@ -403,3 +404,31 @@ class TestRequesthandler:
         """Test __init__."""
         requesthandler.server_send(None, None)
         requesthandler.server_send(PDUexception(0, 17, 0), None)
+
+    async def test_rh_handle_request_action_raises(self, requesthandler):
+        """A failing simulator action is logged, disabled and the request answered."""
+        calls = 0
+
+        async def failing_action(*_args):
+            nonlocal calls
+            calls += 1
+            raise RuntimeError("boom")
+
+        requesthandler.server.context = SimCore(
+            SimDevice(
+                1,
+                SimData(0, values=17, datatype=DataType.REGISTERS),
+                action=failing_action,
+            )
+        )
+        with mock.patch("pymodbus.simulator.simruntime.Log.error") as log_error:
+            for tid in (7, 8):
+                await requesthandler.handle_request(
+                    PDUreadHoldingRegisters(True, 1, tid, address=0, count=1)
+                )
+                response = requesthandler.pdu_send.call_args.args[0]
+                assert response.function_code == 3
+                assert response.registers == [17]
+                assert (response.dev_id, response.transaction_id) == (1, tid)
+        assert calls == 1
+        log_error.assert_called_once()

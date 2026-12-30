@@ -15,6 +15,7 @@ from pymodbus import (
 )
 from pymodbus.pdu import (
     PDUexception,
+    PDUreadHoldingRegisters,
     PDUreadWriteMultipleRegisters,
     PDUwriteSingleRegister,
 )
@@ -403,3 +404,24 @@ class TestRequesthandler:
         """Test __init__."""
         requesthandler.server_send(None, None)
         requesthandler.server_send(PDUexception(0, 17, 0), None)
+
+    async def test_rh_handle_request_datastore_raises(self, requesthandler):
+        """A failing datastore is answered with DEVICE_FAILURE."""
+
+        async def failing_action(*_args):
+            raise RuntimeError("boom")
+
+        requesthandler.server.context = SimCore(
+            SimDevice(
+                1,
+                SimData(0, datatype=DataType.REGISTERS),
+                action=failing_action,
+            )
+        )
+        await requesthandler.handle_request(
+            PDUreadHoldingRegisters(True, 1, 7, address=0, count=1)
+        )
+        response = requesthandler.pdu_send.call_args.args[0]
+        assert response.function_code == 0x83
+        assert response.exception_code == ExcCodes.DEVICE_FAILURE
+        assert (response.dev_id, response.transaction_id) == (1, 7)

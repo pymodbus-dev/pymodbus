@@ -189,19 +189,9 @@ class ServerRequestHandler(TransactionManager):
             ),
         ):
             control.addEvent(RemoteSendEvent())
-        try:
-            response = await pdu.build_response(
-                self.server.context.async_getValues, self.server.context.async_setValues
-            )
-        except Exception as exc:  # pylint: disable=broad-except
-            if broadcast:
-                raise  # logged by handle_request, a broadcast is never answered
-            Log.error(
-                "Datastore unable to fulfill request: {}; {}",
-                exc,
-                traceback.format_exc(),
-            )
-            response = pdu.respondExp(ExcCodes.DEVICE_FAILURE)
+        response = await pdu.build_response(
+            self.server.context.async_getValues, self.server.context.async_setValues
+        )
         if broadcast:
             return None
         if control.listen_only:

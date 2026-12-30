@@ -98,16 +98,18 @@ class ServerRequestHandler(TransactionManager):
             Log.debug(f"Client Disconnection {self.comm_params.comm_name} due to {exc}")
         self.running = False
 
-    def callback_data(self, data: bytes, addr: tuple[Any, ...] | None = None) -> int:
+    def callback_data(
+        self, data: bytes, addr: tuple[Any, ...] | None = None, offset: int = 0
+    ) -> int:
         """Handle received data."""
         self.last_request = monotonic()
-        used_len = 0
+        used_len = offset
         tot_len = len(data)
         while True:
             if used_len >= tot_len:
                 break
             try:
-                new_len = super().callback_data(data[used_len:], addr)
+                new_len = super().callback_data(data, addr, used_len)
             except ModbusIOException as exc:
                 function_code = 0x00 if exc.fcode is None else exc.fcode
                 response = PDUexception(
@@ -137,7 +139,7 @@ class ServerRequestHandler(TransactionManager):
                 )
             if not new_len:
                 break
-        return used_len
+        return used_len - offset
 
     async def handle_request(
         self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None

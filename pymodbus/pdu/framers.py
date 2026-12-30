@@ -7,6 +7,7 @@ According to the selected type of modbus frame a prefix/suffix is added/removed
 
 from __future__ import annotations
 
+import re
 from binascii import a2b_hex, b2a_hex
 from collections.abc import Callable
 from enum import Enum
@@ -23,6 +24,16 @@ class FramerType(str, Enum):
     ASCII = "ascii"
     RTU = "rtu"
     SOCKET = "socket"
+
+
+def _find(
+    data: bytes | memoryview, marker: bytes, start: int = 0, end: int | None = None
+) -> int:
+    """Find marker in bytes or memoryview without copying the buffer."""
+    if isinstance(data, bytes):
+        return data.find(marker, start, len(data) if end is None else end)
+    match = re.search(re.escape(marker), data[start:end])
+    return -1 if match is None else start + match.start()
 
 
 class FramerBase:
@@ -80,7 +91,7 @@ class FramerBase:
         return self.intern_encode(pdu.to_bytes(), pdu.transaction_id)
 
     def handleFrame(
-        self, data: bytes, exp_devid: int, exp_tid: int
+        self, data: bytes | memoryview, exp_devid: int, exp_tid: int
     ) -> tuple[int, ModbusPdu | None]:
         """Process incoming data."""
         used_len = 0
@@ -143,7 +154,7 @@ class FramerSocket(FramerBase):
 
     MIN_SIZE = 8
 
-    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytes | memoryview) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         if (data_len := len(data)) < self.MIN_SIZE:
             Log.debug("Very short frame (NO MBAP): {} wait for more data", data, ":hex")
@@ -162,7 +173,7 @@ class FramerSocket(FramerBase):
             return 0, 0, 0, self.EMPTY
         if msg_len == 8 and data_len == 9 and not self.is_request and data[7] & 0x80:
             msg_len = 9
-        return msg_len, dev_id, tid, data[6:msg_len]
+        return msg_len, dev_id, tid, bytes(data[6:msg_len])
 
     def next_transaction_id(self, transaction_id: int) -> int:
         """Return the transaction id to use for the next request.
@@ -248,7 +259,7 @@ class FramerRTU(FramerBase):
 
     crc16_table: list[int] = [0]
 
-    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytes | memoryview) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         data_len = len(data)
         void_len = hunt_end = 0
@@ -290,7 +301,7 @@ class FramerRTU(FramerBase):
                 void_len = data_len
                 hunt_end = hunt_end or used_len + self.MAX_SIZE
                 continue
-            return crc_start + 2, dev_id, 0, data[used_len:crc_start]
+            return crc_start + 2, dev_id, 0, bytes(data[used_len:crc_start])
         return 0, 0, 0, self.EMPTY
 
     def intern_encode(self, payload: bytes, _tid: int) -> bytes:
@@ -348,7 +359,7 @@ class FramerAscii(FramerBase):
     MIN_SIZE = 8
     MAX_SIZE = 516
 
-    def intern_decode(self, data: bytes) -> tuple[int, int, int, bytes]:
+    def intern_decode(self, data: bytes | memoryview) -> tuple[int, int, int, bytes]:
         """Decode ADU."""
         used_len = 0
         data_len = len(data)
@@ -358,7 +369,7 @@ class FramerAscii(FramerBase):
                 return used_len, 0, 0, self.EMPTY
             buffer = data[used_len:]
             if buffer[0:1] != self.START:
-                if (i := buffer.find(self.START)) == -1:
+                if (i := _find(buffer, self.START)) == -1:
                     Log.debug("No frame start in data: {}, wait for data", data, ":hex")
                     return data_len, 0, 0, self.EMPTY
                 used_len += i
@@ -370,17 +381,17 @@ class FramerAscii(FramerBase):
                 used_len += 1
                 continue
             end_marker = b"\r" + self.get_mcb(dev_id).delimiter
-            if (end := buffer.find(end_marker)) == -1:
+            if (end := _find(buffer, end_marker)) == -1:
                 Log.debug("Incomplete frame: {} wait for more data", data, ":hex")
                 return used_len, 0, 0, self.EMPTY
-            if (restart := buffer.find(self.START, 1, end)) != -1:
+            if (restart := _find(buffer, self.START, 1, end)) != -1:
                 Log.debug("Frame restarted before end: {} skipping", data, ":hex")
                 used_len += restart
                 continue
             used_len += end + len(end_marker)
             try:
-                dev_id = int(buffer[1:3], 16)
-                lrc = int(buffer[end - 2 : end], 16)
+                dev_id = int(bytes(buffer[1:3]), 16)
+                lrc = int(bytes(buffer[end - 2 : end]), 16)
                 msg = a2b_hex(buffer[1 : end - 2])
             except ValueError:
                 Log.debug("Frame cannot be converted to hex: {} skipping", data, ":hex")

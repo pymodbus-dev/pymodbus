@@ -199,6 +199,38 @@ SPEC_TABLE = [
         _write_regs(0, 2, byte_count=6),
         _exc(16, ILLEGAL_VALUE),
     ),
+    # 6.14 Read File Record (reference type must be 6 in every sub-request)
+    SpecRow(
+        "fc20-bad-reference",
+        "6.14",
+        bytes.fromhex("1407 05000400010002"),
+        _exc(20, ILLEGAL_ADDRESS),
+    ),
+    SpecRow(
+        "fc20-bad-reference-2nd",
+        "6.14",
+        bytes.fromhex("140e 06000400010002 07000300090002"),
+        _exc(20, ILLEGAL_ADDRESS),
+    ),
+    # 6.15 Write File Record (reference type must be 6 in every sub-request)
+    SpecRow(
+        "fc21-ok",
+        "6.15",
+        bytes.fromhex("150d 06000400070003 06af04be100d"),
+        bytes.fromhex("150d 06000400070003 06af04be100d"),
+    ),
+    SpecRow(
+        "fc21-bad-reference",
+        "6.15",
+        bytes.fromhex("150d 05000400070003 06af04be100d"),
+        _exc(21, ILLEGAL_ADDRESS),
+    ),
+    SpecRow(
+        "fc21-bad-reference-2nd",
+        "6.15",
+        bytes.fromhex("1512 06000400070001 06af 07000300090001 1234"),
+        _exc(21, ILLEGAL_ADDRESS),
+    ),
     # 5 Function code not supported (0x09 is not a defined function code)
     SpecRow(
         "fc09-unknown", "7", bytes.fromhex("0900000001"), _exc(9, ILLEGAL_FUNCTION)

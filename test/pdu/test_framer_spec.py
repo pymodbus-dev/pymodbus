@@ -46,8 +46,9 @@ NOT_FRAMEABLE = {
 
 # Requests the PDU does not hand back as they were: decoding rejects the
 # value (quantity or coil value out of range, so the server answers with the
-# exception), or the unused bits of the last coil byte are not kept.  The
-# framing of these is still checked (size, device id), the PDU bytes are not.
+# exception), the unused bits of the last coil byte are not kept, or the
+# reference type of a file record is not 6.  The framing of these is still
+# checked (size, device id), the PDU bytes are not.
 PDU_NOT_KEPT = {
     # value rejected by the decoding
     "fc01-qty2001",
@@ -65,6 +66,11 @@ PDU_NOT_KEPT = {
     "fc15-qty0",
     "fc16-qty124",
     "fc16-qty0",
+    # reference type is not 6, it is not stored in the record
+    "fc20-bad-reference",
+    "fc20-bad-reference-2nd",
+    "fc21-bad-reference",
+    "fc21-bad-reference-2nd",
     # unused bits of the last coil byte are cleared
     "fc15-qty1",
     "fc15-past-end",

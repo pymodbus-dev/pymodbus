@@ -45,7 +45,7 @@ import sys
 
 from pymodbus import DataType, SimData, SimDevice
 from pymodbus.client import AsyncModbusTcpClient, ModbusSerialClient
-from pymodbus.exceptions import ModbusException
+from pymodbus import ModbusException
 from pymodbus.server import ModbusTcpServer
 
 

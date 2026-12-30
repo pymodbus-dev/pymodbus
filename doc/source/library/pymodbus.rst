@@ -7,12 +7,6 @@ Extra functions
     :undoc-members:
     :show-inheritance:
 
-.. automodule:: pymodbus.exceptions
-    :noindex:
-    :members:
-    :undoc-members:
-    :show-inheritance:
-
 .. automodule:: pymodbus.transaction
     :noindex:
     :members:

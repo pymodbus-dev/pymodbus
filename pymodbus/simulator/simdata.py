@@ -193,17 +193,19 @@ class SimData:
                 and abs(cast(float, x_value)) > FLOAT32_MAX
             ):
                 raise TypeError(f"values= {x_value} is outside FLOAT32 range")
-            if x_datatype is str:
-                regs_per_block += (
-                    len(cast(str, x_value).encode(self.string_encoding)) + 1
-                ) // 2
-            elif x_datatype is not bool:
-                regs_per_block += x_len or 1
-        if (
-            x_datatype is not bool
-            and self.address + regs_per_block * self.count - 1 > 65535
-        ):
+            regs_per_block += self.__value_registers(x_value, x_datatype, x_len)
+        if self.address + regs_per_block * self.count - 1 > 65535:
             raise TypeError("address= + count= outside address range")
+
+    def __value_registers(
+        self, x_value: int | float | str | bool, x_datatype: type, x_len: int
+    ) -> int:
+        """Return registers occupied by one value."""
+        if x_datatype is str:
+            return (len(cast(str, x_value).encode(self.string_encoding)) + 1) // 2
+        if x_datatype is bool:
+            return 0
+        return x_len or 1
 
     def __post_init__(self) -> None:
         """Define a group of registers."""

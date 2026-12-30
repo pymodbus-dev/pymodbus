@@ -94,6 +94,12 @@ class TestDevice:
         assert result[0x05] == "bashwork"
         assert result[0x06] == "pytest"
 
+        # an extended object id is not a regular object, restart at object 0
+        result = DeviceInformationFactory.get(
+            self.control, DeviceInformation.REGULAR, 0x80
+        )
+        assert sorted(result.keys()) == [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06]
+
     @pytest.mark.skip
     def test_device_identification_factory_lookup(self):  # pragma: no cover
         """Test device identification factory lookup."""

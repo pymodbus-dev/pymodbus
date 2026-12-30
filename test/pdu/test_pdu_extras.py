@@ -413,6 +413,9 @@ class TestPDUExtras:
         assert result[6] == 0x01  # next object id
         assert result[7] == 1  # number of objects
         assert result[8:] == b"\x00\xf5" + b"A" * 245
+        assert handle.more_follows == 0xFF
+        assert handle.next_object_id == 0x01
+        assert not hasattr(handle, "space_left")
         assert handle.to_bytes() == result
         handle = pdu_diag.PDUreadDeviceInformation(
             False,
@@ -423,6 +426,8 @@ class TestPDUExtras:
         result = handle.to_bytes()
         assert result[5] == 0x00  # nothing more follows
         assert result[7] == 1
+        assert handle.more_follows == 0x00
+        assert handle.next_object_id == 0x00
         assert handle.to_bytes() == result
 
     async def test_diag_5(self):

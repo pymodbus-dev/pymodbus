@@ -48,8 +48,6 @@ class FramerBase:
     def intern_decode(self, _data: bytearray) -> tuple[int, int, int, bytes]:
         """Decode ADU.
 
-        The data buffer is cut from the front by the number of bytes consumed.
-
         returns:
             used_len (int) or 0 to read more
             dev_id,
@@ -85,13 +83,13 @@ class FramerBase:
         self, data: bytes, exp_devid: int, exp_tid: int
     ) -> tuple[int, ModbusPdu | None]:
         """Process incoming data."""
-        data = bytearray(data)
+        buffer = bytearray(data)
         used_len = 0
         while True:
-            if not data:
+            if not buffer:
                 return used_len, None
-            Log.debug("Processing: {}", data, ":hex")
-            data_len, dev_id, tid, frame_data = self.intern_decode(data)
+            Log.debug("Processing: {}", buffer, ":hex")
+            data_len, dev_id, tid, frame_data = self.intern_decode(buffer)
             used_len += data_len
             if not data_len or not frame_data:
                 return used_len, None

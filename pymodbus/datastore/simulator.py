@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import dataclasses
 import enum
-import math
 import random
 import struct
-import sys
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any, NamedTuple
@@ -84,8 +82,8 @@ NUMBER_TYPES: dict[CellType, NumberType] = {
     CellType.UINT32: NumberType(">I", 0xFFFFFFFF),
     CellType.INT64: NumberType(">q", 0x7FFFFFFFFFFFFFFF),
     CellType.UINT64: NumberType(">Q", 0xFFFFFFFFFFFFFFFF),
-    CellType.FLOAT32: NumberType(">f", 3.4028234663852886e38),
-    CellType.FLOAT64: NumberType(">d", sys.float_info.max),
+    CellType.FLOAT32: NumberType(">f", float.fromhex("0x1.fffffep+127")),
+    CellType.FLOAT64: NumberType(">d", float.fromhex("0x1.fffffffffffffp+1023")),
 }
 
 
@@ -806,9 +804,11 @@ class ModbusSimulatorContext:
         registers: list[Cell],
         inx: int,
         minval: int | float | None = None,
-        maxval: int | float = math.inf,
+        maxval: int | float = 0,
     ) -> None:
         """Increment value reset with overflow.
+
+        maxval 0 means not set, the limit is then the maximum of the cell type.
 
         :meta private:
         """
@@ -817,7 +817,8 @@ class ModbusSimulatorContext:
         value = cls.build_value_from_registers(
             registers[inx : inx + reg_count], celltype
         )
-        maxval = min(maxval, NUMBER_TYPES[celltype].maximum)
+        type_maximum = NUMBER_TYPES[celltype].maximum
+        maxval = min(maxval or type_maximum, type_maximum)
         value += 1
         if value > maxval:
             value = minval or 0

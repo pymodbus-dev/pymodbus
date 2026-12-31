@@ -304,6 +304,7 @@ The datastore simulator have a number of builtin actions, and allows custom acti
 
 The **"random"** and **"increment"** actions may optionally minimum and/or maximum.
 In case of **"increment"**, the counter is reset to the minimum value, if the maximum is crossed.
+Without a maximum (or with 0) the largest value of the type is used.
 
 .. code-block::
 

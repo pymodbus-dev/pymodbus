@@ -609,6 +609,7 @@ class TestDatastoreSimulator:
             (CellType.UINT16, None, None, 65534, (65535, 0, 1)),
             (CellType.UINT16, 50, None, 65534, (65535, 50, 51)),
             (CellType.UINT16, None, 75, 74, (75, 0, 1)),
+            (CellType.UINT16, None, 0, 65534, (65535, 0, 1)),
             (CellType.UINT32, None, None, 0xFFFFFFFE, (0xFFFFFFFF, 0, 1)),
             (CellType.INT16, -50, 75, -51, (-50, -49, -48)),
             (CellType.INT16, None, None, -2, (-1, 0, 1)),

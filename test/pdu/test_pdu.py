@@ -223,6 +223,26 @@ class TestPdu_alone:
             pdu(True, 1, **kwargs).to_bytes()
 
     @pytest.mark.parametrize(
+        ("pdu", "kwargs"),
+        [
+            (pdu_data.PDUreadCoils, {"address": 65535, "count": 2}),
+            (pdu_data.PDUreadHoldingRegisters, {"address": 65535, "count": 2}),
+            (pdu_data.PDUwriteMultipleCoils, {"address": 65535, "bits": [True, False]}),
+            (pdu_data.PDUwriteMultipleRegisters, {"address": 65535, "registers": [1, 2]}),
+            (
+                pdu_data.PDUreadWriteMultipleRegisters,
+                {"address": 0, "count": 1, "write_address": 65535, "registers": [1, 2]},
+            ),
+        ],
+    )
+    def test_address_count_past_last_address(self, pdu, kwargs):
+        """Test a request extending past address 65535 is rejected, the last address itself is not."""
+        assert pdu(True, 1, **kwargs).verify()
+        with pytest.raises(ModbusIOException):
+            pdu(True, 1, **kwargs).to_bytes()
+        assert not pdu_data.PDUreadHoldingRegisters(True, 1, address=65535, count=1).verify()
+
+    @pytest.mark.parametrize(
         ("pdu", "is_request", "frame"),
         [
             (pdu_data.PDUreadCoils, False, b"\x01\x01\x01\x01"),

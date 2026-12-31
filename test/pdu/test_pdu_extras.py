@@ -712,6 +712,34 @@ class TestPDUExtras:
         pdu = pdu_class(server, 1)
         assert pdu.from_bytes(frame)
 
+    @pytest.mark.parametrize(
+        ("pdu_class", "frame"),
+        [
+            (
+                pdu_other.PDUreadFileRecord,
+                b"\x01\x14\x07\x05\x00\x04\x00\x01\x00\x02",
+            ),
+            (  # only the second record is wrong
+                pdu_other.PDUreadFileRecord,
+                b"\x01\x14\x0e\x06\x00\x04\x00\x01\x00\x02\x07\x00\x03\x00\x09\x00\x02",
+            ),
+            (
+                pdu_other.PDUwriteFileRecord,
+                b"\x01\x15\x09\x05\x00\x04\x00\x07\x00\x01\x06\xaf",
+            ),
+            (  # only the second record is wrong
+                pdu_other.PDUwriteFileRecord,
+                b"\x01\x15\x12\x06\x00\x04\x00\x07\x00\x01\x06\xaf"
+                b"\x07\x00\x03\x00\x09\x00\x01\x12\x34",
+            ),
+        ],
+    )
+    def test_file_reference_type(self, pdu_class, frame):
+        """Test a file record request with a reference type other than 6 is rejected."""
+        text = pdu_class(True, 1).from_bytes(frame)
+        assert text
+        assert "reference type" in text
+
     def test_file_10(self):
         """Test file record."""
         # record = FileRecord(file_number=0x04, record_number=0x01, record_length=0x02)

@@ -38,6 +38,7 @@ class TestSimCore:
         [
             "not ok",
             ["not ok"],
+            [],
             [SimDevice(1, simdata=simdata3), SimDevice(1, simdata=simdata3)],
         ],
     )

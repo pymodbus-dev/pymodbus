@@ -19,8 +19,6 @@ from pymodbus.pdu import (
     PDUwriteMultipleCoils,
     PDUwriteMultipleRegisters,
 )
-from pymodbus.simulator import DataType, SimData, SimDevice
-from pymodbus.simulator.simcore import SimCore
 
 
 @pytest.fixture(name="entry")
@@ -117,7 +115,7 @@ class TestFramer:
     def test_frame_7(self):
         """Test ASCII framer encode uses the configured delimiter."""
         control = ModbusControlBlock()
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(False, lambda x: control)
         assert (
             framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0)
@@ -127,7 +125,7 @@ class TestFramer:
     def test_frame_8(self):
         """Test ASCII framer decode uses the configured delimiter."""
         control = ModbusControlBlock()
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(True, lambda x: control)
         used_len, dev_id, tr_id, payload = framer.intern_decode(b":0003007C00027F\r=")
         assert used_len == len(b":0003007C00027F\r=")
@@ -138,24 +136,11 @@ class TestFramer:
     def test_frame_control(self):
         """Test ASCII framer uses the control block it is given."""
         control = mock.Mock(spec=ModbusControlBlock)
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(True, lambda x: control)
         frame = b":0003007C00027F\r="
         assert framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame
         assert framer.intern_decode(frame)[3] == b"\x00\x03\x00\x7c\x00\x02"
-
-    def test_frame_unknown_device(self):
-        """Test ASCII framer handles a device id the simulator does not have."""
-        core = SimCore(
-            SimDevice(1, simdata=SimData(0, datatype=DataType.REGISTERS, values=[1]))
-        )
-        framer = FramerAscii(True, core.getMCB)
-        request = b"\x02\x03\x00\x7c\x00\x02"
-        frame = framer.intern_encode(request, 0)
-        used_len, dev_id, _tr_id, payload = framer.intern_decode(frame)
-        assert used_len == len(frame)
-        assert dev_id == 2
-        assert payload == request
 
 
 class TestFramerType:

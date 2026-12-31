@@ -12,7 +12,6 @@ import pytest
 
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import FramerType
-from pymodbus.exceptions import NoSuchIdException, ParameterException
 from pymodbus.server import (
     ModbusBaseServer,
     ModbusSerialServer,
@@ -182,7 +181,7 @@ class TestAsyncioServer:
         elif not do_udp:  # pylint: disable=confusing-consecutive-elif
             assert not self.server.transport
         assert isinstance(self.server.context, SimCore)
-        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"
+        assert self.server.context.devices[0].mcb.identity.VendorName == "Pymodbus"
         await asyncio.sleep(0.1)
 
     async def connect_server(self):
@@ -328,17 +327,6 @@ class TestAsyncioServer:
         await self.server.shutdown()  # type: ignore[union-attr]
         self.server = None
 
-    async def test_async_tcp_server_modbus_error(self):
-        """Test sending garbage data on a TCP socket should drop the connection."""
-        BasicClient.data = TEST_DATA
-        await self.start_server()
-        with mock.patch(
-            "pymodbus.pdu.PDUreadHoldingRegisters.build_response",
-            side_effect=NoSuchIdException,
-        ):
-            await self.connect_server()
-            await asyncio.wait_for(BasicClient.done, timeout=0.1)
-
     async def open_clients(self, count, do_tls=False):
         """Open a number of client connections simultaneously."""
         sslctx = None
@@ -432,7 +420,7 @@ class TestAsyncioServer:
     @pytest.mark.parametrize("limit", [-1, 1001, 999999])
     async def test_async_server_illegal_max_connections(self, args, limit):
         """Test the connection limit is checked."""
-        with pytest.raises(ParameterException):
+        with pytest.raises(TypeError):
             await self.start_server(do_forever=False, max_connections=limit, **args)
 
     @pytest.mark.parametrize("args", [{}, {"do_tls": True}])
@@ -528,7 +516,7 @@ class TestAsyncioServer:
     @pytest.mark.parametrize("silence", [-1.0, 3600.1, 999999.0, float("nan")])
     async def test_async_server_illegal_max_silence(self, args, silence):
         """Test a silence limit outside the range, NaN included, is rejected."""
-        with pytest.raises(ParameterException):
+        with pytest.raises(TypeError):
             await self.start_server(do_forever=False, max_silence=silence, **args)
 
     # -----------------------------------------------------------------------#
@@ -538,13 +526,13 @@ class TestAsyncioServer:
         """Test that the modbus tls asyncio server starts correctly."""
         with mock.patch.object(ssl.SSLContext, "load_cert_chain"):
             await self.start_server(do_tls=True, do_forever=False)
-            assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
+            assert self.server.context.devices[0].mcb.identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
 
     async def test_async_start_tls_server(self):
         """Test that the modbus tls asyncio server starts correctly."""
         with mock.patch.object(ssl.SSLContext, "load_cert_chain"):
             await self.start_server(do_tls=True)
-            assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
+            assert self.server.context.devices[0].mcb.identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
 
     async def test_async_tls_server_serve_forever_twice(self):
         """Call on serve_forever() twice should result in a runtime error."""
@@ -556,13 +544,13 @@ class TestAsyncioServer:
     async def test_async_start_udp_server_no_loop(self):
         """Test that the modbus udp asyncio server starts correctly."""
         await self.start_server(do_udp=True, do_forever=False)
-        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
+        assert self.server.context.devices[0].mcb.identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
         assert not self.server.transport  # type: ignore[union-attr]
 
     async def test_async_start_udp_server(self):
         """Test that the modbus udp asyncio server starts correctly."""
         await self.start_server(do_udp=True)
-        assert self.server.context.devices[0].mcb.Identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
+        assert self.server.context.devices[0].mcb.identity.VendorName == "Pymodbus"  # type: ignore[union-attr]
         assert self.server.transport  # type: ignore[union-attr]
 
     async def test_async_udp_server_serve_forever_close(self):

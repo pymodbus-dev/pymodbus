@@ -23,7 +23,7 @@ from examples.client_sync import (
 )
 from examples.server_async import setup_server
 from examples.server_sync import run_sync_server
-from pymodbus import ConnectionException, ModbusTcpClient, ModbusUdpClient, ServerStop
+from pymodbus import ModbusException, ModbusTcpClient, ModbusUdpClient, ServerStop
 
 
 SLEEPING = 5 if os.name == "nt" else 1
@@ -116,5 +116,5 @@ class TestClientServerSyncExamples:
             # instead it fails on first message exchange
             return
         test_client = setup_sync_client(cmdline=mock_clc)
-        with pytest.raises((AssertionError, ConnectionException)):
+        with pytest.raises((AssertionError, ModbusException)):
             run_sync_client(test_client, modbus_calls=run_a_few_calls)

@@ -7,10 +7,13 @@ from unittest import mock
 
 import pytest
 
-from pymodbus import FramerType
+from pymodbus import (
+    ExcCodes,
+    FramerType,
+    ModbusException,
+    ModbusIOException,
+)
 from pymodbus.client import ModbusBaseSyncClient
-from pymodbus.constants import ExcCodes
-from pymodbus.exceptions import ConnectionException, ModbusIOException
 from pymodbus.pdu import (
     FramerAscii,
     FramerRTU,
@@ -159,7 +162,7 @@ class TestTransaction:
         await asyncio.sleep(0.1)
         assert not resp.done()
         transact.connection_lost(None)
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             await asyncio.wait_for(resp, timeout=5)
         transport.write.assert_called_once()
 
@@ -373,7 +376,7 @@ class TestTransaction:
         transact.transport.write = mock.Mock()  # type: ignore[method-assign, attr-defined]
         if scenario == 0:  # transport not ok and no connect
             transact.transport = None  # type: ignore[assignment]
-            with pytest.raises(ConnectionException):
+            with pytest.raises(ModbusException):
                 await transact.execute(False, request)
         elif scenario == 1:  # transport not ok and connect, no trace
             transact.transport = None  # type: ignore[assignment]
@@ -462,37 +465,45 @@ class TestTransaction:
             assert exc_info.value.dev_id == request.dev_id
             assert exc_info.value.transaction_id == request.transaction_id
 
-    async def _cancel_send(self, transact, transport, delay_cond, pdu):
-        """Create task and wait."""
-        writes = transport.write.call_count
-        resp = asyncio.create_task(transact.execute(False, pdu))
-        delay = 0
-        while transport.write.call_count == writes:
-            await asyncio.sleep(0.1)
-            delay += 1
-        if delay_cond:
-            assert delay >= 3
-        else:
-            assert delay <= 5
-        return resp
+    async def test_transaction_execute_cancel(self, use_clc):
+        """Test a cancelled request closes the connection, the app connects again."""
+        transact = TransactionManager(
+            use_clc,
+            FramerSocket(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+        )
+        transport = mock.Mock()
+        transact.connection_made(transport)
+        request = PDUreadHoldingRegisters(True, 1, address=10, count=1)
+        resp = asyncio.create_task(transact.execute(False, request))
+        await asyncio.sleep(0.1)
+        resp.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await resp
+        transport.close.assert_called_once()
+        assert not transact.transport
+        assert not transact.reconnect_task
 
-    @pytest.mark.parametrize(
-        "cases", ["timeout", "resend", "resend_response", "new_id", "new_fc"]
-    )
-    async def test_transaction_execute_cancel(self, use_clc, cases):
-        """Test next request does not get the response of a cancelled request."""
-        req_org = PDUreadHoldingRegisters(True, 1, address=10, count=4)
-        resp_org = PDUreadHoldingRegisters(False, 1, address=10, registers=[1, 2, 3, 4])
-        req_org2 = PDUreadHoldingRegisters(False, 1, address=10, count=5)
-        resp_org2 = PDUreadHoldingRegisters(
-            False, 1, address=10, registers=[1, 2, 3, 4, 5]
-        )
-        req_fc = PDUreadInputRegisters(True, 1, address=10, count=5)
-        resp_fc = PDUreadInputRegisters(False, 1, address=10, registers=[1, 2, 3, 4, 5])
-        req_id = PDUreadHoldingRegisters(True, 2, address=10, count=5)
-        resp_id = PDUreadHoldingRegisters(
-            False, 2, address=10, registers=[1, 2, 3, 4, 5]
-        )
+        new_transport = mock.Mock()
+        transact.is_closing = False
+        transact.connection_made(new_transport)
+        resp = asyncio.create_task(transact.execute(False, request))
+        await asyncio.sleep(0.1)
+        new_transport.write.assert_called_once()
+        for tid in (1, 2):
+            response = PDUreadHoldingRegisters(
+                False, 1, address=10, transaction_id=tid, registers=[tid]
+            )
+            transact.data_received(transact.framer.buildFrame(response))
+        assert (await resp).registers == [2]
+
+    @pytest.mark.parametrize("cancel_waiting", [False, True])
+    async def test_transaction_execute_cancel_queue(self, use_clc, cancel_waiting):
+        """Test cancel with two requests, only one of them is sent."""
         transact = TransactionManager(
             use_clc,
             FramerRTU(False, None),
@@ -502,116 +513,36 @@ class TestTransaction:
             None,
             None,
         )
-        transact.retries = 0
-        transact.comm_params.timeout_connect = 0.5
-        transport = mock.Mock()
-        transact.connection_made(transport)
-        resp = asyncio.create_task(transact.execute(False, req_org))
-        await asyncio.sleep(0.1)
-        resp.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await resp
-        await asyncio.sleep(0.1)
-        match cases:
-            case "timeout":  # resend after timeout must be without delay !
-                transact.data_received(transact.framer.buildFrame(resp_org))
-                await asyncio.sleep(1.0)
-                resp = await self._cancel_send(transact, transport, False, req_org2)
-                transact.data_received(transact.framer.buildFrame(resp_org2))
-                assert (await resp).registers == resp_org2.registers
-            case "resend":  # resend within timeout, must delay until after timeout
-                resp = await self._cancel_send(transact, transport, True, req_org2)
-                transact.data_received(transact.framer.buildFrame(resp_org2))
-                assert (await resp).registers == resp_org2.registers
-            case "resend_response":  # resend within timeout, response arrives, send
-                resp = asyncio.create_task(transact.execute(False, req_org2))
-                await asyncio.sleep(0.1)
-                assert transport.write.call_count == 1
-                transact.data_received(transact.framer.buildFrame(resp_org))
-                await asyncio.sleep(0.1)
-                assert transport.write.call_count == 2
-                transact.data_received(transact.framer.buildFrame(resp_org2))
-                assert (await resp).registers == resp_org2.registers
-            case "new_fc":  # send new request, No delay, after timeout resend, No delay
-                resp = await self._cancel_send(transact, transport, False, req_fc)
-                transact.data_received(transact.framer.buildFrame(resp_org))
-                transact.data_received(transact.framer.buildFrame(resp_fc))
-                assert (await resp).registers == resp_fc.registers
-                await asyncio.sleep(1.0)
-                resp = await self._cancel_send(transact, transport, False, req_org2)
-                transact.data_received(transact.framer.buildFrame(resp_org2))
-                assert (await resp).registers == resp_org2.registers
-            case (
-                "new_id"
-            ):  # request other device, OK, timeout, request1, NO wait, response1 OK
-                await asyncio.sleep(0.1)
-                resp = await self._cancel_send(transact, transport, False, req_id)
-                transact.data_received(transact.framer.buildFrame(resp_org))
-                transact.data_received(transact.framer.buildFrame(resp_id))
-                assert (await resp).registers == resp_id.registers
-                await asyncio.sleep(1.0)
-                resp = await self._cancel_send(transact, transport, False, req_org2)
-                transact.data_received(transact.framer.buildFrame(resp_org2))
-                assert (await resp).registers == resp_org2.registers
-            case _:  # pragma: no cover
-                raise RuntimeError("Unhandled case.")
-
-    @pytest.mark.parametrize(
-        ("framer", "dev_id", "request_type", "response_type"),
-        [
-            (FramerRTU, 2, PDUreadHoldingRegisters, PDUreadHoldingRegisters),
-            (FramerRTU, 1, PDUreadInputRegisters, PDUreadInputRegisters),
-            (
-                FramerSocket,
-                1,
-                PDUreadHoldingRegisters,
-                PDUreadHoldingRegisters,
-            ),
-        ],
-    )
-    async def test_transaction_execute_cancel_no_wait(
-        self, use_clc, framer, dev_id, request_type, response_type
-    ):
-        """Test no wait after a cancel for a request that cannot get its response.
-
-        That is a request to another device, a request with another function
-        code, or any request with a transaction id.
-        """
-        transact = TransactionManager(
-            use_clc,
-            framer(False, None),
-            0,
-            False,
-            None,
-            None,
-            None,
-        )
         transport = mock.Mock()
         transact.connection_made(transport)
         transact.comm_params.timeout_connect = 5
-        resp = asyncio.create_task(
+        sent = asyncio.create_task(
             transact.execute(
-                False, PDUreadHoldingRegisters(True, 1, address=10, count=4)
+                False, PDUreadHoldingRegisters(True, 1, address=10, count=1)
+            )
+        )
+        waiting = asyncio.create_task(
+            transact.execute(
+                False, PDUreadHoldingRegisters(True, 2, address=10, count=1)
             )
         )
         await asyncio.sleep(0.1)
-        resp.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await resp
-        resp = asyncio.create_task(
-            transact.execute(False, request_type(False, dev_id, address=10, count=5))
-        )
-        await asyncio.sleep(0.1)
-        assert transport.write.call_count == 2
-        late = PDUreadHoldingRegisters(
-            False, 1, address=10, transaction_id=1, registers=[1, 2, 3, 4]
-        )
-        transact.data_received(transact.framer.buildFrame(late))
-        response = response_type(
-            False, dev_id, transaction_id=2, registers=[1, 2, 3, 4, 5]
-        )
-        transact.data_received(transact.framer.buildFrame(response))
-        assert (await resp).registers == response.registers
+        if cancel_waiting:
+            waiting.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await waiting
+            transport.close.assert_not_called()
+            response = PDUreadHoldingRegisters(False, 1, address=10, registers=[7])
+            transact.data_received(transact.framer.buildFrame(response))
+            assert (await sent).registers == [7]
+        else:
+            sent.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await sent
+            with pytest.raises(ModbusException):
+                await waiting
+            transport.close.assert_called_once()
+        assert transport.write.call_count == 1
 
     async def test_transaction_receiver(self, use_clc):
         """Test tracers in disconnect."""
@@ -741,7 +672,7 @@ class TestSyncTransaction:
         if scenario == 0:  # transport not ok and no connect
             transact.transport = None  # type: ignore[assignment]
             transact.sync_client.connect = mock.Mock(return_value=False)
-            with pytest.raises(ConnectionException):
+            with pytest.raises(ModbusException):
                 transact.sync_execute(False, request)
         elif scenario == 1:  # transport not ok and connect, no trace
             transact.transport = None  # type: ignore[assignment]

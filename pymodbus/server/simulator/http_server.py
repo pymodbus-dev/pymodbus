@@ -735,11 +735,14 @@ class ModbusSimulatorServer:
         self, params: dict[str, Any], _range_start: int, _range_stop: int
     ) -> tuple[str | None, str | None]:  # pragma: no cover
         """Set register value."""
-        if not (register := params["register"]):
+        if (register := params["register"]) in {"", None}:
             return "Missing register", None
         register = int(register)
-        if value := params["value"]:
-            self.datastore_context.registers[register].value = int(value)
+        if (value := params["value"]) not in {"", None}:
+            value = int(value)
+            if not -32768 <= value <= 65535:
+                return "Register value out of range", None
+            self.datastore_context.registers[register].value = value & 0xFFFF
         if bool(params.get("writeable", False)):
             self.datastore_context.registers[register].access = True
         return None, None

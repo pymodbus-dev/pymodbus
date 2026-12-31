@@ -9,6 +9,72 @@ from __future__ import annotations
 import enum
 
 
+__all__ = [
+    "ModbusException",
+    "ModbusIOException",
+]
+
+
+class ModbusException(Exception):
+    """Base modbus exception."""
+
+    #: Category shown as "[category]" in front of the message, set by subclasses.
+    category: str = ""
+
+    def __init__(self, string: str = "") -> None:
+        """Initialize the exception.
+
+        :param string: The message to append to the error
+        """
+        if self.category:
+            string = f"[{self.category}] {string}"
+        self.string = string
+        super().__init__(string)
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"Modbus Error: {self.string}"
+
+    def isError(self) -> bool:
+        """Error"""
+        return True
+
+
+class ModbusIOException(ModbusException):
+    """Error resulting from data i/o."""
+
+    category = "Input/Output"
+
+    def __init__(
+        self,
+        string: str = "",
+        function_code: int | None = None,
+        *,
+        transaction_id: int = 0,
+        dev_id: int = 0,
+        used_len: int = 0,
+    ) -> None:
+        """Initialize the exception.
+
+        :param string: The message to append to the error
+        :param function_code: Optional function code associated with the error
+        :param transaction_id: Optional framing transaction id (e.g. MBAP TID)
+        :param dev_id: Optional framing device / unit id
+        """
+        self.fcode = (
+            0x80
+            if not function_code
+            else function_code + 0x80
+            if function_code < 0x80
+            else function_code
+        )
+        self.transaction_id = transaction_id
+        self.dev_id = dev_id
+        self.used_len = used_len
+        super().__init__(string)
+        self.message = self.string
+
+
 INTERNAL_ERROR = "Pymodbus internal error"
 MAX_TRANSACTION_ID = 65535
 

@@ -7,7 +7,7 @@ import socket
 from collections.abc import Callable
 from typing import Any
 
-from ..exceptions import ConnectionException
+from ..constants import ModbusException
 from ..logging import Log
 from ..pdu import FramerType, ModbusPdu
 from ..transport.transport import CommParams, CommType
@@ -256,7 +256,7 @@ class ModbusUdpClient(ModbusBaseSyncClient):
         """
         _ = addr
         if not self.socket:
-            raise ConnectionException(str(self))
+            raise ModbusException(str(self))
         if request:
             return self.socket.sendto(
                 request, (self.comm_params.host, self.comm_params.port)
@@ -269,7 +269,7 @@ class ModbusUdpClient(ModbusBaseSyncClient):
         :meta private:
         """
         if not self.socket:
-            raise ConnectionException(str(self))
+            raise ModbusException(str(self))
         if size is None:
             size = 4096
         data = self.socket.recvfrom(size)[0]

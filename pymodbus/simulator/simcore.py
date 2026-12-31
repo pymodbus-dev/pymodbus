@@ -9,7 +9,6 @@ import struct
 from collections.abc import Sequence
 
 from ..constants import ExcCodes
-from ..exceptions import NoSuchIdException, ParameterException
 from ..pdu import ModbusControlBlock
 from .simdevice import SimDevice
 from .simruntime import SimRuntime
@@ -26,6 +25,8 @@ class SimCore:
                     "devices= is not a SimDevice or list of SimDevice entry"
                 )
             devices = [devices]
+        if not devices:
+            raise TypeError("devices= must contain at least one SimDevice entry")
         self.devices: dict[int, SimRuntime] = {}
         for inx, device in enumerate(devices):
             if not isinstance(device, SimDevice):
@@ -35,37 +36,32 @@ class SimCore:
                     f"devices= device_id: {device.id} in multiple SimDevice entries"
                 )
             self.devices[device.id] = SimRuntime(device)
+        self.dev_ids = sorted(self.devices.keys())
 
-    def __get_device(self, device_id: int) -> SimRuntime:
-        """Return device object, device 0 serves ids not defined."""
-        if device_id in self.devices:
-            return self.devices[device_id]
-        if 0 in self.devices:
-            return self.devices[0]
-        if not device_id:
-            return next(iter(self.devices.values()))
-        raise NoSuchIdException(
-            f"device_id - {device_id} does not exist, or is out of range"
-        )
-
-    def device_ids(self) -> list[int]:
+    def get_device_ids(self, dev_id: int) -> list[int] | None:
         """Return list of device ids."""
-        dev_ids: list[int] = []
-        for dev_id in self.devices:
-            dev_ids.append(dev_id)
-        return dev_ids
+        if dev_id in self.dev_ids:
+            return [dev_id]
+        if not dev_id:
+            return self.dev_ids
+        if not self.dev_ids[0]:
+            return [self.dev_ids[0]]
+        return None
 
     def getMCB(self, device_id: int) -> ModbusControlBlock:
         """Get ModbusControlBlock assigned to device."""
-        return self.__get_device(device_id).mcb
+        return self.devices[device_id].mcb
 
     async def async_getValues(
         self, device_id: int, func_code: int, address: int, count: int = 1
     ) -> list[int] | list[bool] | ExcCodes:
         """Get `count` values from datastore."""
-        return await self.__get_device(device_id).async_getValues(
-            func_code, address, count
-        )
+        dev_ids = self.get_device_ids(device_id)
+        if not dev_ids or not len(dev_ids) == 1:
+            raise TypeError(
+                f"device_id {device_id} not defined or broadcast without dev_id 0 defined."
+            )
+        return await self.devices[dev_ids[0]].async_getValues(func_code, address, count)
 
     async def async_setValues(
         self,
@@ -78,9 +74,12 @@ class SimCore:
         try:
             struct.pack(f">{len(values)}H", *values)
         except struct.error as exc:
-            raise ParameterException(
-                f"values {values} are not all integers 0..65535"
-            ) from exc
-        return await self.__get_device(device_id).async_setValues(
+            raise TypeError(f"values {values} are not all integers 0..65535") from exc
+        dev_ids = self.get_device_ids(device_id)
+        if not dev_ids or not len(dev_ids) == 1:
+            raise TypeError(
+                f"device_id {device_id} not defined or broadcast without dev_id 0 defined."
+            )
+        return await self.devices[dev_ids[0]].async_setValues(
             func_code, address, values
         )

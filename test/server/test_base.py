@@ -7,7 +7,6 @@ import pytest
 
 from pymodbus import FramerType
 from pymodbus.datastore import ModbusDeviceContext, ModbusServerContext
-from pymodbus.exceptions import ParameterException
 from pymodbus.server import ModbusBaseServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.transport.transport import CommParams, CommType
@@ -158,7 +157,7 @@ class TestBaseServer:
         """Test serve_forever."""
         context = ModbusServerContext(devices=ModbusDeviceContext())
         context.simdevices = []
-        with pytest.raises(ParameterException):
+        with pytest.raises(TypeError):
             ModbusBaseServer(
                 CommParams(
                     comm_type=CommType.TCP,

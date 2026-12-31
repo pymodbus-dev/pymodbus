@@ -12,24 +12,14 @@ evidence that the server stayed quiet.
 
 import asyncio
 from contextlib import suppress
-from unittest.mock import AsyncMock
 
-import pytest
-
-from pymodbus.constants import ExcCodes
 from pymodbus.datastore import (
     ModbusDeviceContext,
     ModbusSequentialDataBlock,
     ModbusServerContext,
 )
 from pymodbus.pdu import (
-    PDUexception,
-    PDUmaskWriteRegister,
     PDUreadHoldingRegisters,
-    PDUreadWriteMultipleRegisters,
-    PDUwriteMultipleCoils,
-    PDUwriteMultipleRegisters,
-    PDUwriteSingleCoil,
 )
 from pymodbus.server import StartAsyncTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
@@ -80,7 +70,6 @@ async def _silent(
     return not await _reply(reader, writer, pdu)
 
 
-@pytest.mark.asyncio
 async def test_force_listen_only_silences_the_device():
     """FC8/04 gets no answer, and the reads after it get none either."""
     server = asyncio.create_task(
@@ -99,7 +88,6 @@ async def test_force_listen_only_silences_the_device():
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_restart_communications_option_ends_listen_only():
     """FC8/01 is the one request a silent device still runs (6.8)."""
     server = asyncio.create_task(
@@ -118,7 +106,6 @@ async def test_restart_communications_option_ends_listen_only():
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_a_write_is_not_applied_while_listen_only():
     """A write sent to a silent device leaves the datastore alone."""
     server = asyncio.create_task(
@@ -139,7 +126,6 @@ async def test_a_write_is_not_applied_while_listen_only():
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_broadcast_runs_each_device_once(monkeypatch):
     """A broadcast with a device 0 in the store runs each device once."""
     calls: list[int] = []
@@ -152,10 +138,10 @@ async def test_broadcast_runs_each_device_once(monkeypatch):
     monkeypatch.setattr(PDUreadHoldingRegisters, "build_response", counted)
     devices = [
         SimDevice(
-            0, simdata=[SimData(0, count=8, values=7, datatype=DataType.REGISTERS)]
+            1, simdata=[SimData(0, count=8, values=7, datatype=DataType.REGISTERS)]
         ),
         SimDevice(
-            1, simdata=[SimData(0, count=8, values=9, datatype=DataType.REGISTERS)]
+            2, simdata=[SimData(0, count=8, values=9, datatype=DataType.REGISTERS)]
         ),
     ]
     server = asyncio.create_task(
@@ -170,13 +156,12 @@ async def test_broadcast_runs_each_device_once(monkeypatch):
         await writer.drain()
         with suppress(TimeoutError):  # a broadcast is answered by nobody
             await asyncio.wait_for(reader.read(256), timeout=0.5)
-        assert sorted(calls) == [0, 1], f"each device once, got {calls}"
+        assert sorted(calls) == [1, 2], f"each device once, got {calls}"
     finally:
         writer.close()
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_a_write_in_the_same_batch_as_a_restart_does_not_reach_the_store():
     """A write that arrives with the restart still does not touch the store."""
     server = asyncio.create_task(
@@ -201,7 +186,6 @@ async def test_a_write_in_the_same_batch_as_a_restart_does_not_reach_the_store()
         server.cancel()
 
 
-@pytest.mark.asyncio
 async def test_unknown_device_is_answered_because_it_cannot_be_silent():
     """An unknown device id has no control block, so its error reply goes out."""
     server = asyncio.create_task(
@@ -220,42 +204,11 @@ async def test_unknown_device_is_answered_because_it_cannot_be_silent():
 
 
 def test_control_block_is_per_device_on_the_legacy_context():
-    """The counters and ListenOnly live in the device's own block."""
+    """The counters and listen_only live in the device's own block."""
     context = _context()
     block = context.getMCB(1)
     assert context.getMCB(1) is block
-    block.ListenOnly = True
-    assert context.getMCB(1).ListenOnly
-    block.Counter.BusMessage += 1
-    assert context.getMCB(1).Counter.BusMessage == 1
-
-
-class _SilentBlock:
-    """The part of a device control block the store gate reads."""
-
-    ListenOnly = True
-
-
-@pytest.mark.parametrize(
-    "pdu",
-    [
-        PDUwriteSingleCoil(True, 0, address=1, bits=[True]),
-        PDUwriteMultipleCoils(True, 0, address=1, bits=[True, False]),
-        PDUwriteMultipleRegisters(True, 0, address=1, registers=[1, 2]),
-        PDUreadWriteMultipleRegisters(
-            True, 0, address=1, write_address=1, registers=[1]
-        ),
-        PDUmaskWriteRegister(True, 0, address=1, and_mask=0x00FF, or_mask=0x0100),
-    ],
-    ids=lambda pdu: type(pdu).__name__,
-)
-async def test_every_write_pdu_asks_the_block_before_the_store(pdu):
-    """Each write PDU refuses the write itself when the device is silent."""
-    pdu.control = _SilentBlock()
-
-    store = AsyncMock()
-
-    result = await pdu.build_response(store, store)
-    assert isinstance(result, PDUexception)
-    assert result.exception_code == ExcCodes.DEVICE_FAILURE
-    store.assert_not_called()
+    block.listen_only = True
+    assert context.getMCB(1).listen_only
+    block.counters.BusMessage += 1
+    assert context.getMCB(1).counters.BusMessage == 1

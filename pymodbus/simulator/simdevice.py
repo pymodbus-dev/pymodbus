@@ -53,7 +53,20 @@ class SimDevice:
 
     #: Address/id of device
     #:
-    #: id=0 means all devices, except those specifically defined.
+    #: id=0 responds to all devices, except those specifically defined.
+    #: a request is responded to as follows:
+    #: if id=0 is defined:
+    #:
+    #:   request.dev_id dev_id > 0 and not defined is converted to request.dev_id=0
+    #:   request.dev_id == 0 is responded to with dev_id 0
+    #:   in other words the server responds nicely to all requests independent of dev_id, but do not handle broadcast.
+    #:
+    #: if id=0 is NOT defined:
+    #:
+    #:   request.dev_id > 0 and not defined is ignored with a log entry
+    #:   request.dev_id == 0 is responded to with all defined dev_id
+    #:   in other words the server only responds to defined dev_id, but do handle broadcast.
+    #:   REMARK: is the server parameter ignore_missing_devices == False, the server will abort
     id: int
 
     #: List of register blocks (shared registers)

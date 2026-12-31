@@ -11,7 +11,6 @@ import pytest
 import pymodbus.client as lib_client
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import (
-    ConnectionException,
     FramerType,
     ModbusControlBlock,
     ModbusException,
@@ -20,7 +19,6 @@ from pymodbus import (
 )
 from pymodbus.client import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
-from pymodbus.exceptions import ParameterException
 from pymodbus.pdu import pdu_data, pdu_diag, pdu_other
 from pymodbus.transport.transport import CommParams, CommType
 
@@ -30,6 +28,22 @@ BASE_PORT = 6500
 
 class TestMixin:
     """Test mixin for clients."""
+
+    @pytest.mark.parametrize(
+        ("word_order", "registers"),
+        [
+            ("big", (0xFFFF, 0xFFFE, 1, 2)),
+            ("little", (0xFFFE, 0xFFFF, 2, 1)),
+        ],
+    )
+    def test_convert_from_registers_several_values(self, word_order, registers):
+        """Test that value order and signs are kept when several values are converted."""
+        convert = ModbusClientMixin.convert_from_registers
+        datatype = ModbusClientMixin.DATATYPE.INT32
+        assert convert(registers, datatype, word_order) == [-2, 65538]
+        assert convert((), datatype, word_order) == []
+        with pytest.raises(OverflowError):
+            convert([0, 1, 2, 65536], datatype, word_order)
 
     @pytest.mark.parametrize(
         "arglist",
@@ -173,7 +187,7 @@ class TestMixin:
         requests[1].from_bytes(requests[1].to_bytes())
         requests[1].control = control
         asyncio.run(requests[1].build_response(None, None))
-        assert control.Delimiter == b"A"
+        assert control.delimiter == b"A"
 
     @pytest.mark.parametrize(("word_order"), ["big", "little", None])
     @pytest.mark.parametrize(
@@ -381,13 +395,13 @@ class TestMixin:
         assert result == value
 
     def test_client_mixin_convert_unsupported_encoding(self):
-        """Test an unknown string encoding raises ParameterException."""
+        """Test an unknown string encoding raises TypeError."""
         datatype = ModbusClientMixin.DATATYPE.STRING
-        with pytest.raises(ParameterException, match="no-such-encoding"):
+        with pytest.raises(TypeError, match="no-such-encoding"):
             ModbusClientMixin.convert_to_registers(
                 "abcd", datatype, string_encoding="no-such-encoding"
             )
-        with pytest.raises(ParameterException, match="no-such-encoding"):
+        with pytest.raises(TypeError, match="no-such-encoding"):
             ModbusClientMixin.convert_from_registers(
                 [0x6162, 0x6364], datatype, string_encoding="no-such-encoding"
             )
@@ -530,6 +544,22 @@ class TestMixin:
         with pytest.raises(TypeError, match=f"does not match {datatype.name}"):
             ModbusClientMixin.convert_to_registers(value, datatype)
 
+    @pytest.mark.parametrize("word_order", ["Little", "little-endian", "middle", None])
+    def test_client_mixin_convert_word_order_fail(self, word_order):
+        """Test an unknown word_order is rejected instead of treated as big."""
+        with pytest.raises(TypeError, match="word_order"):
+            ModbusClientMixin.convert_to_registers(
+                0x01020304,
+                ModbusClientMixin.DATATYPE.UINT32,
+                word_order=word_order,  # type: ignore[arg-type]
+            )
+        with pytest.raises(TypeError, match="word_order"):
+            ModbusClientMixin.convert_from_registers(
+                [0x0102, 0x0304],
+                ModbusClientMixin.DATATYPE.UINT32,
+                word_order=word_order,  # type: ignore[arg-type]
+            )
+
     def test_client_mixin_convert_datatype_fail(self):
         """Test convert fail."""
         with pytest.raises(TypeError):
@@ -668,7 +698,7 @@ class TestClientBase:
         client.connect = lambda: False
         client.transport = None
         pdu = pdu_data.PDUreadCoils(True, 1, address=1, count=1)
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.execute(False, pdu)
 
     async def test_client_modbusbaseclient(self):
@@ -749,9 +779,7 @@ class TestClientBase:
         client.ctx.loop = mock.Mock()
         client.ctx.callback_connected()
         client.ctx.callback_disconnected(None)
-        client = lib_client.AsyncModbusTcpClient(
-            "127.0.0.1", trace_connect=client.ctx.dummy_trace_connect
-        )
+        client = lib_client.AsyncModbusTcpClient("127.0.0.1")
         client.ctx.loop = mock.Mock()
         client.ctx.callback_connected()
         client.ctx.callback_disconnected(None)
@@ -911,7 +939,7 @@ class TestClientBase:
         """Test sync execute."""
         client = lib_client.ModbusTcpClient("127.0.0.1")
         client.connect = mock.Mock(return_value=False)  # type: ignore[method-assign]
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.execute(False, None)  # type: ignore[arg-type]
         client.transaction = mock.Mock()
         client.connect.return_value = True

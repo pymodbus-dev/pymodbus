@@ -71,13 +71,13 @@ async def test_counters_and_comm_event_log():
         for _ in range(2):
             rr = await client.diag_get_comm_event_counter(device_id=1)
             assert isinstance(rr, PDUgetCommEventCounter)
-            assert rr.count == 9
+            assert rr.count == 8
 
         rr = await client.diag_get_comm_event_log(device_id=1)
         assert isinstance(rr, PDUgetCommEventLog)
         assert rr.message_count == 12
-        assert rr.event_count == 10
-        assert rr.events == [0x40] * 10
+        assert rr.event_count == 8
+        assert rr.events == [0x40] * 8
 
         await client.diag_clear_counters(device_id=1)
         mcb = server.context.getMCB(1)
@@ -110,21 +110,21 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         assert mcb.counters.DEVICE_BUSY == 1
         assert mcb.counters.DeviceNAK == 1
         assert mcb.counters.BusExceptionError == 2
-        assert mcb.counters.Event == 2
-        assert len(mcb.events) == 2
+        assert not mcb.counters.Event
+        assert mcb.events == []
 
         await client.diag_force_listen_only(device_id=1)
         await asyncio.sleep(0.1)
         mcb = server.context.getMCB(1)
         assert mcb.counters.DeviceNoResponse == 1
-        assert mcb.counters.Event == 4
-        assert isinstance(mcb.events[0], EnteredListenModeEvent)
+        assert mcb.counters.Event == 2
+        assert isinstance(mcb.events[1], EnteredListenModeEvent)
 
         with pytest.raises(ModbusIOException):
             await client.read_holding_registers(0, device_id=1)
         mcb = server.context.getMCB(1)
         assert mcb.counters.DeviceNoResponse == 2
-        assert mcb.counters.Event == 4
+        assert mcb.counters.Event == 2
 
         # the device was in listen only mode, so the restart is not answered
         with pytest.raises(ModbusIOException):
@@ -133,7 +133,8 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         assert {name: count for name, count in mcb.counters if count} == {
             "DeviceNoResponse": 1
         }
-        assert mcb.counters.Event == 5
+        assert mcb.counters.Event == 1
+        assert len(mcb.events) == 3
         assert isinstance(mcb.events[0], CommunicationRestartEvent)
 
         assert not (
@@ -147,7 +148,7 @@ async def test_busy_nak_and_listen_only(monkeypatch):
             await client.diag_restart_communication(False, device_id=1)
         ).isError()
         mcb = server.context.getMCB(1)
-        assert mcb.counters.Event == 2
+        assert mcb.counters.Event == 1
         assert len(mcb.events) == 2
         assert isinstance(mcb.events[0], CommunicationRestartEvent)
     finally:
@@ -156,7 +157,7 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         task.cancel()
 
 
-@pytest.mark.parametrize(("toggle", "events"), [(False, 3), (True, 1)])
+@pytest.mark.parametrize(("toggle", "events"), [(False, 2), (True, 1)])
 async def test_restart_clears_counters(toggle, events):
     """A restart clears the counters, with and without clearing the event log."""
     server = ModbusTcpServer(context=_devices(), address=("127.0.0.1", PORT + 5))
@@ -173,7 +174,8 @@ async def test_restart_clears_counters(toggle, events):
 
         await client.diag_restart_communication(toggle, device_id=1)
         assert not any(count for _, count in mcb.counters)
-        assert mcb.counters.Event == events
+        assert mcb.counters.Event == 1
+        assert len(mcb.events) == events
     finally:
         client.close()
         await server.shutdown()
@@ -206,7 +208,7 @@ async def test_broadcast_and_undecoded_requests():
         assert mcb.counters.BusMessage == 2
         assert mcb.counters.DeviceMessage == 2
         assert mcb.counters.BusExceptionError == 1
-        assert mcb.counters.Event == 2
+        assert mcb.counters.Event == 1
 
         writer.write(_frame(7, UNKNOWN_FUNCTION, 3))
         await writer.drain()
@@ -223,7 +225,7 @@ async def test_broadcast_and_undecoded_requests():
         mcb = server.context.getMCB(1)
         assert mcb.counters.DeviceNoResponse == 3
         assert mcb.counters.BusExceptionError == 1
-        assert mcb.counters.Event == 4
+        assert mcb.counters.Event == 3
     finally:
         writer.close()
         await server.shutdown()

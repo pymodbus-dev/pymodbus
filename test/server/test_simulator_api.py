@@ -282,6 +282,38 @@ class TestSimulatorApi:
             assert json_response["register_rows"][0]["index"] == str(register)
             assert json_response["register_rows"][0]["value"] == str(value)
 
+    @pytest.mark.parametrize(
+        ("value", "result", "stored_value", "access"),
+        [
+            (-32769, "Register value out of range", "14661", "False"),
+            (65536, "Register value out of range", "14661", "False"),
+            (-7, "ok", "65529", "True"),
+            (-32768, "ok", "32768", "True"),
+            (65535, "ok", "65535", "True"),
+        ],
+    )
+    async def test_registers_json_set_value_range(
+        self, client, simulator, value, result, stored_value, access
+    ):
+        """Test the register value bounds on the /restapi/registers endpoint."""
+        url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"
+        data = {
+            "submit": "Set",
+            "register": 19,
+            "value": value,
+            "writeable": True,
+            "range_start": 19,
+            "range_stop": 19,
+        }
+
+        async with client.post(url, json=data) as resp:
+            assert resp.status == 200
+
+            json_response = await resp.json()
+            assert json_response["result"] == result
+            assert json_response["register_rows"][0]["value"] == stored_value
+            assert json_response["register_rows"][0]["access"] == access
+
     async def test_registers_json_set_invalid_value(self, client, simulator):
         """Test the /restapi/registers endpoint with an invalid set value request."""
         url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/registers"

@@ -375,7 +375,6 @@ class PDUreadDeviceInformation(ModbusPdu):
         self.conformity = 0x83  # I support everything right now
         self.next_object_id = 0x00
         self.more_follows = MoreData.NOTHING
-        self.space_left = 253 - 6
 
     def __str__(self) -> str:
         """Build representation of pdu."""
@@ -385,8 +384,7 @@ class PDUreadDeviceInformation(ModbusPdu):
             + f"information={self.information}, "
             + f"conformity={self.conformity}, "
             + f"next_object_id={self.next_object_id}, "
-            + f"more_follows={self.more_follows}, "
-            + f"space_left={self.space_left}"
+            + f"more_follows={self.more_follows}"
         )
 
     @classmethod
@@ -413,19 +411,22 @@ class PDUreadDeviceInformation(ModbusPdu):
         """Decode sub function code."""
         return int(data[2])
 
-    def _encode_object(self, object_id: int, data: str | bytes | ModbusPdu) -> bytes:
-        """Encode object."""
+    @staticmethod
+    def _encode_object(
+        object_id: int, data: str | bytes | ModbusPdu, space_left: int
+    ) -> tuple[bytes, int]:
+        """Encode object, return encoded object and remaining space."""
         if isinstance(data, str):
             data = data.encode()
         elif not isinstance(data, bytes):
             data = data.to_bytes()
         data_len = len(data)
-        self.space_left -= 2 + data_len
-        if self.space_left <= 0:
+        space_left -= 2 + data_len
+        if space_left < 0:
             raise _OutOfSpaceException(object_id)
         encoded_obj = struct.pack(">BB", object_id, data_len)
         encoded_obj += data
-        return encoded_obj
+        return encoded_obj, space_left
 
     def to_bytes(self) -> bytes:
         """Encode the message."""
@@ -439,22 +440,31 @@ class PDUreadDeviceInformation(ModbusPdu):
         )
         objects = b""
         number_of_objects = 0
+        space_left = 253 - 6
+        more_follows = MoreData.NOTHING
+        next_object_id = 0x00
         try:
             for object_id, data in iter(self.information.items()):
                 if isinstance(data, list):
                     for item in data:
-                        objects += self._encode_object(object_id, item)
+                        encoded_obj, space_left = self._encode_object(
+                            object_id, item, space_left
+                        )
+                        objects += encoded_obj
                         number_of_objects += 1
                 else:
-                    objects += self._encode_object(object_id, data)
+                    encoded_obj, space_left = self._encode_object(
+                        object_id, data, space_left
+                    )
+                    objects += encoded_obj
                     number_of_objects += 1
         except _OutOfSpaceException as exc:
-            self.next_object_id = exc.oid
-            self.more_follows = MoreData.KEEP_READING
+            next_object_id = exc.oid
+            more_follows = MoreData.KEEP_READING
+        self.more_follows = more_follows
+        self.next_object_id = next_object_id
 
-        packet += struct.pack(
-            ">BBB", self.more_follows, self.next_object_id, number_of_objects
-        )
+        packet += struct.pack(">BBB", more_follows, next_object_id, number_of_objects)
         packet += objects
         return packet
 

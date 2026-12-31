@@ -739,6 +739,23 @@ class TestDatastoreSimulator:
         assert value == expected
 
     @pytest.mark.parametrize(
+        ("celltype", "maximum"),
+        [
+            (CellType.INT16, 2**15 - 1),
+            (CellType.UINT16, 2**16 - 1),
+            (CellType.INT32, 2**31 - 1),
+            (CellType.UINT32, 2**32 - 1),
+            (CellType.INT64, 2**63 - 1),
+            (CellType.UINT64, 2**64 - 1),
+            (CellType.FLOAT32, 2.0**127 * (2 - 2.0**-23)),
+            (CellType.FLOAT64, 2.0**1023 * (2 - 2.0**-52)),
+        ],
+    )
+    def test_simulator_type_maximum(self, celltype, maximum):
+        """Test the largest number of each type."""
+        assert NUMBER_TYPES[celltype].maximum == maximum
+
+    @pytest.mark.parametrize(
         ("celltype", "registers"),
         [
             (CellType.INT16, [0x7FFF]),

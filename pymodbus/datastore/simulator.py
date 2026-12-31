@@ -71,7 +71,16 @@ class NumberType(NamedTuple):
     """Describe how a cell type that contains a number is stored."""
 
     struct_format: str
-    maximum: int | float
+    maximum_registers: int
+
+    @property
+    def maximum(self) -> int | float:
+        """Return the largest number, converted from the content of the registers."""
+        size = struct.calcsize(self.struct_format)
+        value: int | float = struct.unpack(
+            self.struct_format, self.maximum_registers.to_bytes(size, "big")
+        )[0]
+        return value
 
 
 NUMBER_TYPES: dict[CellType, NumberType] = {
@@ -82,8 +91,8 @@ NUMBER_TYPES: dict[CellType, NumberType] = {
     CellType.UINT32: NumberType(">I", 0xFFFFFFFF),
     CellType.INT64: NumberType(">q", 0x7FFFFFFFFFFFFFFF),
     CellType.UINT64: NumberType(">Q", 0xFFFFFFFFFFFFFFFF),
-    CellType.FLOAT32: NumberType(">f", float.fromhex("0x1.fffffep+127")),
-    CellType.FLOAT64: NumberType(">d", float.fromhex("0x1.fffffffffffffp+1023")),
+    CellType.FLOAT32: NumberType(">f", 0x7F7FFFFF),
+    CellType.FLOAT64: NumberType(">d", 0x7FEFFFFFFFFFFFFF),
 }
 
 

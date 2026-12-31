@@ -422,7 +422,7 @@ class DeviceInformationFactory:  # pylint: disable=too-few-public-methods
         DeviceInformation.REGULAR: lambda c, r, i: c.__gets(  # pylint: disable=protected-access
             r,
             list(range(i, 0x07))
-            if c.__get(r, i)[i]  # pylint: disable=protected-access
+            if i < 0x07 and c.__get(r, i)[i]  # pylint: disable=protected-access
             else list(range(0, 0x07)),
         ),
         DeviceInformation.EXTENDED: lambda c, r, i: c.__gets(  # pylint: disable=protected-access
@@ -684,7 +684,7 @@ class ModbusControlBlock:
         """Add a new event to the event log."""
         self.events.insert(0, event)
         self.events = self.events[0:64]  # chomp to 64 entries
-        self.counters.Event = len(self.events)
+        self.counters.Event += 1
 
     def getEvents(self) -> bytes:
         """Return an encoded collection of the event log."""

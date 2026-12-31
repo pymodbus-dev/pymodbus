@@ -313,6 +313,8 @@ class PDUreadFileRecord(ModbusPdu):
                 return f"Invalid byte count: {byte_count}"
             for count in range(3, byte_count + 3, 7):
                 decoded = struct.unpack(">BHHH", data[count : count + 7])
+                if decoded[0] != 0x06:
+                    return f"Invalid reference type: {decoded[0]}"
                 record = FileRecord(
                     file_number=decoded[1],
                     record_number=decoded[2],
@@ -395,6 +397,8 @@ class PDUwriteFileRecord(ModbusPdu):
             if count + 7 > byte_count:
                 return f"Invalid byte count: {byte_count}"
             decoded = struct.unpack(">BHHH", data[count + 3 : count + 10])
+            if decoded[0] != 0x06:
+                return f"Invalid reference type: {decoded[0]}"
             calc_length = decoded[3] * 2
             count += calc_length + 7
             if count > byte_count:

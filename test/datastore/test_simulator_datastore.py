@@ -8,7 +8,7 @@ import pytest
 
 from pymodbus import CellType, ExcCodes
 from pymodbus.datastore import ModbusServerContext, ModbusSimulatorContext
-from pymodbus.datastore.simulator import Cell, Label
+from pymodbus.datastore.simulator import NUMBER_TYPES, Cell, Label
 from pymodbus.pdu import PDUreadWriteMultipleRegisters
 
 
@@ -609,9 +609,19 @@ class TestDatastoreSimulator:
             (CellType.UINT16, None, None, 65534, (65535, 0, 1)),
             (CellType.UINT16, 50, None, 65534, (65535, 50, 51)),
             (CellType.UINT16, None, 75, 74, (75, 0, 1)),
+            (CellType.UINT16, None, 0, 65534, (65535, 0, 1)),
             (CellType.UINT32, None, None, 0xFFFFFFFE, (0xFFFFFFFF, 0, 1)),
+            (CellType.INT16, -50, 75, -51, (-50, -49, -48)),
+            (CellType.INT16, None, None, -2, (-1, 0, 1)),
+            (CellType.INT16, None, None, 32766, (32767, 0, 1)),
+            (CellType.INT16, None, 40000, 32766, (32767, 0, 1)),
+            (CellType.INT32, None, None, 0x7FFFFFFE, (0x7FFFFFFF, 0, 1)),
+            (CellType.INT64, None, None, 2**63 - 2, (2**63 - 1, 0, 1)),
+            (CellType.UINT64, None, None, 2**64 - 2, (2**64 - 1, 0, 1)),
             (CellType.FLOAT32, None, 75.5, 74.0, (75.0, 0.0, 1.0)),
             (CellType.FLOAT32, None, None, 74.0, (75.0, 76.0, 77.0)),
+            (CellType.FLOAT32, None, None, float("inf"), (0.0, 1.0, 2.0)),
+            (CellType.FLOAT64, None, None, float("inf"), (0.0, 1.0, 2.0)),
         ],
     )
     async def test_simulator_action_increment(
@@ -620,10 +630,9 @@ class TestDatastoreSimulator:
         """Test action increment."""
         exc_simulator = ModbusSimulatorContext(device, None)
         action = exc_simulator.action_name_to_id[Label.increment]
-        parameters = {
-            "minval": minval,
-            "maxval": maxval,
-        }
+        parameters = {"minval": minval}
+        if maxval is not None:
+            parameters["maxval"] = maxval
         exc_simulator.registers[30].type = celltype.value
         exc_simulator.registers[30].action = action
         exc_simulator.registers[30].action_parameters = parameters
@@ -658,6 +667,8 @@ class TestDatastoreSimulator:
         ("celltype", "minval", "maxval"),
         [
             (CellType.BITS, 50, 75),
+            (CellType.INT16, -75, -50),
+            (CellType.INT32, -70000, -50000),
             (CellType.UINT16, 50, 15075),
             (CellType.UINT32, 50, 63075),
             (CellType.FLOAT32, 27.0, 16100.5),
@@ -691,27 +702,113 @@ class TestDatastoreSimulator:
                 )
                 reg_value = sum(bit * 2**i for i, bit in enumerate(reg_bits))
                 regs = [reg_value]
-            if reg_count == 1:
-                new_value = regs[0]
-            else:
-                new_value = ModbusSimulatorContext.build_value_from_registers(
-                    regs, celltype
-                )
+            new_value = ModbusSimulatorContext.build_value_from_registers(
+                regs, celltype
+            )
             assert minval <= new_value <= maxval
 
-    async def test_simulator_action_random_default_maxval(self, device):
-        """Test that the default maximum fits in one register."""
+    @pytest.mark.parametrize(
+        ("celltype", "expected"),
+        [
+            (CellType.UINT16, 65535),
+            (CellType.INT16, 32767),
+            (CellType.INT32, 65535),
+            (CellType.FLOAT32, 65535.0),
+        ],
+    )
+    async def test_simulator_action_random_default_maxval(
+        self, device, celltype, expected
+    ):
+        """Test that the default maximum is legal for the type."""
         exc_simulator = ModbusSimulatorContext(device, None)
-        exc_simulator.registers[30].type = CellType.UINT16
+        exc_simulator.registers[30].type = celltype
         exc_simulator.registers[30].action = exc_simulator.action_name_to_id[
             Label.random
         ]
-        with mock.patch(
-            "pymodbus.datastore.simulator.random.randint",
-            side_effect=lambda _minval, maxval: maxval,
+        exc_simulator.registers[31].type = CellType.NEXT
+        exc_simulator.registers[31].action = 0
+        with mock.patch.multiple(
+            "pymodbus.datastore.simulator.random",
+            randint=lambda _minval, maxval: maxval,
+            uniform=lambda _minval, maxval: maxval,
         ):
-            regs = await exc_simulator.async_OLD_getValues(FX_READ_REG, 30, 1)
-        assert regs == [65535]
+            regs = await exc_simulator.async_OLD_getValues(
+                FX_READ_REG, 30, CellType.register_count(celltype)
+            )
+        value = ModbusSimulatorContext.build_value_from_registers(regs, celltype)
+        assert value == expected
+
+    @pytest.mark.parametrize(
+        ("celltype", "maximum"),
+        [
+            (CellType.INT16, 2**15 - 1),
+            (CellType.UINT16, 2**16 - 1),
+            (CellType.INT32, 2**31 - 1),
+            (CellType.UINT32, 2**32 - 1),
+            (CellType.INT64, 2**63 - 1),
+            (CellType.UINT64, 2**64 - 1),
+            (CellType.FLOAT32, 2.0**127 * (2 - 2.0**-23)),
+            (CellType.FLOAT64, 2.0**1023 * (2 - 2.0**-52)),
+        ],
+    )
+    def test_simulator_type_maximum(self, celltype, maximum):
+        """Test the largest number of each type."""
+        assert NUMBER_TYPES[celltype].maximum == maximum
+
+    @pytest.mark.parametrize(
+        ("celltype", "registers"),
+        [
+            (CellType.INT16, [0x7FFF]),
+            (CellType.FLOAT32, [0x7F7F, 0xFFFF]),
+            (CellType.FLOAT64, [0x7FEF, 0xFFFF, 0xFFFF, 0xFFFF]),
+        ],
+    )
+    def test_simulator_number_maximum(self, celltype, registers):
+        """Test that the maximum is the largest number of the type."""
+        maximum = NUMBER_TYPES[celltype].maximum
+        regs = ModbusSimulatorContext.build_registers_from_value(maximum, celltype)
+        assert regs == registers
+        value = ModbusSimulatorContext.build_value_from_registers(regs, celltype)
+        assert value == maximum
+
+    @pytest.mark.parametrize(
+        ("section", "value", "registers"),
+        [
+            ("int16", 5, [5]),
+            ("int16", -5, [0xFFFB]),
+            ("int16", -32768, [0x8000]),
+            ("uint16", 65535, [0xFFFF]),
+            ("int32", -5, [0xFFFF, 0xFFFB]),
+            ("uint32", 2**32 - 5, [0xFFFF, 0xFFFB]),
+            ("int64", -5, [0xFFFF, 0xFFFF, 0xFFFF, 0xFFFB]),
+            ("uint64", 2**64 - 5, [0xFFFF, 0xFFFF, 0xFFFF, 0xFFFB]),
+        ],
+    )
+    async def test_simulator_integer_sections(self, section, value, registers):
+        """Test that the integer sections store and show the value."""
+        count = len(registers)
+        config = {
+            "setup": {
+                "co size": 10,
+                "di size": 10,
+                "hr size": 10,
+                "ir size": 10,
+                "shared blocks": True,
+                "type exception": True,
+                "defaults": {"value": {section: 7}, "action": {}},
+            },
+            "invalid": [],
+            "write": [],
+            section: [[0, count - 1], {"addr": [4, 3 + count], "value": value}],
+            "repeat": [],
+        }
+        exc_simulator = ModbusSimulatorContext(config, None)
+        regs = await exc_simulator.async_OLD_getValues(FX_READ_REG, 0, count)
+        assert regs == [0] * (count - 1) + [7]
+        regs = await exc_simulator.async_OLD_getValues(FX_READ_REG, 4, count)
+        assert regs == registers
+        _, cell = exc_simulator.get_text_register(4)
+        assert (cell.type, cell.value) == (section, str(value))
 
     def test_simulator_label_try_get(self):
         """Test Label.try_get method."""
@@ -735,8 +832,12 @@ class TestDatastoreSimulator:
         [
             (CellType.INVALID, -1, False, False),
             (CellType.BITS, 1, True, False),
+            (CellType.INT16, 1, True, False),
             (CellType.UINT16, 1, True, False),
+            (CellType.INT32, 2, True, False),
             (CellType.UINT32, 2, True, False),
+            (CellType.INT64, 4, True, True),
+            (CellType.UINT64, 4, True, True),
             (CellType.FLOAT32, 2, False, False),
             (CellType.FLOAT64, 4, False, True),
             (CellType.STRING, -1, False, False),

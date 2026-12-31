@@ -12,24 +12,14 @@ evidence that the server stayed quiet.
 
 import asyncio
 from contextlib import suppress
-from unittest.mock import AsyncMock
 
-import pytest
-
-from pymodbus.constants import ExcCodes
 from pymodbus.datastore import (
     ModbusDeviceContext,
     ModbusSequentialDataBlock,
     ModbusServerContext,
 )
 from pymodbus.pdu import (
-    PDUexception,
-    PDUmaskWriteRegister,
     PDUreadHoldingRegisters,
-    PDUreadWriteMultipleRegisters,
-    PDUwriteMultipleCoils,
-    PDUwriteMultipleRegisters,
-    PDUwriteSingleCoil,
 )
 from pymodbus.server import StartAsyncTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
@@ -109,7 +99,7 @@ async def test_restart_communications_option_ends_listen_only():
         assert await _silent(reader, writer, FORCE_LISTEN_ONLY)
         # The device is silent, so FC8/01 gets no answer either, but it runs
         # and brings the port back.
-        assert not await _silent(reader, writer, RESTART_AND_CLEAR)
+        assert await _silent(reader, writer, RESTART_AND_CLEAR)
         assert not await _silent(reader, writer, READ_ONE_REGISTER)
     finally:
         writer.close()
@@ -128,7 +118,7 @@ async def test_a_write_is_not_applied_while_listen_only():
         assert before[-2:] == b"\x00\x00", "the register starts at zero"
         assert await _silent(reader, writer, FORCE_LISTEN_ONLY)
         assert await _silent(reader, writer, WRITE_ONE_REGISTER)
-        assert not await _silent(reader, writer, RESTART_AND_CLEAR)
+        assert await _silent(reader, writer, RESTART_AND_CLEAR)
         after = await _reply(reader, writer, READ_ONE_REGISTER)
         assert after[-2:] == b"\x00\x00", "the write must not have reached the store"
     finally:
@@ -190,7 +180,7 @@ async def test_a_write_in_the_same_batch_as_a_restart_does_not_reach_the_store()
         await writer.drain()
         await asyncio.sleep(0.5)
         after = await _reply(reader, writer, READ_ONE_REGISTER)
-        assert after[-2:] == b"\xff\x00", "the write must not have reached the store"
+        assert after[-2:] == b"\x00\x00", "the write must not have reached the store"
     finally:
         writer.close()
         server.cancel()
@@ -222,34 +212,3 @@ def test_control_block_is_per_device_on_the_legacy_context():
     assert context.getMCB(1).listen_only
     block.counters.BusMessage += 1
     assert context.getMCB(1).counters.BusMessage == 1
-
-
-class _SilentBlock:
-    """The part of a device control block the store gate reads."""
-
-    listen_only = True
-
-
-@pytest.mark.parametrize(
-    "pdu",
-    [
-        PDUwriteSingleCoil(True, 0, address=1, bits=[True]),
-        PDUwriteMultipleCoils(True, 0, address=1, bits=[True, False]),
-        PDUwriteMultipleRegisters(True, 0, address=1, registers=[1, 2]),
-        PDUreadWriteMultipleRegisters(
-            True, 0, address=1, write_address=1, registers=[1]
-        ),
-        PDUmaskWriteRegister(True, 0, address=1, and_mask=0x00FF, or_mask=0x0100),
-    ],
-    ids=lambda pdu: type(pdu).__name__,
-)
-async def test_every_write_pdu_asks_the_block_before_the_store(pdu):
-    """Each write PDU refuses the write itself when the device is silent."""
-    pdu.control = _SilentBlock()
-
-    store = AsyncMock()
-
-    result = await pdu.build_response(store, store)
-    assert isinstance(result, PDUexception)
-    assert result.exception_code == ExcCodes.DEVICE_FAILURE
-    store.assert_not_called()

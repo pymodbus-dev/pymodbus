@@ -94,6 +94,12 @@ class TestDevice:
         assert result[0x05] == "bashwork"
         assert result[0x06] == "pytest"
 
+        # an extended object id is not a regular object, restart at object 0
+        result = DeviceInformationFactory.get(
+            self.control, DeviceInformation.REGULAR, 0x80
+        )
+        assert sorted(result.keys()) == [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06]
+
     @pytest.mark.skip
     def test_device_identification_factory_lookup(self):  # pragma: no cover
         """Test device identification factory lookup."""
@@ -340,6 +346,13 @@ class TestDevice:
         self.control.clearEvents()
         assert self.control.events == []
         assert self.control.counters.Event == 1
+
+    def test_event_counter_continues_when_event_log_is_full(self):
+        """Test the event counter is not limited to the 64 events kept in the log."""
+        for _ in range(100):
+            self.control.addEvent(RemoteReceiveEvent())
+        assert len(self.control.events) == 64
+        assert self.control.counters.Event == 100
 
     def test_retrieving_control_events(self):
         """Test adding and removing a host."""

@@ -544,6 +544,22 @@ class TestMixin:
         with pytest.raises(TypeError, match=f"does not match {datatype.name}"):
             ModbusClientMixin.convert_to_registers(value, datatype)
 
+    @pytest.mark.parametrize("word_order", ["Little", "little-endian", "middle", None])
+    def test_client_mixin_convert_word_order_fail(self, word_order):
+        """Test an unknown word_order is rejected instead of treated as big."""
+        with pytest.raises(TypeError, match="word_order"):
+            ModbusClientMixin.convert_to_registers(
+                0x01020304,
+                ModbusClientMixin.DATATYPE.UINT32,
+                word_order=word_order,  # type: ignore[arg-type]
+            )
+        with pytest.raises(TypeError, match="word_order"):
+            ModbusClientMixin.convert_from_registers(
+                [0x0102, 0x0304],
+                ModbusClientMixin.DATATYPE.UINT32,
+                word_order=word_order,  # type: ignore[arg-type]
+            )
+
     def test_client_mixin_convert_datatype_fail(self):
         """Test convert fail."""
         with pytest.raises(TypeError):
@@ -763,9 +779,7 @@ class TestClientBase:
         client.ctx.loop = mock.Mock()
         client.ctx.callback_connected()
         client.ctx.callback_disconnected(None)
-        client = lib_client.AsyncModbusTcpClient(
-            "127.0.0.1", trace_connect=client.ctx.dummy_trace_connect
-        )
+        client = lib_client.AsyncModbusTcpClient("127.0.0.1")
         client.ctx.loop = mock.Mock()
         client.ctx.callback_connected()
         client.ctx.callback_disconnected(None)

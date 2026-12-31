@@ -925,10 +925,8 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         :param word_order: "big"/"little" order of words/registers
         :param string_encoding: The encoding with which to decode the bytearray, only used when data_type=DATATYPE.STRING
         :returns: scalar or array of "data_type"
-        :raises TypeError: when data_type is not DATATYPE
+        :raises TypeError: when data_type is not DATATYPE or word_order is not "big"/"little"
         :raises ModbusException: when size of registers is not a multiple of data_type
-        :raises TypeError: when word_order is not "big"/"little" or
-            the specified string encoding is not supported
         """
         if word_order not in ("big", "little"):
             raise TypeError(
@@ -975,9 +973,7 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         :param word_order: "big"/"little" order of words/registers
         :param string_encoding: The encoding with which to encode the bytearray, only used when data_type=DATATYPE.STRING
         :returns: List of registers, can be used directly in e.g. write_registers()
-        :raises TypeError: when there is a mismatch between data_type and value or data_type is not DATATYPE
-        :raises TypeError: when word_order is not "big"/"little" or
-            the specified string encoding is not supported
+        :raises TypeError: when data_type is not DATATYPE or word_order is not "big"/"little"
         """
         if word_order not in ("big", "little"):
             raise TypeError(

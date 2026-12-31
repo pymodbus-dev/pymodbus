@@ -124,12 +124,16 @@ async def test_busy_nak_and_listen_only(monkeypatch):
             await client.read_holding_registers(0, device_id=1)
         mcb = server.context.getMCB(1)
         assert mcb.counters.DeviceNoResponse == 2
-        assert mcb.counters.Event == 5
+        assert mcb.counters.Event == 4
 
-        await client.diag_restart_communication(False, device_id=1)
+        # the device was in listen only mode, so the restart is not answered
+        with pytest.raises(ModbusIOException):
+            await client.diag_restart_communication(False, device_id=1)
         mcb = server.context.getMCB(1)
-        assert {name: count for name, count in mcb.counters if count} == {}
-        assert mcb.counters.Event == 6
+        assert {name: count for name, count in mcb.counters if count} == {
+            "DeviceNoResponse": 1
+        }
+        assert mcb.counters.Event == 5
         assert isinstance(mcb.events[0], CommunicationRestartEvent)
 
         assert not (
@@ -202,7 +206,7 @@ async def test_broadcast_and_undecoded_requests():
         assert mcb.counters.BusMessage == 2
         assert mcb.counters.DeviceMessage == 2
         assert mcb.counters.BusExceptionError == 1
-        assert mcb.counters.Event == 1
+        assert mcb.counters.Event == 2
 
         writer.write(_frame(7, UNKNOWN_FUNCTION, 3))
         await writer.drain()
@@ -217,9 +221,9 @@ async def test_broadcast_and_undecoded_requests():
         await writer.drain()
         await asyncio.sleep(0.2)
         mcb = server.context.getMCB(1)
-        assert mcb.counters.DeviceNoResponse == 2
+        assert mcb.counters.DeviceNoResponse == 3
         assert mcb.counters.BusExceptionError == 1
-        assert mcb.counters.Event == 3
+        assert mcb.counters.Event == 4
     finally:
         writer.close()
         await server.shutdown()

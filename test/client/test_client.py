@@ -907,7 +907,9 @@ class TestClientBase:
         sslctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         assert sslctx.check_hostname
         with mock.patch.object(ssl.SSLSocket, "connect"):
-            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx, source_address=("127.0.0.1", 0))
+            client = lib_client.ModbusTlsClient(
+                "127.0.0.1", sslctx=sslctx, source_address=("127.0.0.1", 0)
+            )
             assert client.connect()
         assert isinstance(client.socket, ssl.SSLSocket)
         assert client.socket.server_hostname == "127.0.0.1"

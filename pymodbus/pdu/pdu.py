@@ -86,7 +86,6 @@ class ModbusPdu:  # pylint: disable=too-many-instance-attributes
         self.events: list[int]
         self.identifier: bytes
         self.records: list[FileRecord] | None
-        self.bad_reference: bool
         self.values: list[int]
         self.exception_code: int
 

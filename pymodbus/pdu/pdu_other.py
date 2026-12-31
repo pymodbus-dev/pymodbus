@@ -6,7 +6,7 @@ import struct
 from copy import deepcopy
 from typing import Any
 
-from ..constants import ExcCodes, ModbusStatus
+from ..constants import ModbusStatus
 from .device import DeviceInformationFactory
 from .pdu import DefinePDU, FileRecord, ModbusPdu, StoreGet, StoreSet
 
@@ -274,7 +274,6 @@ class PDUreadFileRecord(ModbusPdu):
         """Initialize."""
         super().__init__(*args, **kwargs)
         self.records: list[FileRecord] = deepcopy(records) if records else []
-        self.bad_reference = False
 
     def __str__(self) -> str:
         """Build representation of pdu."""
@@ -310,12 +309,12 @@ class PDUreadFileRecord(ModbusPdu):
         """Decode payload."""
         if self.is_request:
             self.records = []
-            self.bad_reference = False
             if (byte_count := int(data[2])) + 3 != len(data) or byte_count % 7:
                 return f"Invalid byte count: {byte_count}"
             for count in range(3, byte_count + 3, 7):
                 decoded = struct.unpack(">BHHH", data[count : count + 7])
-                self.bad_reference |= decoded[0] != 0x06
+                if decoded[0] != 0x06:
+                    return f"Invalid reference type: {decoded[0]}"
                 record = FileRecord(
                     file_number=decoded[1],
                     record_number=decoded[2],
@@ -340,8 +339,6 @@ class PDUreadFileRecord(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get bits from datastore."""
-        if self.bad_reference:
-            return self.respondExp(ExcCodes.ILLEGAL_ADDRESS)
         for record in self.records:
             record.record_data = b"SERVER DUMMY RECORD."
             record.record_length = len(record.record_data) // 2
@@ -364,7 +361,6 @@ class PDUwriteFileRecord(ModbusPdu):
         """Initialize."""
         super().__init__(*args, **kwargs)
         self.records: list[FileRecord] = records or []
-        self.bad_reference = False
 
     def __str__(self) -> str:
         """Build representation of pdu."""
@@ -394,7 +390,6 @@ class PDUwriteFileRecord(ModbusPdu):
     def from_bytes(self, data: bytes) -> str | None:
         """Decode payload."""
         self.records.clear()
-        self.bad_reference = False
         if (byte_count := int(data[2])) + 3 != len(data):
             return f"Invalid byte count: {byte_count}"
         count = 0
@@ -402,7 +397,8 @@ class PDUwriteFileRecord(ModbusPdu):
             if count + 7 > byte_count:
                 return f"Invalid byte count: {byte_count}"
             decoded = struct.unpack(">BHHH", data[count + 3 : count + 10])
-            self.bad_reference |= decoded[0] != 0x06
+            if decoded[0] != 0x06:
+                return f"Invalid reference type: {decoded[0]}"
             calc_length = decoded[3] * 2
             count += calc_length + 7
             if count > byte_count:
@@ -418,8 +414,6 @@ class PDUwriteFileRecord(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get bits from datastore."""
-        if self.bad_reference:
-            return self.respondExp(ExcCodes.ILLEGAL_ADDRESS)
         self.is_request = False
         return self
 

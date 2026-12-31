@@ -123,6 +123,7 @@ class ServerRequestHandler(TransactionManager):
         self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None
     ) -> None:
         """Handle request."""
+        request_dev_id = pdu.dev_id
         if (dev_list := self.server.context.get_device_ids(pdu.dev_id)) is None:
             if self.server.ignore_missing_devices:
                 Log.debug("ignoring request for unknown device id: {}", pdu.dev_id)
@@ -144,12 +145,12 @@ class ServerRequestHandler(TransactionManager):
                             traceback.format_exc(),
                         )
                 return
-            if (
-                response := await self.execute_pdu(pdu, cast(int, dev_list[0]))
-            ) is None:
+            # the datastore needs the id of the device that serves the request.
+            pdu.dev_id = cast(int, dev_list[0])
+            if (response := await self.execute_pdu(pdu, pdu.dev_id)) is None:
                 return
         response.transaction_id = pdu.transaction_id
-        response.dev_id = pdu.dev_id
+        response.dev_id = request_dev_id
         self.server_send(response, addr)
 
     async def execute_pdu(

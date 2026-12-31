@@ -334,6 +334,29 @@ class TestRequesthandler:
         for dev_id in (1, 2):
             assert await server.async_getValues(dev_id, 3, 5, 3) == [7, 8, 9]
 
+    async def test_rh_device_id_zero_served_by_first_device(self, requesthandler):
+        """Test device id 0 is answered by the first device without broadcast."""
+        requesthandler.server.context = SimCore(
+            [
+                SimDevice(1, SimData(0, datatype=DataType.REGISTERS, values=11)),
+                SimDevice(2, SimData(0, datatype=DataType.REGISTERS, values=22)),
+            ]
+        )
+        await requesthandler.handle_request(
+            PDUreadHoldingRegisters(True, 0, 5, address=0, count=1)
+        )
+        response = requesthandler.pdu_send.call_args.args[0]
+        assert response.registers == [11]
+        assert (response.dev_id, response.transaction_id) == (0, 5)
+        await requesthandler.handle_request(
+            PDUwriteSingleRegister(True, 0, 6, address=0, registers=[7])
+        )
+        response = requesthandler.pdu_send.call_args.args[0]
+        assert response.registers == [7]
+        assert (response.dev_id, response.transaction_id) == (0, 6)
+        assert await requesthandler.server.async_getValues(1, 3, 0) == [7]
+        assert await requesthandler.server.async_getValues(2, 3, 0) == [22]
+
     async def test_rh_broadcast_continues_after_failing_device(self):
         """Test a device that raises does not keep the broadcast from the others."""
 

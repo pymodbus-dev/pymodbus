@@ -133,7 +133,8 @@ async def test_busy_nak_and_listen_only(monkeypatch):
         assert {name: count for name, count in mcb.counters if count} == {
             "DeviceNoResponse": 1
         }
-        assert mcb.counters.Event == 5
+        assert mcb.counters.Event == 1
+        assert len(mcb.events) == 5
         assert isinstance(mcb.events[0], CommunicationRestartEvent)
 
         assert not (
@@ -147,7 +148,7 @@ async def test_busy_nak_and_listen_only(monkeypatch):
             await client.diag_restart_communication(False, device_id=1)
         ).isError()
         mcb = server.context.getMCB(1)
-        assert mcb.counters.Event == 2
+        assert mcb.counters.Event == 1
         assert len(mcb.events) == 2
         assert isinstance(mcb.events[0], CommunicationRestartEvent)
     finally:
@@ -173,7 +174,8 @@ async def test_restart_clears_counters(toggle, events):
 
         await client.diag_restart_communication(toggle, device_id=1)
         assert not any(count for _, count in mcb.counters)
-        assert mcb.counters.Event == events
+        assert mcb.counters.Event == 1
+        assert len(mcb.events) == events
     finally:
         client.close()
         await server.shutdown()

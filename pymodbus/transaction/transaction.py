@@ -224,7 +224,8 @@ class TransactionManager(ModbusProtocol):
         """Execute requests asynchronously.
 
         REMARK: this method is identical to sync_execute, apart from the lock, try/except,
-                the close after a cancel and the check for close() (pdu_send raises in
+                the close after a cancel, the check for close() (pdu_send raises in
+                sync_execute) and clearing sent_buffer (pdu_send overwrites it in
                 sync_execute). any changes in either method MUST be mirrored !!!
         """
         await self._connect_if_needed()
@@ -262,6 +263,8 @@ class TransactionManager(ModbusProtocol):
                     return response
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
+                    # A missing local echo will not arrive anymore.
+                    self.sent_buffer = b""
                 except asyncio.exceptions.CancelledError:
                     self.close()
                     raise

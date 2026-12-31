@@ -44,6 +44,8 @@ class PDUreadCoils(ModbusPdu):
             return f"Invalid count({self.count})"
         if self.is_request and not 0 <= self.address <= 65535:
             return f"Invalid address({self.address})"
+        if self.is_request and self.address + self.count > 65536:
+            return f"Invalid address({self.address}) + count({self.count})"
         return None
 
     def __str__(self) -> str:
@@ -258,6 +260,8 @@ class PDUreadHoldingRegisters(ModbusPdu):
             return f"Invalid count({self.count})"
         if self.is_request and not 0 <= self.address <= 65535:
             return f"Invalid address({self.address})"
+        if self.is_request and self.address + self.count > 65536:
+            return f"Invalid address({self.address}) + count({self.count})"
         if any(not 0 <= reg <= 65535 for reg in self.registers):
             return f"Invalid registers({self.registers})"
         return None
@@ -470,6 +474,8 @@ class PDUreadWriteMultipleRegisters(PDUreadHoldingRegisters):
                 return f"Invalid write count({x})"
             if not 0 <= self.write_address <= 65535:
                 return f"Invalid write_address({self.write_address})"
+            if self.write_address + x > 65536:
+                return f"Invalid write_address({self.write_address}) + count({x})"
         return None
 
     def __str__(self) -> str:

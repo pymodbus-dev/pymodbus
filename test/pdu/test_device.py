@@ -347,6 +347,13 @@ class TestDevice:
         assert self.control.events == []
         assert self.control.counters.Event == 1
 
+    def test_event_counter_continues_when_event_log_is_full(self):
+        """Test the event counter is not limited to the 64 events kept in the log."""
+        for _ in range(100):
+            self.control.addEvent(RemoteReceiveEvent())
+        assert len(self.control.events) == 64
+        assert self.control.counters.Event == 100
+
     def test_retrieving_control_events(self):
         """Test adding and removing a host."""
         assert self.control.events == []

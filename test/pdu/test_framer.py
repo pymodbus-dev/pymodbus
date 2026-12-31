@@ -46,14 +46,14 @@ class TestFramer:
         """Test FramerBase."""
         base = FramerBase(True, None)
         base.intern_decode(bytearray())
-        base.intern_encode(b"", 0)
+        base.intern_encode(bytearray(), 0)
 
     @pytest.mark.parametrize(("is_server"), [True, False])
     @pytest.mark.parametrize(("entry"), list(FramerType))
     def test_frame_1(self, test_framer):
         """Test FramerBase."""
         test_framer.intern_decode(bytearray())
-        test_framer.intern_encode(b"", 0)
+        test_framer.intern_encode(bytearray(), 0)
 
     @pytest.mark.parametrize(
         ("func", "test_compare", "expect"),

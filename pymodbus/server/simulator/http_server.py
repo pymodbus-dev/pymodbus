@@ -740,9 +740,9 @@ class ModbusSimulatorServer:
         register = int(register)
         if (value := params["value"]) not in {"", None}:
             value = int(value)
-            if not 0 <= value <= 65535:
+            if not -32768 <= value <= 65535:
                 return "Register value out of range", None
-            self.datastore_context.registers[register].value = value
+            self.datastore_context.registers[register].value = value & 0xFFFF
         if bool(params.get("writeable", False)):
             self.datastore_context.registers[register].access = True
         return None, None

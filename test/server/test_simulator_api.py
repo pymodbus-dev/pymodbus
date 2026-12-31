@@ -285,8 +285,10 @@ class TestSimulatorApi:
     @pytest.mark.parametrize(
         ("value", "result", "stored_value", "access"),
         [
-            (-1, "Register value out of range", "14661", "False"),
+            (-32769, "Register value out of range", "14661", "False"),
             (65536, "Register value out of range", "14661", "False"),
+            (-7, "ok", "65529", "True"),
+            (-32768, "ok", "32768", "True"),
             (65535, "ok", "65535", "True"),
         ],
     )

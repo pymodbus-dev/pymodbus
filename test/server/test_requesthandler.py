@@ -9,17 +9,18 @@ from pymodbus import (
     DataType,
     ExcCodes,
     FramerType,
+    ModbusException,
     SimData,
     SimDevice,
 )
+from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.pdu import (
-    FramerAscii,
     PDUexception,
     PDUreadHoldingRegisters,
     PDUreadWriteMultipleRegisters,
     PDUwriteSingleRegister,
 )
-from pymodbus.server import ModbusBaseServer
+from pymodbus.server import ModbusBaseServer, ModbusTcpServer
 from pymodbus.simulator.simcore import SimCore
 from pymodbus.transport.transport import CommParams, CommType
 
@@ -53,29 +54,6 @@ class TestRequesthandler:
 
     async def test_requesthandler(self, requesthandler):
         """Test __init__."""
-
-    @pytest.mark.parametrize(
-        ("device", "dev_id"),
-        [
-            (1, 1),  # defined device
-            (1, 2),  # another device on the same line
-            (0, 5),  # answered by device 0
-            (1, 0),  # broadcast without device 0
-        ],
-    )
-    async def test_rh_ascii_dev_id(self, requesthandler, device, dev_id):
-        """An ASCII frame is decoded and encoded for any device id."""
-        server = requesthandler.server
-        server.context = SimCore(
-            SimDevice(device, SimData(0, datatype=DataType.REGISTERS))
-        )
-        server.framer = FramerAscii
-        conn = server.callback_new_connection()
-        frame = conn.framer.intern_encode(bytes([dev_id, 3, 0, 0, 0, 1]), 0)
-        used_len, pdu = conn.framer.handleFrame(frame, 0, 0)
-        assert used_len == len(frame)
-        assert pdu.dev_id == dev_id
-        assert conn.framer.buildFrame(pdu).endswith(b"\r\n")
 
     async def test_rh_callback_data_undecodable_echoes_identity(self, requesthandler):
         """Undecodable FC exception must echo framing tid/dev_id (#2990)."""
@@ -426,3 +404,46 @@ class TestRequesthandler:
                 assert (response.dev_id, response.transaction_id) == (1, tid)
         assert calls == 1
         log_error.assert_called_once()
+
+    @pytest.mark.parametrize("ignore", [False, True])
+    @pytest.mark.parametrize("framer", list(FramerType))
+    @pytest.mark.parametrize(
+        ("device", "dev_id"),
+        [
+            (1, 2),  # another device on the same line
+            (0, 5),  # answered by device 0
+        ],
+    )
+    async def test_rh_server_dev_id(self, device, dev_id, framer, ignore):
+        """A request for any device id is handled and the connection survives."""
+        server = ModbusTcpServer(
+            SimDevice(device, SimData(0, values=7, datatype=DataType.REGISTERS)),
+            framer=framer,
+            address=("127.0.0.1", 0),
+            ignore_missing_devices=ignore,
+        )
+        await server.serve_forever(background=True)
+        client = AsyncModbusTcpClient(
+            "127.0.0.1",
+            port=server.transport.sockets[0].getsockname()[1],  # type: ignore[attr-defined]
+            framer=framer,
+            retries=0,
+            timeout=0.5,
+        )
+        await client.connect()
+        try:
+            if device and ignore:
+                with pytest.raises(ModbusException, match="No response"):
+                    await client.read_holding_registers(0, device_id=dev_id)
+            else:
+                response = await client.read_holding_registers(0, device_id=dev_id)
+                if device:
+                    assert response.exception_code == ExcCodes.GATEWAY_NO_RESPONSE
+                else:
+                    assert response.registers == [7]
+            assert client.connected
+            response = await client.read_holding_registers(0, device_id=device)
+            assert response.registers == [7]
+        finally:
+            client.close()
+            await server.shutdown()

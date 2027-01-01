@@ -297,6 +297,9 @@ class ModbusProtocol(asyncio.BaseProtocol):
             self.reconnect_task = asyncio.create_task(self.do_relisten())
             self.reconnect_task.set_name("transport relisten")
         elif not self.listener and self.comm_params.reconnect_delay:
+            if self.reconnect_task:
+                # Still waiting, since connect() was called directly.
+                self.reconnect_task.cancel()
             self.reconnect_task = asyncio.create_task(self.do_reconnect())
             self.reconnect_task.set_name("transport reconnect")
         self.callback_disconnected(exc)
@@ -508,9 +511,10 @@ class ModbusProtocol(asyncio.BaseProtocol):
                     2 * self.reconnect_delay_current,
                     self.comm_params.reconnect_delay_max,
                 )
+            self.reconnect_task = None
         except asyncio.CancelledError:
+            # The canceller owns reconnect_task, it might hold a new task.
             pass
-        self.reconnect_task = None
 
     # ----------------- #
     # The magic methods #

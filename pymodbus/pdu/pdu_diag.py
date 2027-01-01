@@ -431,6 +431,10 @@ class PDUreadDeviceInformation(ModbusPdu):
     def to_bytes(self) -> bytes:
         """Encode the message."""
         if self.is_request:
+            if not 0 <= self.read_code <= 255:
+                self.raiseExp(f"Invalid read_code({self.read_code})")
+            if not 0 <= self.object_id <= 255:
+                self.raiseExp(f"Invalid object_id({self.object_id})")
             packet = self.preamble() + struct.pack(
                 ">BBB", self.sub_function_code, self.read_code, self.object_id
             )

@@ -456,6 +456,8 @@ class PDUreadFifoQueue(ModbusPdu):
     def to_bytes(self) -> bytes:
         """Encode the message."""
         if self.is_request:
+            if not 0 <= self.address <= 65535:
+                self.raiseExp(f"Invalid address({self.address})")
             return self.preamble() + struct.pack(">H", self.address)
         length = len(self.values)
         packet = self.preamble() + struct.pack(">HH", 2 + length * 2, length)

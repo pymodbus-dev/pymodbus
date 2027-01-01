@@ -602,6 +602,21 @@ class TestPDUExtras:
         response = pdu_other.PDUreadFifoQueue(False, 0)
         assert response.calculatePduSize(False, b"\x01\x18\x00") == 0
 
+    @pytest.mark.parametrize("value", [-1, 65536])
+    def test_fifo_invalid_address(self, value):
+        """Test that a request with an invalid address raises ModbusException."""
+        request = pdu_other.PDUreadFifoQueue(True, 1, address=value)
+        with pytest.raises(ModbusException, match="Invalid address"):
+            request.to_bytes()
+
+    @pytest.mark.parametrize("name", ["read_code", "object_id"])
+    @pytest.mark.parametrize("value", [-1, 256])
+    def test_device_information_invalid_request(self, name, value):
+        """Test that a request with an invalid value raises ModbusException."""
+        request = pdu_diag.PDUreadDeviceInformation(True, 1, **{name: value})
+        with pytest.raises(ModbusException, match=f"Invalid {name}"):
+            request.to_bytes()
+
     def test_file_1(self):
         """Test file record length generation."""
         assert (

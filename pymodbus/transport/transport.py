@@ -410,6 +410,7 @@ class ModbusProtocol(asyncio.BaseProtocol):
             self.transport.close()
             self.transport = None  # type: ignore[assignment]
         self.recv_buffer = b""
+        self.sent_buffer = b""
         if self.is_listener:
             for _key, value in self.active_connections.items():
                 value.listener = None

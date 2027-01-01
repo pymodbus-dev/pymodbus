@@ -5,6 +5,8 @@ import json
 import pytest
 from aiohttp import ClientSession
 
+from pymodbus import AsyncModbusTcpClient, ModbusIOException
+from pymodbus.constants import ExcCodes
 from pymodbus.server import ModbusSimulatorServer
 from pymodbus.server.simulator import http_server
 
@@ -434,6 +436,118 @@ class TestSimulatorApi:
 
             json_response = await resp.json()
             assert json_response["result"] == "ok"
+
+    async def simulate(self, client, simulator, response_type, **kwargs):
+        """Activate simulation of responses."""
+        url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/calls"
+        data = {
+            "submit": "Simulate",
+            "response_type": response_type,
+            "response_delay": 0,
+            "response_error": 0,
+            "response_junk_datalen": 0,
+            "response_clear_after": 1,
+        }
+        async with client.post(url, json=data | kwargs) as resp:
+            assert (await resp.json())["simulation_action"] == "ACTIVE"
+
+    async def monitor(self, client, simulator, **kwargs):
+        """Activate monitoring of calls."""
+        url = f"http://{simulator.http_host}:{simulator.http_port}/api/calls"
+        params = {"submit": "Monitor", "function": -1} | kwargs
+        async with client.get(url, params=params) as resp:
+            assert resp.status == 200
+
+    @pytest.fixture
+    async def modbus_client(self, simulator):
+        """Fixture to provide a modbus client connected to the simulator."""
+        port = simulator.modbus_server.comm_params.source_address[1]
+        async with AsyncModbusTcpClient(
+            "127.0.0.1", port=port, timeout=0.5, retries=0
+        ) as modbus_client:
+            yield modbus_client
+
+    async def test_simulate_error(self, client, simulator, modbus_client):
+        """Test that error responses are sent, until cleared."""
+        await self.simulate(
+            client,
+            simulator,
+            http_server.RESPONSE_ERROR,
+            response_error=ExcCodes.DEVICE_BUSY,
+            response_clear_after=2,
+        )
+        for _ in range(2):
+            response = await modbus_client.read_holding_registers(16)
+            assert response.isError()
+            assert response.exception_code == ExcCodes.DEVICE_BUSY
+        response = await modbus_client.read_holding_registers(16)
+        assert response.registers == [3124]
+
+    @pytest.mark.parametrize(
+        "response_type", [http_server.RESPONSE_EMPTY, http_server.RESPONSE_JUNK]
+    )
+    async def test_simulate_no_valid_response(
+        self, client, simulator, modbus_client, response_type
+    ):
+        """Test that the client does not get a valid response, until cleared."""
+        await self.simulate(client, simulator, response_type, response_junk_datalen=5)
+        with pytest.raises(ModbusIOException):
+            await modbus_client.read_holding_registers(16)
+        response = await modbus_client.read_holding_registers(16)
+        assert response.registers == [3124]
+
+    async def test_simulate_junk_length(self, client, simulator):
+        """Test that junk replaces the response with the requested length."""
+        await self.simulate(
+            client, simulator, http_server.RESPONSE_JUNK, response_junk_datalen=50
+        )
+        assert simulator._trace_packet(False, b"request") == b"request"
+        assert len(simulator._trace_packet(True, b"response")) == 50
+        assert simulator._trace_packet(True, b"response") == b"response"
+
+    async def test_simulate_reset(self, client, simulator, modbus_client):
+        """Test that reset stops the simulation."""
+        await self.simulate(client, simulator, http_server.RESPONSE_ERROR)
+        url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/calls"
+        async with client.post(url, json={"submit": "Reset"}) as resp:
+            assert not (await resp.json())["simulation_action"]
+        response = await modbus_client.read_holding_registers(16)
+        assert response.registers == [3124]
+
+    async def test_error_codes(self, client, simulator):
+        """Test that the listed error codes have the correct names."""
+        url = f"http://{simulator.http_host}:{simulator.http_port}/restapi/calls"
+        async with client.post(url, json={"submit": "Reset"}) as resp:
+            errors = (await resp.json())["function_error"]
+        assert {entry["value"]: entry["text"] for entry in errors} == {
+            code.value: code.name for code in ExcCodes
+        }
+
+    async def test_monitor(self, client, simulator, modbus_client):
+        """Test that calls are listed when monitored."""
+        await modbus_client.read_holding_registers(16)
+        assert not simulator.call_list
+        await self.monitor(client, simulator)
+        await modbus_client.read_holding_registers(16, count=2)
+        await self.simulate(client, simulator, http_server.RESPONSE_ERROR)
+        await modbus_client.read_coils(1)
+        assert [(call.call, call.fc) for call in simulator.call_list] == [
+            (True, 3),
+            (False, 3),
+            (True, 1),
+            (False, 0x81),
+        ]
+        assert simulator.call_list[0].address == 16
+        assert simulator.call_list[0].count == 2
+
+    async def test_monitor_filter(self, client, simulator, modbus_client):
+        """Test that only calls matching the filter are listed."""
+        await self.monitor(client, simulator, function=3, range_start=17, range_stop=18)
+        for address in (16, 17, 18, 19):
+            await modbus_client.read_holding_registers(address)
+        await modbus_client.read_input_registers(17)
+        assert [call.address for call in simulator.call_list if call.call] == [17, 18]
+        assert len(simulator.call_list) == 4
 
     async def test_log_json_download(self, client, simulator):
         """

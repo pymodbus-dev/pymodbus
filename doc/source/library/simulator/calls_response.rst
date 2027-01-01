@@ -146,6 +146,11 @@
             },
             {
                 "value": 7,
+                "text": "NEGATIVE_ACKNOWLEDGE",
+                "selected": false
+            },
+            {
+                "value": 8,
                 "text": "MEMORY_PARITY_ERROR",
                 "selected": false
             },

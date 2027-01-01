@@ -563,7 +563,10 @@ class TestTransaction:
         return transact
 
     async def test_transaction_local_echo_lost(self, use_clc):
-        """Test that an echo is not used as response, after an echo was lost."""
+        """Test that an echo is not used as response, after an echo was lost.
+
+        Only the response to a write is identical to the echo of the request.
+        """
         first = PDUwriteSingleRegister(True, 1, address=1, registers=[1])
         second = PDUwriteSingleRegister(True, 1, address=1, registers=[2])
         echo = FramerRTU(False, None).buildFrame(second)

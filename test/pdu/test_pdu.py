@@ -647,11 +647,12 @@ class TestPdus:
                 assert isinstance(x.verify(), str)
             x.address = org_addr
             assert not x.verify()
-        org_count = x.count
-        for count in -1, x.MAX_COUNT + 1:
-            x.count = count
-            assert isinstance(x.verify(), str)
-        x.count = org_count
+        if hasattr(x, "count"):
+            org_count = x.count
+            for count in -1, x.MAX_COUNT + 1:
+                x.count = count
+                assert isinstance(x.verify(), str)
+            x.count = org_count
         assert not x.verify()
         assert not pdu.calculatePduSize(is_request, msg[:2])
         assert not pdu.calculatePduSize(is_request, msg[:-1])

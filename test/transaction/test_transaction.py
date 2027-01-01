@@ -1116,7 +1116,7 @@ class TestSyncTransaction:
 
         with (
             mock.patch(
-                "pymodbus.transaction.transaction.monotonic",
+                "pymodbus.transaction.transaction.perf_counter",
                 side_effect=[0.0, 0.02],
             ),
             pytest.raises(asyncio.exceptions.TimeoutError),

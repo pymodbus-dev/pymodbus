@@ -149,37 +149,50 @@ class TestInterRequestDelay:
         assert len(starts) == 3
         assert all(later - earlier >= 0.019 for earlier, later in pairwise(starts))
 
-    async def test_first_contact(self, transact, wire):
-        """An unseen ID inherits the broadcast time without starting a new wait."""
-        assert transact._remaining_delay(0) == 0.0
-        assert transact._remaining_delay(1) == 0.0
-        assert transact._last_device_end[1] == transact._last_broadcast_end
-        with mock.patch.object(transaction_module, "perf_counter", return_value=100.0):
-            await self.execute(transact, True)
+    @pytest.mark.parametrize("dev_id", [0, 1])
+    async def test_first_contact(self, transact, wire, dev_id):
+        """An empty history never delays the first send, even at clock zero."""
+        with mock.patch.object(transaction_module, "perf_counter", return_value=0.0):
+            assert transact._remaining_delay(dev_id) == 0.0
+            await self.execute(transact, True, dev_id)
             wire.assert_called_once()
-            assert transact._last_device_end == {1: 100.0}
             assert transact._remaining_delay(1) == pytest.approx(0.02)
-            assert transact._remaining_delay(2) == 0.0
+            assert transact._remaining_delay(2) == (0.0 if dev_id else 0.02)
+            assert 0 not in transact._last_device_end
+
+    async def test_broadcast_spacing(self, transact, wire):
+        """A broadcast waits for a unicast and delays first contact with another ID."""
+        starts = []
+        wire.side_effect = lambda *_args, **_kwargs: starts.append(perf_counter())
+        for dev_id in (1, 0, 2):
+            await self.execute(transact, True, dev_id)
+        assert len(starts) == 3
+        assert all(later - earlier >= 0.019 for earlier, later in pairwise(starts))
 
     async def test_device_intervals_and_broadcasts(self, transact):
         """Other devices retain independent deadlines; broadcasts affect all."""
         with mock.patch.object(transaction_module, "perf_counter", return_value=100.0):
-            transact._record_request_end(1)
+            await self.execute(transact, True, 1)
             assert transact._remaining_delay(1) == pytest.approx(0.02)
             assert transact._remaining_delay(2) == 0.0
             assert transact._remaining_delay(0) == pytest.approx(0.02)
         with mock.patch.object(transaction_module, "perf_counter", return_value=100.01):
-            transact._record_request_end(2)
+            await self.execute(transact, True, 2)
             assert transact._remaining_delay(1) == pytest.approx(0.01)
             assert transact._remaining_delay(2) == pytest.approx(0.02)
-            transact._record_request_end(0)
+            assert transact._remaining_delay(0) == pytest.approx(0.02)
+        with mock.patch.object(transaction_module, "perf_counter", return_value=100.04):
+            await self.execute(transact, True, 0)
+            assert (
+                transact._last_device_end[1] == transact._last_device_end[2] == 100.04
+            )
             assert transact._remaining_delay(1) == pytest.approx(0.02)
             assert transact._remaining_delay(3) == pytest.approx(0.02)
-            assert transact._last_device_end[3] == 100.01
+            assert transact._remaining_delay(255) == pytest.approx(0.02)
 
         assert 0 not in transact._last_device_end
-        with mock.patch.object(transaction_module, "perf_counter", return_value=100.03):
-            assert transact._remaining_delay(3) == pytest.approx(0.0)
+        with mock.patch.object(transaction_module, "perf_counter", return_value=100.07):
+            assert transact._remaining_delay(3) == 0.0
 
     @pytest.mark.parametrize("transact", [False], indirect=True)
     async def test_other_device_during_delay(self, transact, wire):

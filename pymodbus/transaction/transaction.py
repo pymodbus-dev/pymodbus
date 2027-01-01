@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
-from math import inf
+from collections.abc import Callable, Iterable
+from functools import cached_property
 from threading import RLock
-from time import monotonic, perf_counter, sleep
+from time import perf_counter, sleep
 from typing import Any
 
 from ..constants import ExcCodes, ModbusException, ModbusIOException
 from ..logging import Log
 from ..pdu import FramerBase, ModbusPdu, PDUexception
 from ..transport.transport import CommParams, CommType, ModbusProtocol
+
+
+# A broadcast also reaches devices the client has not yet addressed individually.
+_BROADCAST_DEVICES = range(1, 256)
 
 
 class TransactionManager(ModbusProtocol):
@@ -51,8 +55,6 @@ class TransactionManager(ModbusProtocol):
         self.max_buffer_size = framer.MAX_SIZE
         self.framer = framer
         self.retries = retries
-        self._last_device_end: dict[int, float] = {}
-        self._last_broadcast_end = -inf  # No broadcast yet.
         self.next_tid: int = 0
         self.request_dev_id: int = 0
         self.request_transaction_id: int = 0
@@ -110,7 +112,7 @@ class TransactionManager(ModbusProtocol):
     def sync_get_response(self, dev_id: int, tid: int) -> ModbusPdu:
         """Receive until PDU is correct or timeout."""
         databuffer = b""
-        deadline = monotonic() + self.comm_params.timeout_connect
+        deadline = perf_counter() + self.comm_params.timeout_connect
         while True:
             if not (data := self.sync_client.recv(None)):
                 raise asyncio.exceptions.TimeoutError()
@@ -141,7 +143,7 @@ class TransactionManager(ModbusProtocol):
             databuffer = databuffer[used_len:]
             if pdu:
                 return pdu
-            if monotonic() >= deadline:
+            if perf_counter() >= deadline:
                 raise asyncio.exceptions.TimeoutError()
 
     @staticmethod
@@ -161,36 +163,31 @@ class TransactionManager(ModbusProtocol):
         self.count_until_disconnect += max_count - self.max_until_disconnect
         self.max_until_disconnect = max_count
 
+    @cached_property
+    def _last_device_end(self) -> dict[int, float]:
+        """Allocate timing history only for clients that enable request spacing."""
+        return {}
+
     def _remaining_delay(self, dev_id: int) -> float:
         """Return the remaining idle time for this device or for a broadcast."""
-        if not self.comm_params.inter_request_delay:
+        if not self.comm_params.inter_request_delay or not self._last_device_end:
             return 0.0
-        # Register a new ID with the most recent broadcast time.
         if dev_id:
-            last_end = self._last_device_end.setdefault(
-                dev_id, self._last_broadcast_end
-            )
+            if dev_id not in self._last_device_end:
+                return 0.0
+            last_end = self._last_device_end[dev_id]
         else:
-            last_end = max(
-                self._last_device_end.values(), default=self._last_broadcast_end
-            )
+            last_end = max(self._last_device_end.values())
         return max(
             0.0, self.comm_params.inter_request_delay - (perf_counter() - last_end)
         )
 
-    async def _wait_for_device(self, dev_id: int) -> None:
-        """Recheck the interval if a broadcast extended it during the wait."""
-        while delay := self._remaining_delay(dev_id):
-            await asyncio.sleep(delay)
-
-    def _record_request_end(self, dev_id: int) -> None:
-        """Record the completion time, superseding all devices on a broadcast."""
+    def _record_request_end(self, devices: Iterable[int]) -> None:
+        """Record the same completion time for all recipients."""
         if self.comm_params.inter_request_delay:
-            if dev_id:
-                self._last_device_end[dev_id] = perf_counter()
-            else:
-                self._last_device_end.clear()
-                self._last_broadcast_end = perf_counter()
+            end = perf_counter()
+            for dev_id in devices:
+                self._last_device_end[dev_id] = end
 
     def _no_response(self, request: ModbusPdu) -> ModbusIOException:
         """Count a request that got no response, and build the exception to raise."""
@@ -216,6 +213,7 @@ class TransactionManager(ModbusProtocol):
             raise ModbusException(
                 "Client cannot connect (automatic retry continuing) !!"
             )
+        devices = (request.dev_id,) if request.dev_id else _BROADCAST_DEVICES
         if delay := self._remaining_delay(request.dev_id):
             sleep(delay)
         with self._sync_lock:
@@ -224,7 +222,7 @@ class TransactionManager(ModbusProtocol):
             while count_retries <= self.retries:
                 self.pdu_send(request)
                 if no_response_expected:
-                    self._record_request_end(request.dev_id)
+                    self._record_request_end(devices)
                     return None  # type: ignore[return-value]
                 try:
                     response = self.sync_get_response(
@@ -245,7 +243,7 @@ class TransactionManager(ModbusProtocol):
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
                 finally:
-                    self._record_request_end(request.dev_id)
+                    self._record_request_end(devices)
             raise self._no_response(request)
 
     async def _connect_if_needed(self) -> None:
@@ -267,7 +265,9 @@ class TransactionManager(ModbusProtocol):
                 sync_execute). any changes in either method MUST be mirrored !!!
         """
         await self._connect_if_needed()
-        await self._wait_for_device(request.dev_id)
+        devices = (request.dev_id,) if request.dev_id else _BROADCAST_DEVICES
+        while delay := self._remaining_delay(request.dev_id):
+            await asyncio.sleep(delay)
         async with self._lock:
             request.transaction_id = self.getNextTID()
             count_retries = 0
@@ -278,7 +278,7 @@ class TransactionManager(ModbusProtocol):
                 self.response_future = asyncio.Future()
                 self.pdu_send(request)
                 if no_response_expected:
-                    self._record_request_end(request.dev_id)
+                    self._record_request_end(devices)
                     return None  # type: ignore[return-value]
                 try:
                     response: ModbusPdu = await asyncio.wait_for(
@@ -308,7 +308,7 @@ class TransactionManager(ModbusProtocol):
                     self.close()
                     raise
                 finally:
-                    self._record_request_end(request.dev_id)
+                    self._record_request_end(devices)
             raise self._no_response(request)
 
     def pdu_send(self, pdu: ModbusPdu, addr: tuple[Any, ...] | None = None) -> None:

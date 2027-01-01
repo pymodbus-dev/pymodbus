@@ -684,7 +684,7 @@ class ModbusControlBlock:
         """Add a new event to the event log."""
         self.events.insert(0, event)
         self.events = self.events[0:64]  # chomp to 64 entries
-        self.counters.Event = len(self.events)
+        self.counters.Event += 1
 
     def getEvents(self) -> bytes:
         """Return an encoded collection of the event log."""

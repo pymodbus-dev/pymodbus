@@ -89,6 +89,24 @@ class TestTransportReconnect:
         assert not client.reconnect_task
         client.close()
 
+    async def test_close_after_connection_lost_twice(self, client):
+        """Test close() also stops the reconnect from the first lost connection."""
+        client.call_create = mock.AsyncMock(return_value=(mock.Mock(), mock.Mock()))
+        client.connection_made(mock.Mock())
+        client.connection_lost(RuntimeError("Connection lost"))
+        first_task = client.reconnect_task
+        await asyncio.sleep(0)
+        client.connection_made(mock.Mock())
+        client.connection_lost(RuntimeError("Connection lost"))
+        second_task = client.reconnect_task
+        await asyncio.sleep(0)
+        assert first_task.done()
+        assert client.reconnect_task is second_task
+        client.close()
+        await asyncio.sleep(client.comm_params.reconnect_delay * 1.8)
+        assert not client.call_create.called
+        assert not client.transport
+
     @pytest.mark.parametrize(
         ("use_comm_type", "use_host"),
         [

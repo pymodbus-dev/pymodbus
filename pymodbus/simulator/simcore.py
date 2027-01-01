@@ -25,6 +25,8 @@ class SimCore:
                     "devices= is not a SimDevice or list of SimDevice entry"
                 )
             devices = [devices]
+        if not devices:
+            raise TypeError("devices= must contain at least one SimDevice entry")
         self.devices: dict[int, SimRuntime] = {}
         for inx, device in enumerate(devices):
             if not isinstance(device, SimDevice):

@@ -172,7 +172,10 @@ class ServerRequestHandler(TransactionManager):
             return None
         control.counters.BusMessage += 1
         control.counters.DeviceMessage += 1
-        if not isinstance(
+        response = await pdu.build_response(
+            self.server.context.async_getValues, self.server.context.async_setValues
+        )
+        if not isinstance(response, PDUexception) and not isinstance(
             pdu,
             (
                 PDUclearCounters,
@@ -181,9 +184,6 @@ class ServerRequestHandler(TransactionManager):
             ),
         ):
             control.addEvent(RemoteSendEvent())
-        response = await pdu.build_response(
-            self.server.context.async_getValues, self.server.context.async_setValues
-        )
         if broadcast or was_silent or isinstance(pdu, PDUforceListenOnlyMode):
             control.counters.DeviceNoResponse += 1
             return None

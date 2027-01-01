@@ -397,6 +397,39 @@ class TestPDUExtras:
         assert handle.information[0x02] == TEST_VERSION
         assert handle.information[0x81] == [b"Test", b"Repeated", b"Another"]
 
+    def test_diag_device_information_exact_fit_and_reencode(self):
+        """Test an object that exactly fills the response is included.
+
+        Encoding the same response again must give the same bytes.
+        """
+        handle = pdu_diag.PDUreadDeviceInformation(
+            False,
+            1,
+            read_code=DeviceInformation.BASIC,
+            information={0x00: b"A" * 245, 0x01: "Product"},
+        )
+        result = handle.to_bytes()
+        assert result[5] == 0xFF  # more follows
+        assert result[6] == 0x01  # next object id
+        assert result[7] == 1  # number of objects
+        assert result[8:] == b"\x00\xf5" + b"A" * 245
+        assert handle.more_follows == 0xFF
+        assert handle.next_object_id == 0x01
+        assert not hasattr(handle, "space_left")
+        assert handle.to_bytes() == result
+        handle = pdu_diag.PDUreadDeviceInformation(
+            False,
+            1,
+            read_code=DeviceInformation.BASIC,
+            information={0x00: b"A" * 245},
+        )
+        result = handle.to_bytes()
+        assert result[5] == 0x00  # nothing more follows
+        assert result[7] == 1
+        assert handle.more_follows == 0x00
+        assert handle.next_object_id == 0x00
+        assert handle.to_bytes() == result
+
     async def test_diag_5(self):
         """Test basic bit message encoding/decoding."""
         handle = pdu_diag.PDUreadDeviceInformation(True, 0)
@@ -569,6 +602,21 @@ class TestPDUExtras:
         response = pdu_other.PDUreadFifoQueue(False, 0)
         assert response.calculatePduSize(False, b"\x01\x18\x00") == 0
 
+    @pytest.mark.parametrize("value", [-1, 65536])
+    def test_fifo_invalid_address(self, value):
+        """Test that a request with an invalid address raises ModbusException."""
+        request = pdu_other.PDUreadFifoQueue(True, 1, address=value)
+        with pytest.raises(ModbusException, match="Invalid address"):
+            request.to_bytes()
+
+    @pytest.mark.parametrize("name", ["read_code", "object_id"])
+    @pytest.mark.parametrize("value", [-1, 256])
+    def test_device_information_invalid_request(self, name, value):
+        """Test that a request with an invalid value raises ModbusException."""
+        request = pdu_diag.PDUreadDeviceInformation(True, 1, **{name: value})
+        with pytest.raises(ModbusException, match=f"Invalid {name}"):
+            request.to_bytes()
+
     def test_file_1(self):
         """Test file record length generation."""
         assert (
@@ -678,6 +726,34 @@ class TestPDUExtras:
         assert pdu_class
         pdu = pdu_class(server, 1)
         assert pdu.from_bytes(frame)
+
+    @pytest.mark.parametrize(
+        ("pdu_class", "frame"),
+        [
+            (
+                pdu_other.PDUreadFileRecord,
+                b"\x01\x14\x07\x05\x00\x04\x00\x01\x00\x02",
+            ),
+            (  # only the second record is wrong
+                pdu_other.PDUreadFileRecord,
+                b"\x01\x14\x0e\x06\x00\x04\x00\x01\x00\x02\x07\x00\x03\x00\x09\x00\x02",
+            ),
+            (
+                pdu_other.PDUwriteFileRecord,
+                b"\x01\x15\x09\x05\x00\x04\x00\x07\x00\x01\x06\xaf",
+            ),
+            (  # only the second record is wrong
+                pdu_other.PDUwriteFileRecord,
+                b"\x01\x15\x12\x06\x00\x04\x00\x07\x00\x01\x06\xaf"
+                b"\x07\x00\x03\x00\x09\x00\x01\x12\x34",
+            ),
+        ],
+    )
+    def test_file_reference_type(self, pdu_class, frame):
+        """Test a file record request with a reference type other than 6 is rejected."""
+        text = pdu_class(True, 1).from_bytes(frame)
+        assert text
+        assert "reference type" in text
 
     def test_file_10(self):
         """Test file record."""

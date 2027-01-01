@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import math
 import struct
 from dataclasses import dataclass
-from typing import TypeAlias, cast
+from typing import TypeAlias
 
 from .simutils import DataType, SimUtils
 
@@ -65,7 +64,8 @@ class SimData:
         SimData(
             address=0,
             count=1000,
-            datatype=DataType.INVALID
+            datatype=DataType.REGISTERS,
+            invalid=True
         )
 
     Defines a range of registers (addresses) 0..999 each marked as invalid.
@@ -96,15 +96,41 @@ class SimData:
 
     Each SimData defines 16 BITS (coils), with value True.
 
-    Value are stored in registers (16bit is 1 register).
+    .. code-block:: python
+
+        SimData(
+            address=100,
+            count=16,
+            values=15,
+            datatype=DataType.INVALID
+        )
+
+    Is shorthand for (and silently converted in SimData):
+
+    .. code-block:: python
+
+        SimData(
+            address=100,
+            count=16,
+            values=15,
+            datatype=DataType.REGISTERS,
+            invalid=True
+        )
+
 
     In shared mode (coil and discrete inputs requests):
-        - address refers to the register, containing individual bits,
+        - address refers to the register, with use_bit_addressing=False on the device
           Individual bits within the register cannot be addressed,
           unless "use_bit_addressing" is set on the device.
+        - address refers to the bit, with use_bit_addressing=True on the device
+          register address is calculated as address / 16
+          so address=20 refers to register 1, bit 5
+          Individual bits within the register can be addressed,
 
     In non-shared mode (coil and discrete inputs requests)
         - address refers to the bit.
+
+    shared / non-shared mode is defined in SimDevice, SimData is identical in both modes.
     """
 
     #: Address of first register, starting with 0 (identical to the requests)
@@ -126,142 +152,75 @@ class SimData:
 
     #: Value/Values of datatype,
     #: will automatically be converted to registers, according to datatype.
-    values: SimValueType = 0
+    values: SimValueType | None = None
 
     #: Used to check access and convert value to/from registers or mark as invalid.
-    datatype: DataType = DataType.INVALID
+    datatype: DataType = DataType.REGISTERS
 
     #: String encoding
-    #:
     #: Used to convert a SimData(DataType.STRING) to registers.
     string_encoding: str = "utf-8"
 
-    #: Mark register(s) as readonly.
-    #:
-    #: ..tip:: not supported for coils in non-shared mode, they can always be written.
+    #: Mark address(es) as readonly.
     readonly: bool = False
 
-    def __check_simple(self) -> None:
-        """Check simple parameters."""
+    #: Mark address(es) as invalid.
+    invalid: bool = False
+
+    def __check_values(self) -> None:
+        """Check all parameters."""
+        x_datatype, x_struct, _x_len = SimUtils.DATATYPE_STRUCT[self.datatype]
+        if self.values is None:
+            self.values = {
+                int: 0,
+                bool: False,
+                float: 0.0,
+                str: "XX",
+            }[x_datatype]
+
+        x_values = self.values if isinstance(self.values, list) else [self.values]
+        if self.datatype == DataType.BITS:
+            x_datatype = bool if isinstance(x_values[0], bool) else int
+        for x_value in x_values:
+            if self.datatype == DataType.BITS:
+                if x_datatype == int:
+                    if not isinstance(x_value, int) or isinstance(x_value, bool):
+                        raise TypeError(f"values= {x_value} int and bool cannot be mixed")
+                    if not 0 <= x_value <= 65535:
+                        raise TypeError(f"values wrong: 0 <= {x_value} <= 65535")
+                    continue
+                if not isinstance(x_value, bool):
+                    raise TypeError(f"values= {x_value} int and bool cannot be mixed")
+                continue
+            if not isinstance(x_value, x_datatype):
+                raise TypeError(f"values= {x_value} is not {x_datatype!s}")
+            if self.datatype == DataType.STRING:
+                if not x_value:
+                    raise TypeError("values= cannot contain empty string")
+                continue
+            try:
+                struct.pack(x_struct, x_value)
+            except (struct.error, OverflowError) as exc:
+                raise TypeError(
+                    f"values= {x_value} too big for {x_datatype!s}"
+                ) from exc
+
+
+    def __post_init__(self) -> None:
+        """Define a group of registers."""
         if not isinstance(self.address, int) or not 0 <= self.address <= 65535:
             raise TypeError("0 <= address < 65535")
         if not isinstance(self.count, int) or not 1 <= self.count <= 65536:
             raise TypeError("1 <= count < 65536")
         if not isinstance(self.datatype, DataType):
             raise TypeError("datatype= must by a DataType")
-        if self.values and self.datatype == DataType.INVALID:
-            raise TypeError("values= cannot be used with invalid=True")
+        if self.datatype == DataType.INVALID:
+            self.datatype = DataType.REGISTERS
+            self.invalid = True
         if isinstance(self.values, list) and not self.values:
             raise TypeError("values= list cannot be empty")
         try:
             "test string".encode(self.string_encoding)
         except (UnicodeEncodeError, LookupError) as exc:
             raise TypeError("string_encoding= not valid") from exc
-
-    def __check_parameters(self) -> None:
-        """Check all parameters."""
-        self.__check_simple()
-        x_values = self.values if isinstance(self.values, list) else [self.values]
-        x_datatype, x_struct, x_len = SimUtils.DATATYPE_STRUCT[self.datatype]
-        if self.datatype == DataType.BITS:
-            x_datatype = bool if isinstance(x_values[0], bool) else int
-        regs_per_block = 0
-        for x_value in x_values:
-            if (
-                self.datatype == DataType.BITS
-                and x_datatype is int
-                and isinstance(x_value, bool)
-            ):
-                raise TypeError(f"values= {x_value} int and bool cannot be mixed")
-            if not isinstance(x_value, x_datatype):
-                raise TypeError(f"values= {x_value} is not {x_datatype!s}")
-            if x_datatype is str and not x_value:
-                raise TypeError("values= cannot contain empty string")
-            if x_datatype is int:
-                # BITS holds registers (16 bit), other ints follow the struct format.
-                x_bits = 8 * struct.calcsize(
-                    "H" if self.datatype == DataType.BITS else x_struct
-                )
-                x_signed = self.datatype != DataType.BITS and x_struct.islower()
-                x_min = -(1 << (x_bits - 1)) if x_signed else 0
-                x_max = (1 << (x_bits - x_signed)) - 1
-                if not x_min <= cast(int, x_value) <= x_max:
-                    raise TypeError(f"values= {x_value} is outside {x_min}..{x_max}")
-            if (
-                self.datatype == DataType.FLOAT32
-                and math.isfinite(cast(float, x_value))
-                and abs(cast(float, x_value)) > FLOAT32_MAX
-            ):
-                raise TypeError(f"values= {x_value} is outside FLOAT32 range")
-            regs_per_block += self.__value_registers(x_value, x_datatype, x_len)
-        if self.address + regs_per_block * self.count - 1 > 65535:
-            raise TypeError("address= + count= outside address range")
-
-    def __value_registers(
-        self, x_value: int | float | str | bytes | bool, x_datatype: type, x_len: int
-    ) -> int:
-        """Return registers occupied by one value."""
-        if x_datatype is str:
-            return (len(cast(str, x_value).encode(self.string_encoding)) + 1) // 2
-        if x_datatype is bool:
-            return 0
-        return x_len or 1
-
-    def __post_init__(self) -> None:
-        """Define a group of registers."""
-        self.__check_parameters()
-
-    def build_registers_bits_block(self) -> list[bool]:
-        """Convert values= to registers from bits (1 bit in each register)."""
-        x_values = self.values if isinstance(self.values, list) else [self.values]
-        if isinstance(x_values[0], bool):
-            return cast(list[bool], x_values)
-        return SimUtils.registersToBits(cast(list[int], x_values))
-
-    def build_registers_bits_shared(self) -> list[int]:
-        """Convert values= to registers from bits (16 bits in each register)."""
-        x_values = (
-            self.values if isinstance(self.values, list) else [self.values]
-        ) * self.count
-        if not isinstance(x_values[0], bool):
-            return cast(list[int], x_values)
-        if len(x_values) % 16:
-            raise TypeError(
-                f"SimData address={self.address} values= * count= must be a multiple of 16"
-            )
-        return SimUtils.bitsToRegisters(cast(list[bool], x_values))
-
-    def build_registers_string(self) -> list[int]:
-        """Convert values= to registers from string(s)."""
-        x_values = self.values if isinstance(self.values, list) else [self.values]
-        blocks_regs: list[int] = []
-        for value in x_values:
-            bytes_string = cast(str, value).encode(self.string_encoding)
-            regs = SimUtils.bytesToRegisters(bytes_string)
-            blocks_regs.extend(regs)
-        return blocks_regs
-
-    def build_flags(self) -> int:
-        """Create the runtime flags (datatype, readonly) of the registers."""
-        flags: int = self.datatype
-        if self.readonly:
-            flags |= SimUtils.RunTimeFlag_READONLY
-        return flags
-
-    def build_registers(self, block_bits: bool) -> list[int] | list[bool]:
-        """Convert values= to registers."""
-        self.__check_parameters()
-        if self.datatype == DataType.STRING:
-            return self.build_registers_string() * self.count
-        if block_bits:
-            return self.build_registers_bits_block() * self.count
-        if self.datatype == DataType.BITS:
-            return self.build_registers_bits_shared()
-
-        x_values = self.values if isinstance(self.values, list) else [self.values]
-        _x_datatype, x_struct, _x_len = SimUtils.DATATYPE_STRUCT[self.datatype]
-        blocks_regs: list[int] = []
-        for v in x_values:
-            byte_list = struct.pack(f">{x_struct}", v)
-            blocks_regs.extend(SimUtils.bytesToRegisters(byte_list))
-        return blocks_regs * self.count
+        self.__check_values()

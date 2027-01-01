@@ -13,9 +13,6 @@ class DataType(enum.IntEnum):
     with automatic conversions to/from registers.
     """
 
-    #: 1 register
-    INVALID = 1  # ensure values are 1++
-
     #: 1 integer == 1 register
     INT16 = enum.auto()
 
@@ -49,6 +46,9 @@ class DataType(enum.IntEnum):
     #: Registers == 2 bytes (identical to UINT16)
     REGISTERS = enum.auto()
 
+    #: shorthand for datatype=DataType.REGISTERS, invalid=True in SimData
+    INVALID = enum.auto()
+
 
 class SimUtils:
     """Define common set of utilitites."""
@@ -65,18 +65,18 @@ class SimUtils:
         DataType.FLOAT64: (float, "d", 4),
         DataType.STRING: (str, "s", 0),
         DataType.BITS: (bool, "bits", 0),
-        DataType.INVALID: (int, "h", 1),
     }
 
     RunTimeFlag_TYPE = 2**4 - 1  # Isolate number of registers
     RunTimeFlag_READONLY = 2**4  # only read is allowed
+    RunTimeFlag_INVALID = 4**4  # only read is allowed
 
     def __init__(self) -> None:
         """Ensure that class is not instantiated."""
         raise RuntimeError("SimUtils may not be instantiated.")
 
-    @classmethod
-    def registersToBits(cls, registers: list[int]) -> list[bool]:
+    @staticmethod
+    def registersToBits(registers: list[int]) -> list[bool]:
         """Convert list of registers to list of bool (bit 0 first)."""
         bits: list[bool] = []
         for entry in registers:
@@ -88,8 +88,8 @@ class SimUtils:
             bits.extend(new_bits)
         return bits
 
-    @classmethod
-    def bitsToRegisters(cls, bits: list[bool]) -> list[int]:
+    @staticmethod
+    def bitsToRegisters(bits: list[bool]) -> list[int]:
         """Convert list  of bits to registers (bit 0 first, divided in 16bits)."""
         bit_len = len(bits)
         if bit_len % 16:
@@ -104,17 +104,17 @@ class SimUtils:
             registers.append(reg)
         return registers
 
-    @classmethod
+    @staticmethod
     def mergeBitsToRegisters(
-        cls, bit_offset: int, registers: list[int], bits: list[bool]
+        bit_offset: int, registers: list[int], bits: list[bool]
     ) -> None:
         """Merge list of bits into registers in place."""
-        new_bits = cls.registersToBits(registers)
+        new_bits = SimUtils.registersToBits(registers)
         new_bits[bit_offset : bit_offset + len(bits)] = bits
-        registers[0:] = cls.bitsToRegisters(new_bits)
+        registers[0:] = SimUtils.bitsToRegisters(new_bits)
 
-    @classmethod
-    def bytesToRegisters(cls, byte_list: bytes) -> list[int]:
+    @staticmethod
+    def bytesToRegisters(byte_list: bytes) -> list[int]:
         """Convert bytes into registers."""
         if len(byte_list) % 2:
             byte_list += b"\x00"

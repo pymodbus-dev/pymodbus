@@ -55,7 +55,6 @@ class ServerRequestHandler(TransactionManager):
         self.running = False
         self.last_request = 0.0
         self.silence_task: asyncio.Task[None] | None = None
-        self.unknown_mcb = ModbusControlBlock()
         framer = owner.framer(True, self.framer_mcb)
         super().__init__(
             params,
@@ -71,7 +70,7 @@ class ServerRequestHandler(TransactionManager):
         """Get the control block for a frame, the device id may not be defined."""
         if dev_ids := self.server.context.get_device_ids(dev_id):
             return self.server.context.getMCB(dev_ids[0])
-        return self.unknown_mcb
+        return ModbusControlBlock()
 
     def callback_connected(self) -> None:
         """Call when connection is made."""

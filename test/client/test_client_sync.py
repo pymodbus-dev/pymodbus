@@ -254,6 +254,7 @@ class TestSyncClientTls:
         # receive/send
         mock_select.select.return_value = [True]
         client = ModbusTlsClient("localhost")
+        client._run_async = False
         client.socket = mockSocket()  # type: ignore[assignment]
         assert not client.send(b"")
         assert client.send(b"\x45") == 1

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from ..exceptions import ConnectionException
+from ..constants import ModbusException
 from ..logging import Log
 from ..pdu import FramerType, ModbusPdu
 from ..transport.transport import CommParams, CommType
@@ -275,7 +275,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
         """Send data on the underlying socket."""
         _ = addr
         if not self.socket:
-            raise ConnectionException(str(self))
+            raise ModbusException(str(self))
         if request:
             try:
                 if waitingbytes := self._in_waiting():
@@ -287,10 +287,10 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             except (BlockingIOError, InterruptedError):
                 raise
             except serial.SerialTimeoutException:
-                raise ConnectionException(str(self)) from None
+                raise ModbusException(str(self)) from None
             except OSError:
                 self.close()
-                raise ConnectionException(str(self)) from None
+                raise ModbusException(str(self)) from None
         return 0
 
     def _wait_for_data(self) -> int:
@@ -318,7 +318,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
     def recv(self, size: int | None) -> bytes:
         """Read data from the underlying descriptor."""
         if not self.socket:
-            raise ConnectionException(str(self))
+            raise ModbusException(str(self))
         try:
             if size is None:
                 size = self._wait_for_data()
@@ -329,7 +329,7 @@ class ModbusSerialClient(ModbusBaseSyncClient):
             raise
         except OSError:
             self.close()
-            raise ConnectionException(str(self)) from None
+            raise ModbusException(str(self)) from None
 
     def is_socket_open(self) -> bool:
         """Check if socket is open."""

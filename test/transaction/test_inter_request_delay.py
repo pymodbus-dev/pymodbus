@@ -11,7 +11,7 @@ import pytest_asyncio
 
 import pymodbus.transaction.transaction as transaction_module
 from pymodbus.client import AsyncModbusSerialClient, ModbusSerialClient
-from pymodbus.exceptions import ConnectionException, ModbusIOException
+from pymodbus.constants import ModbusException, ModbusIOException
 from pymodbus.pdu import FramerRTU, PDUreadCoils
 from pymodbus.transaction.transaction import TransactionManager
 from pymodbus.transport.transport import CommType
@@ -207,7 +207,7 @@ class TestInterRequestDelay:
         pending = asyncio.create_task(self.execute(transact, True))
         await asyncio.sleep(0)
         transact.close()
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException, match="Client was closed"):
             await pending
         wire.assert_called_once()
 

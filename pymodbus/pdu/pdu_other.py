@@ -54,7 +54,7 @@ class PDUreadExceptionStatus(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        self.status = self.control.Counter.summary()
+        self.status = self.control.counters.summary()
         self.is_request = False
         return self
 
@@ -104,7 +104,7 @@ class PDUgetCommEventCounter(ModbusPdu):
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
-        self.count = self.control.Counter.Event
+        self.count = self.control.counters.Event
         self.is_request = False
         return self
 
@@ -177,8 +177,8 @@ class PDUgetCommEventLog(ModbusPdu):
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update internal data."""
         self.status = True
-        self.message_count = self.control.Counter.BusMessage
-        self.event_count = self.control.Counter.Event
+        self.message_count = self.control.counters.BusMessage
+        self.event_count = self.control.counters.Event
         self.events = list(self.control.getEvents())
         self.is_request = False
         return self
@@ -313,6 +313,8 @@ class PDUreadFileRecord(ModbusPdu):
                 return f"Invalid byte count: {byte_count}"
             for count in range(3, byte_count + 3, 7):
                 decoded = struct.unpack(">BHHH", data[count : count + 7])
+                if decoded[0] != 0x06:
+                    return f"Invalid reference type: {decoded[0]}"
                 record = FileRecord(
                     file_number=decoded[1],
                     record_number=decoded[2],
@@ -395,6 +397,8 @@ class PDUwriteFileRecord(ModbusPdu):
             if count + 7 > byte_count:
                 return f"Invalid byte count: {byte_count}"
             decoded = struct.unpack(">BHHH", data[count + 3 : count + 10])
+            if decoded[0] != 0x06:
+                return f"Invalid reference type: {decoded[0]}"
             calc_length = decoded[3] * 2
             count += calc_length + 7
             if count > byte_count:
@@ -432,6 +436,12 @@ class PDUreadFifoQueue(ModbusPdu):
         self.values: list[int] = values or []
         self.address: int = address or 0
 
+    def verify(self) -> str | None:
+        """Verify params."""
+        if self.is_request and not 0 <= self.address <= 65535:
+            return f"Invalid address({self.address})"
+        return None
+
     def __str__(self) -> str:
         """Build representation of pdu."""
         return super().__str__() + f", address={self.address}, values={self.values}"
@@ -451,6 +461,8 @@ class PDUreadFifoQueue(ModbusPdu):
 
     def to_bytes(self) -> bytes:
         """Encode the message."""
+        if text := self.verify():
+            self.raiseExp(text)
         if self.is_request:
             return self.preamble() + struct.pack(">H", self.address)
         length = len(self.values)
@@ -463,7 +475,7 @@ class PDUreadFifoQueue(ModbusPdu):
         """Decode payload."""
         if self.is_request:
             self.address = struct.unpack(">H", data[2:])[0]
-            return None
+            return self.verify()
         self.values = []
         byte_count, count = struct.unpack(">HH", data[2:6])
         if byte_count + 4 != len(data):
@@ -473,7 +485,7 @@ class PDUreadFifoQueue(ModbusPdu):
         for index in range(0, count):
             idx = 6 + index * 2
             self.values.append(struct.unpack(">H", data[idx : idx + 2])[0])
-        return None
+        return self.verify()
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get bits from datastore."""

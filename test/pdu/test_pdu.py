@@ -6,8 +6,7 @@ from unittest import mock
 
 import pytest
 
-from pymodbus.constants import ExcCodes
-from pymodbus.exceptions import ModbusIOException
+from pymodbus import ExcCodes, ModbusIOException
 from pymodbus.pdu import (
     DefinePDU,
     ModbusControlBlock,
@@ -315,8 +314,7 @@ class TestPdu_alone:
                 PDUreadDeviceInformation(True, 1, 7, read_code=2, object_id=3),
                 "PDUreadDeviceInformation-request (dev_id=1, function_code=43, "
                 "transaction_id=7), read_code=2, object_id=3, information={}, "
-                "number_of_objects=0, conformity=131, next_object_id=0, "
-                "more_follows=0, space_left=247",
+                "conformity=131, next_object_id=0, more_follows=0",
             ),
         ],
     )
@@ -649,11 +647,12 @@ class TestPdus:
                 assert isinstance(x.verify(), str)
             x.address = org_addr
             assert not x.verify()
-        org_count = x.count
-        for count in -1, x.MAX_COUNT + 1:
-            x.count = count
-            assert isinstance(x.verify(), str)
-        x.count = org_count
+        if hasattr(x, "count"):
+            org_count = x.count
+            for count in -1, x.MAX_COUNT + 1:
+                x.count = count
+                assert isinstance(x.verify(), str)
+            x.count = org_count
         assert not x.verify()
         assert not pdu.calculatePduSize(is_request, msg[:2])
         assert not pdu.calculatePduSize(is_request, msg[:-1])
@@ -676,6 +675,7 @@ class TestPdus:
         # Build server, responding to req.
         pdu = pdu_class(True, 1)
         pdu.control = ModbusControlBlock()
+        pdu.control.identity.MajorMinorRevision = "1.0"
         assert not pdu.from_bytes(msg_req)
         if "bits" in params2:
             v_get = mock.AsyncMock(return_value=[True])
@@ -691,3 +691,4 @@ class TestPdus:
         # Client, check response
         pdu = pdu_class(False, 1)
         assert not pdu.from_bytes(msg_resp)
+        assert pdu.to_bytes() == msg_resp

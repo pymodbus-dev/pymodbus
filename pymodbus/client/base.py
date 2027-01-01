@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable, Coroutine
 from types import TracebackType
 from typing import Any, Self, TypeVar
 
-from ..exceptions import ConnectionException
+from ..constants import ModbusException
 from ..logging import Log
 from ..pdu import FRAMER_NAME_TO_CLASS, FramerBase, FramerType, ModbusPdu
 from ..transaction.transaction import TransactionManager
@@ -111,7 +111,7 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         :meta private:
         """
         if not self.ctx.transport:
-            raise ConnectionException(f"Not connected[{self!s}]")
+            raise ModbusException(f"Not connected[{self!s}]")
         return self.ctx.execute(no_response_expected, request)
 
     def set_max_no_responses(self, max_count: int) -> None:
@@ -132,7 +132,7 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
         """Implement the client with enter block.
 
         :returns: The current instance of the client
-        :raises ConnectionException:
+        :raises ModbusException:
         """
         await self.connect()
         return self
@@ -212,12 +212,12 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         :param no_response_expected: The client will not expect a response to the request
         :param request: The request to process
         :returns: The result of the request execution
-        :raises ConnectionException: Check exception text.
+        :raises ModbusException: Check exception text.
 
         :meta private:
         """
         if not self.connect():
-            raise ConnectionException(f"Failed to connect[{self!s}]")
+            raise ModbusException(f"Failed to connect[{self!s}]")
         if self._async_client and self._loop_thread:
             return self._loop_thread.run(
                 self._async_client.execute(no_response_expected, request)
@@ -315,7 +315,7 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         """Implement the client with enter block.
 
         :returns: The current instance of the client
-        :raises ConnectionException:
+        :raises ModbusException:
         """
         self.connect()
         return self

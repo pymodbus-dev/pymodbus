@@ -3,7 +3,6 @@
 import pytest
 
 from pymodbus.datastore import ModbusSparseDataBlock
-from pymodbus.exceptions import ParameterException
 
 
 class TestSparseDataStore:
@@ -24,5 +23,5 @@ class TestSparseDataStore:
         ModbusSparseDataBlock(self.data_in_block)
         ModbusSparseDataBlock([1, 2, 3])
         ModbusSparseDataBlock()
-        with pytest.raises(ParameterException):
+        with pytest.raises(TypeError):
             ModbusSparseDataBlock(1)

@@ -103,12 +103,11 @@ class PDUrestartCommunicationsOption(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        control.ListenOnly = False
-        control.Counter.reset()
+        control.listen_only = False
+        control.counters.reset()
         if self.message == b"\xff\x00":
             control.clearEvents()
-        else:
-            control.addEvent(CommunicationRestartEvent())
+        control.addEvent(CommunicationRestartEvent())
 
 
 @DefinePDU.add
@@ -119,7 +118,7 @@ class PDUreturnDiagnosticRegister(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        bits = control.getDiagnosticRegister()
+        bits = control.diagnostic
         register = sum(1 << i for i, bit in enumerate(bits) if bit)
         self.message = register.to_bytes(2, "big")
 
@@ -132,8 +131,8 @@ class PDUchangeAsciiInputDelimiter(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        char = self.message[0]
-        control.Delimiter = char
+        char = self.message[0:1]
+        control.delimiter = char
 
 
 @DefinePDU.add
@@ -144,7 +143,7 @@ class PDUforceListenOnlyMode(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        control.ListenOnly = True
+        control.listen_only = True
         control.addEvent(EnteredListenModeEvent())
 
 
@@ -167,7 +166,7 @@ class PDUreturnBusMessageCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusMessage).to_bytes(2, "big")
+        self.message = int(control.counters.BusMessage).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -178,7 +177,7 @@ class PDUreturnBusCommunicationErrorCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusCommunicationError).to_bytes(2, "big")
+        self.message = int(control.counters.BusCommunicationError).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -189,7 +188,7 @@ class PDUreturnBusExceptionErrorCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusExceptionError).to_bytes(2, "big")
+        self.message = int(control.counters.BusExceptionError).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -200,7 +199,7 @@ class PDUreturnDeviceMessageCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.DeviceMessage).to_bytes(2, "big")
+        self.message = int(control.counters.DeviceMessage).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -211,7 +210,7 @@ class PDUreturnDeviceNoResponseCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.DeviceNoResponse).to_bytes(2, "big")
+        self.message = int(control.counters.DeviceNoResponse).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -222,7 +221,7 @@ class PDUreturnDeviceNAKCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.DeviceNAK).to_bytes(2, "big")
+        self.message = int(control.counters.DeviceNAK).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -233,7 +232,7 @@ class PDUreturnDeviceBusyCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.DEVICE_BUSY).to_bytes(2, "big")
+        self.message = int(control.counters.DEVICE_BUSY).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -244,7 +243,7 @@ class PDUreturnDeviceBusCharacterOverrunCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusCharacterOverrun).to_bytes(2, "big")
+        self.message = int(control.counters.BusCharacterOverrun).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -255,7 +254,7 @@ class PDUreturnIopOverrunCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        self.message = int(control.Counter.BusCharacterOverrun).to_bytes(2, "big")
+        self.message = int(control.counters.BusCharacterOverrun).to_bytes(2, "big")
 
 
 @DefinePDU.add
@@ -266,7 +265,7 @@ class PDUclearOverrunCount(PDUdiagnostic):
 
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
-        control.Counter.BusCharacterOverrun = 0x0000
+        control.counters.BusCharacterOverrun = 0x0000
 
 
 @DefinePDU.add
@@ -296,10 +295,10 @@ class PDUgetClearModbusPlus(PDUdiagnostic):
     def sub_build_response(self, control: ModbusControlBlock) -> None:
         """Get/set info in control."""
         if self.getclear == CLEAR_STATISTICS:
-            control.Plus.reset()
+            control.plus.reset()
         else:
             self.message = b""
-            for piece in control.Plus.encode():
+            for piece in control.plus.encode():
                 self.message += struct.pack(">H", piece)
 
     def to_bytes(self) -> bytes:
@@ -373,11 +372,18 @@ class PDUreadDeviceInformation(ModbusPdu):
         self.read_code = read_code or int(DeviceInformation.BASIC)
         self.object_id = object_id
         self.information: dict[int, Any] = information or {}
-        self.number_of_objects = 0
         self.conformity = 0x83  # I support everything right now
         self.next_object_id = 0x00
         self.more_follows = MoreData.NOTHING
-        self.space_left = 253 - 6
+
+    def verify(self) -> str | None:
+        """Verify params."""
+        if self.is_request:
+            if not 0 <= self.read_code <= 255:
+                return f"Invalid read_code({self.read_code})"
+            if not 0 <= self.object_id <= 255:
+                return f"Invalid object_id({self.object_id})"
+        return None
 
     def __str__(self) -> str:
         """Build representation of pdu."""
@@ -385,11 +391,9 @@ class PDUreadDeviceInformation(ModbusPdu):
             f", read_code={self.read_code}, "
             + f"object_id={self.object_id}, "
             + f"information={self.information}, "
-            + f"number_of_objects={self.number_of_objects}, "
             + f"conformity={self.conformity}, "
             + f"next_object_id={self.next_object_id}, "
-            + f"more_follows={self.more_follows}, "
-            + f"space_left={self.space_left}"
+            + f"more_follows={self.more_follows}"
         )
 
     @classmethod
@@ -416,23 +420,27 @@ class PDUreadDeviceInformation(ModbusPdu):
         """Decode sub function code."""
         return int(data[2])
 
-    def _encode_object(self, object_id: int, data: str | bytes | ModbusPdu) -> bytes:
-        """Encode object."""
+    @staticmethod
+    def _encode_object(
+        object_id: int, data: str | bytes | ModbusPdu, space_left: int
+    ) -> tuple[bytes, int]:
+        """Encode object, return encoded object and remaining space."""
         if isinstance(data, str):
             data = data.encode()
         elif not isinstance(data, bytes):
             data = data.to_bytes()
         data_len = len(data)
-        self.space_left -= 2 + data_len
-        if self.space_left <= 0:
+        space_left -= 2 + data_len
+        if space_left < 0:
             raise _OutOfSpaceException(object_id)
         encoded_obj = struct.pack(">BB", object_id, data_len)
         encoded_obj += data
-        self.number_of_objects += 1
-        return encoded_obj
+        return encoded_obj, space_left
 
     def to_bytes(self) -> bytes:
         """Encode the message."""
+        if text := self.verify():
+            self.raiseExp(text)
         if self.is_request:
             packet = self.preamble() + struct.pack(
                 ">BBB", self.sub_function_code, self.read_code, self.object_id
@@ -442,20 +450,32 @@ class PDUreadDeviceInformation(ModbusPdu):
             ">BBB", self.sub_function_code, self.read_code, self.conformity
         )
         objects = b""
+        number_of_objects = 0
+        space_left = 253 - 6
+        more_follows = MoreData.NOTHING
+        next_object_id = 0x00
         try:
             for object_id, data in iter(self.information.items()):
                 if isinstance(data, list):
                     for item in data:
-                        objects += self._encode_object(object_id, item)
+                        encoded_obj, space_left = self._encode_object(
+                            object_id, item, space_left
+                        )
+                        objects += encoded_obj
+                        number_of_objects += 1
                 else:
-                    objects += self._encode_object(object_id, data)
+                    encoded_obj, space_left = self._encode_object(
+                        object_id, data, space_left
+                    )
+                    objects += encoded_obj
+                    number_of_objects += 1
         except _OutOfSpaceException as exc:
-            self.next_object_id = exc.oid
-            self.more_follows = MoreData.KEEP_READING
+            next_object_id = exc.oid
+            more_follows = MoreData.KEEP_READING
+        self.more_follows = more_follows
+        self.next_object_id = next_object_id
 
-        packet += struct.pack(
-            ">BBB", self.more_follows, self.next_object_id, self.number_of_objects
-        )
+        packet += struct.pack(">BBB", more_follows, next_object_id, number_of_objects)
         packet += objects
         return packet
 
@@ -463,14 +483,13 @@ class PDUreadDeviceInformation(ModbusPdu):
         """Decode payload."""
         if self.is_request:
             self.read_code, self.object_id = struct.unpack(">BB", data[3:5])
-            return
+            return self.verify()
         (
             self.read_code,
             self.conformity,
             self.more_follows,
             self.next_object_id,
-            self.number_of_objects,
-        ) = struct.unpack(">BBBBB", data[3:8])
+        ) = struct.unpack(">BBBB", data[3:7])
         self.information.clear()
         count = 8  # skip the header information
         while count < len(data):
@@ -485,6 +504,7 @@ class PDUreadDeviceInformation(ModbusPdu):
                     self.information[object_id],
                     data[count - object_length : count],
                 ]
+        return self.verify()
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update diagnostic request on the given device."""

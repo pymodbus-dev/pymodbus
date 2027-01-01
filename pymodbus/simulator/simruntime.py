@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import Any, cast
 
 from ..constants import ExcCodes
+from ..logging import Log
 from ..pdu import ModbusControlBlock, ModbusDeviceIdentification
 from ..version import __version__ as pymodbus_version
 from .simdevice import SimDevice
@@ -83,8 +84,10 @@ class SimRuntime:
             if values:
                 if flags[addr] & SimUtils.RunTimeFlag_READONLY:
                     return ExcCodes.ILLEGAL_ADDRESS
-        if self.action and (
-            result := await self.action(
+        if not self.action:
+            return None
+        try:
+            result = await self.action(
                 func_code,
                 start_address,
                 address,
@@ -93,9 +96,11 @@ class SimRuntime:
                 registers,
                 values,
             )
-        ):
-            return result
-        return None
+        except Exception as exc:  # pylint: disable=broad-except
+            Log.error("Simulator action raised {}, action disabled", exc)
+            self.action = None
+            return None
+        return result or None
 
     async def get_bit_block(
         self,

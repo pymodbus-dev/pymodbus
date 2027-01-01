@@ -7,8 +7,7 @@ import struct
 from collections.abc import Sequence
 from typing import Generic, Literal, TypeVar, cast
 
-from ..constants import GET_STATISTICS
-from ..exceptions import ModbusException, ParameterException
+from ..constants import GET_STATISTICS, ModbusException
 from ..pdu import (
     FileRecord,
     ModbusPdu,
@@ -926,10 +925,13 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         :param word_order: "big"/"little" order of words/registers
         :param string_encoding: The encoding with which to decode the bytearray, only used when data_type=DATATYPE.STRING
         :returns: scalar or array of "data_type"
-        :raises TypeError: when data_type is not DATATYPE
+        :raises TypeError: when data_type is not DATATYPE or word_order is not "big"/"little"
         :raises ModbusException: when size of registers is not a multiple of data_type
-        :raises ParameterException: when the specified string encoding is not supported
         """
+        if word_order not in ("big", "little"):
+            raise TypeError(
+                f"Illegal word_order {word_order!r}, expected 'big' or 'little'"
+            )
         if not isinstance(data_type, cls.DATATYPE):
             raise TypeError("Illegal data_type, please use <client>.DATATYPE!")
 
@@ -940,7 +942,7 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
                 try:
                     return byte_list.decode(string_encoding).rstrip("\0")
                 except LookupError as exc:
-                    raise ParameterException(
+                    raise TypeError(
                         f"Unsupported string encoding {string_encoding!r}"
                     ) from exc
             return unpack_bitstring(byte_list)
@@ -971,9 +973,12 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         :param word_order: "big"/"little" order of words/registers
         :param string_encoding: The encoding with which to encode the bytearray, only used when data_type=DATATYPE.STRING
         :returns: List of registers, can be used directly in e.g. write_registers()
-        :raises TypeError: when there is a mismatch between data_type and value or data_type is not DATATYPE
-        :raises ParameterException: when the specified string encoding is not supported
+        :raises TypeError: when data_type is not DATATYPE or word_order is not "big"/"little"
         """
+        if word_order not in ("big", "little"):
+            raise TypeError(
+                f"Illegal word_order {word_order!r}, expected 'big' or 'little'"
+            )
         if not isinstance(data_type, cls.DATATYPE):
             raise TypeError("Illegal data_type, please use <client>.DATATYPE!")
 
@@ -1013,9 +1018,7 @@ class ModbusClientMixin(Generic[T]):  # pylint: disable=too-many-public-methods
         try:
             byte_list = value.encode(string_encoding)
         except LookupError as exc:
-            raise ParameterException(
-                f"Unsupported string encoding {string_encoding!r}"
-            ) from exc
+            raise TypeError(f"Unsupported string encoding {string_encoding!r}") from exc
         if len(byte_list) % 2:
             byte_list += b"\x00"
         return byte_list

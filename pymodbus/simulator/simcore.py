@@ -9,7 +9,6 @@ import struct
 from collections.abc import Sequence
 
 from ..constants import ExcCodes
-from ..exceptions import ParameterException
 from ..pdu import ModbusControlBlock
 from .simdevice import SimDevice
 from .simruntime import SimRuntime
@@ -26,6 +25,8 @@ class SimCore:
                     "devices= is not a SimDevice or list of SimDevice entry"
                 )
             devices = [devices]
+        if not devices:
+            raise TypeError("devices= must contain at least one SimDevice entry")
         self.devices: dict[int, SimRuntime] = {}
         for inx, device in enumerate(devices):
             if not isinstance(device, SimDevice):
@@ -57,7 +58,7 @@ class SimCore:
         """Get `count` values from datastore."""
         dev_ids = self.get_device_ids(device_id)
         if not dev_ids or not len(dev_ids) == 1:
-            raise ParameterException(
+            raise TypeError(
                 f"device_id {device_id} not defined or broadcast without dev_id 0 defined."
             )
         return await self.devices[dev_ids[0]].async_getValues(func_code, address, count)
@@ -73,12 +74,10 @@ class SimCore:
         try:
             struct.pack(f">{len(values)}H", *values)
         except struct.error as exc:
-            raise ParameterException(
-                f"values {values} are not all integers 0..65535"
-            ) from exc
+            raise TypeError(f"values {values} are not all integers 0..65535") from exc
         dev_ids = self.get_device_ids(device_id)
         if not dev_ids or not len(dev_ids) == 1:
-            raise ParameterException(
+            raise TypeError(
                 f"device_id {device_id} not defined or broadcast without dev_id 0 defined."
             )
         return await self.devices[dev_ids[0]].async_setValues(

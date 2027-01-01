@@ -11,7 +11,6 @@ import pytest
 import pymodbus.client as lib_client
 from examples.helper import generate_ssl, get_certificate
 from pymodbus import (
-    ConnectionException,
     FramerType,
     ModbusControlBlock,
     ModbusException,
@@ -20,7 +19,6 @@ from pymodbus import (
 )
 from pymodbus.client import ModbusBaseClient
 from pymodbus.client.mixin import ModbusClientMixin
-from pymodbus.exceptions import ParameterException
 from pymodbus.pdu import pdu_data, pdu_diag, pdu_other
 from pymodbus.transport.transport import CommParams, CommType
 
@@ -189,7 +187,7 @@ class TestMixin:
         requests[1].from_bytes(requests[1].to_bytes())
         requests[1].control = control
         asyncio.run(requests[1].build_response(None, None))
-        assert control.Delimiter == b"A"
+        assert control.delimiter == b"A"
 
     @pytest.mark.parametrize(("word_order"), ["big", "little", None])
     @pytest.mark.parametrize(
@@ -397,13 +395,13 @@ class TestMixin:
         assert result == value
 
     def test_client_mixin_convert_unsupported_encoding(self):
-        """Test an unknown string encoding raises ParameterException."""
+        """Test an unknown string encoding raises TypeError."""
         datatype = ModbusClientMixin.DATATYPE.STRING
-        with pytest.raises(ParameterException, match="no-such-encoding"):
+        with pytest.raises(TypeError, match="no-such-encoding"):
             ModbusClientMixin.convert_to_registers(
                 "abcd", datatype, string_encoding="no-such-encoding"
             )
-        with pytest.raises(ParameterException, match="no-such-encoding"):
+        with pytest.raises(TypeError, match="no-such-encoding"):
             ModbusClientMixin.convert_from_registers(
                 [0x6162, 0x6364], datatype, string_encoding="no-such-encoding"
             )
@@ -546,6 +544,22 @@ class TestMixin:
         with pytest.raises(TypeError, match=f"does not match {datatype.name}"):
             ModbusClientMixin.convert_to_registers(value, datatype)
 
+    @pytest.mark.parametrize("word_order", ["Little", "little-endian", "middle", None])
+    def test_client_mixin_convert_word_order_fail(self, word_order):
+        """Test an unknown word_order is rejected instead of treated as big."""
+        with pytest.raises(TypeError, match="word_order"):
+            ModbusClientMixin.convert_to_registers(
+                0x01020304,
+                ModbusClientMixin.DATATYPE.UINT32,
+                word_order=word_order,  # type: ignore[arg-type]
+            )
+        with pytest.raises(TypeError, match="word_order"):
+            ModbusClientMixin.convert_from_registers(
+                [0x0102, 0x0304],
+                ModbusClientMixin.DATATYPE.UINT32,
+                word_order=word_order,  # type: ignore[arg-type]
+            )
+
     def test_client_mixin_convert_datatype_fail(self):
         """Test convert fail."""
         with pytest.raises(TypeError):
@@ -684,7 +698,7 @@ class TestClientBase:
         client.connect = lambda: False
         client.transport = None
         pdu = pdu_data.PDUreadCoils(True, 1, address=1, count=1)
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.execute(False, pdu)
 
     async def test_client_modbusbaseclient(self):
@@ -765,9 +779,7 @@ class TestClientBase:
         client.ctx.loop = mock.Mock()
         client.ctx.callback_connected()
         client.ctx.callback_disconnected(None)
-        client = lib_client.AsyncModbusTcpClient(
-            "127.0.0.1", trace_connect=client.ctx.dummy_trace_connect
-        )
+        client = lib_client.AsyncModbusTcpClient("127.0.0.1")
         client.ctx.loop = mock.Mock()
         client.ctx.callback_connected()
         client.ctx.callback_disconnected(None)
@@ -862,60 +874,43 @@ class TestClientBase:
             assert client.connect()
         client.close()
 
+    @pytest.mark.parametrize("use_source_addr", [True, False])
     @pytest.mark.parametrize("use_async", [True, False])
-    def test_client_tls_connect(self, use_async):
-        """Test the tls client connection method."""
-        if use_async:
-            sslctx = generate_ssl(
-                False,
-                certfile=get_certificate("crt"),
-                keyfile=get_certificate("key"),
-            )
-        else:
-            sslctx = generate_ssl(
-                False,
-                certfile=get_certificate("crt"),
-                keyfile=get_certificate("key"),
-            )
-        with mock.patch.object(ssl.SSLSocket, "connect") as mock_method:
-            client = lib_client.ModbusTlsClient(
-                "127.0.0.1",
-                sslctx=sslctx,
-            )
-            assert client.connect()
-
-        with mock.patch.object(socket, "create_connection") as mock_method:
-            mock_method.side_effect = OSError()
-            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
-            assert not client.connect()
-
-    def test_client_tls_connect2(self):
+    def test_client_tls_connect(self, use_async, use_source_addr):
         """Test the tls client connection method."""
         sslctx = generate_ssl(
             False,
             certfile=get_certificate("crt"),
             keyfile=get_certificate("key"),
         )
-        with mock.patch.object(ssl.SSLSocket, "connect") as mock_method:
+        if use_source_addr:
             client = lib_client.ModbusTlsClient(
-                "127.0.0.1", sslctx=sslctx, source_address=("0.0.0.0", 0)
+                "127.0.0.1", sslctx=sslctx, source_address=("127.0.0.1", 0)
             )
-            assert client.connect()
-
-        with mock.patch.object(socket, "create_connection") as mock_method:
-            mock_method.side_effect = OSError()
-            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
-            assert not client.connect()
-
-    def test_client_tls_connect_check_hostname(self):
-        """Test the tls client gives the host to a sslctx that checks the hostname."""
-        sslctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        assert sslctx.check_hostname
-        with mock.patch.object(ssl.SSLSocket, "connect"):
-            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
-            assert client.connect()
-        assert isinstance(client.socket, ssl.SSLSocket)
-        assert client.socket.server_hostname == "127.0.0.1"
+        else:
+            client = lib_client.ModbusTlsClient(
+                "127.0.0.1",
+                sslctx=sslctx,
+            )
+        client._run_async = use_async
+        if use_async:
+            with mock.patch(
+                "pymodbus.transport.transport.ModbusProtocol.connect",
+                new_callable=mock.AsyncMock,
+            ) as mock_connect:
+                mock_connect.return_value = True
+                assert client.connect()
+        else:
+            with mock.patch.object(ssl.SSLSocket, "connect") as mock_method:
+                assert client.connect()
+            assert isinstance(client.socket, ssl.SSLSocket)
+            assert client.socket.server_hostname == "127.0.0.1"
+            assert client.connected
+            client.connect()
+            client.close()
+            with mock.patch.object(socket, "create_connection") as mock_method:
+                mock_method.side_effect = OSError()
+                assert not client.connect()
         client.close()
 
     def test_sync_block(self):
@@ -927,7 +922,7 @@ class TestClientBase:
         """Test sync execute."""
         client = lib_client.ModbusTcpClient("127.0.0.1")
         client.connect = mock.Mock(return_value=False)  # type: ignore[method-assign]
-        with pytest.raises(ConnectionException):
+        with pytest.raises(ModbusException):
             client.execute(False, None)  # type: ignore[arg-type]
         client.transaction = mock.Mock()
         client.connect.return_value = True

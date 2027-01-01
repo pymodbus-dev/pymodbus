@@ -45,15 +45,15 @@ class TestFramer:
     def test_frame_0(self):
         """Test FramerBase."""
         base = FramerBase(True, None)
-        base.intern_decode(b"")
-        base.intern_encode(b"", 0)
+        base.intern_decode(bytearray())
+        base.intern_encode(bytearray(), 0)
 
     @pytest.mark.parametrize(("is_server"), [True, False])
     @pytest.mark.parametrize(("entry"), list(FramerType))
     def test_frame_1(self, test_framer):
         """Test FramerBase."""
-        test_framer.intern_decode(b"")
-        test_framer.intern_encode(b"", 0)
+        test_framer.intern_decode(bytearray())
+        test_framer.intern_encode(bytearray(), 0)
 
     @pytest.mark.parametrize(
         ("func", "test_compare", "expect"),
@@ -115,7 +115,7 @@ class TestFramer:
     def test_frame_7(self):
         """Test ASCII framer encode uses the configured delimiter."""
         control = ModbusControlBlock()
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(False, lambda x: control)
         assert (
             framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0)
@@ -125,10 +125,11 @@ class TestFramer:
     def test_frame_8(self):
         """Test ASCII framer decode uses the configured delimiter."""
         control = ModbusControlBlock()
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(True, lambda x: control)
-        used_len, dev_id, tr_id, payload = framer.intern_decode(b":0003007C00027F\r=")
-        assert used_len == len(b":0003007C00027F\r=")
+        frame = b":0003007C00027F\r="
+        used_len, dev_id, tr_id, payload = framer.intern_decode(bytearray(frame))
+        assert used_len == len(frame)
         assert dev_id == 0
         assert tr_id == 0
         assert payload == b"\x00\x03\x00\x7c\x00\x02"
@@ -136,11 +137,11 @@ class TestFramer:
     def test_frame_control(self):
         """Test ASCII framer uses the control block it is given."""
         control = mock.Mock(spec=ModbusControlBlock)
-        control.Delimiter = b"="
+        control.delimiter = b"="
         framer = FramerAscii(True, lambda x: control)
         frame = b":0003007C00027F\r="
         assert framer.intern_encode(b"\x00\x03\x00\x7c\x00\x02", 0) == frame
-        assert framer.intern_decode(frame)[3] == b"\x00\x03\x00\x7c\x00\x02"
+        assert framer.intern_decode(bytearray(frame))[3] == b"\x00\x03\x00\x7c\x00\x02"
 
 
 class TestFramerType:
@@ -285,7 +286,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 True,
-                b":0003007C00027F\r\n",
+                bytearray(b":0003007C00027F\r\n"),
                 0,
                 0,
                 b"\x00\x03\x00\x7c\x00\x02",
@@ -293,7 +294,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 False,
-                b":000304008D008EDE\r\n",
+                bytearray(b":000304008D008EDE\r\n"),
                 0,
                 0,
                 b"\x00\x03\x04\x00\x8d\x00\x8e",
@@ -301,7 +302,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 False,
-                b":0083027B\r\n",
+                bytearray(b":0083027B\r\n"),
                 0,
                 0,
                 b"\x00\x83\x02",
@@ -309,7 +310,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 True,
-                b":1103007C00026E\r\n",
+                bytearray(b":1103007C00026E\r\n"),
                 17,
                 0,
                 b"\x11\x03\x00\x7c\x00\x02",
@@ -317,7 +318,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 False,
-                b":110304008D008ECD\r\n",
+                bytearray(b":110304008D008ECD\r\n"),
                 17,
                 0,
                 b"\x11\x03\x04\x00\x8d\x00\x8e",
@@ -325,7 +326,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 False,
-                b":1183026A\r\n",
+                bytearray(b":1183026A\r\n"),
                 17,
                 0,
                 b"\x11\x83\x02",
@@ -333,7 +334,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 True,
-                b":FF03007C000280\r\n",
+                bytearray(b":FF03007C000280\r\n"),
                 255,
                 0,
                 b"\xff\x03\x00\x7c\x00\x02",
@@ -341,7 +342,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 False,
-                b":FF0304008D008EDF\r\n",
+                bytearray(b":FF0304008D008EDF\r\n"),
                 255,
                 0,
                 b"\xff\x03\x04\x00\x8d\x00\x8e",
@@ -349,7 +350,7 @@ class TestFramerType:
             (
                 FramerType.ASCII,
                 False,
-                b":FF83027C\r\n",
+                bytearray(b":FF83027C\r\n"),
                 255,
                 0,
                 b"\xff\x83\x02",
@@ -357,7 +358,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 True,
-                b"\x00\x03\x00\x7c\x00\x02\x04\x02",
+                bytearray(b"\x00\x03\x00\x7c\x00\x02\x04\x02"),
                 0,
                 0,
                 b"\x03\x00\x7c\x00\x02",
@@ -365,7 +366,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 False,
-                b"\x00\x03\x04\x00\x8d\x00\x8e\xfa\xbc",
+                bytearray(b"\x00\x03\x04\x00\x8d\x00\x8e\xfa\xbc"),
                 0,
                 0,
                 b"\x03\x04\x00\x8d\x00\x8e",
@@ -373,7 +374,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 False,
-                b"\x00\x83\x02\x91\x31",
+                bytearray(b"\x00\x83\x02\x91\x31"),
                 0,
                 0,
                 b"\x83\x02",
@@ -381,7 +382,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 True,
-                b"\x11\x03\x00\x7c\x00\x02\x07\x43",
+                bytearray(b"\x11\x03\x00\x7c\x00\x02\x07\x43"),
                 17,
                 0,
                 b"\x03\x00\x7c\x00\x02",
@@ -389,7 +390,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 False,
-                b"\x11\x03\x04\x00\x8d\x00\x8e\xfb\xbd",
+                bytearray(b"\x11\x03\x04\x00\x8d\x00\x8e\xfb\xbd"),
                 17,
                 0,
                 b"\x03\x04\x00\x8d\x00\x8e",
@@ -397,7 +398,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 False,
-                b"\x11\x83\x02\xc1\x34",
+                bytearray(b"\x11\x83\x02\xc1\x34"),
                 17,
                 0,
                 b"\x83\x02",
@@ -405,7 +406,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 True,
-                b"\xff\x03\x00|\x00\x02\x10\x0d",
+                bytearray(b"\xff\x03\x00|\x00\x02\x10\x0d"),
                 255,
                 0,
                 b"\x03\x00\x7c\x00\x02",
@@ -413,7 +414,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 False,
-                b"\xff\x03\x04\x00\x8d\x00\x8e\xf5\xb3",
+                bytearray(b"\xff\x03\x04\x00\x8d\x00\x8e\xf5\xb3"),
                 255,
                 0,
                 b"\x03\x04\x00\x8d\x00\x8e",
@@ -421,7 +422,7 @@ class TestFramerType:
             (
                 FramerType.RTU,
                 False,
-                b"\xff\x83\x02\xa1\x01",
+                bytearray(b"\xff\x83\x02\xa1\x01"),
                 255,
                 0,
                 b"\x83\x02",
@@ -429,7 +430,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 True,
-                b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
+                bytearray(b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02"),
                 0,
                 0,
                 b"\x00\x03\x00\x7c\x00\x02",
@@ -437,7 +438,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x00\x00\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
+                bytearray(b"\x00\x00\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e"),
                 0,
                 0,
                 b"\x00\x03\x04\x00\x8d\x00\x8e",
@@ -445,7 +446,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x00\x00\x00\x00\x00\x03\x00\x83\x02",
+                bytearray(b"\x00\x00\x00\x00\x00\x03\x00\x83\x02"),
                 0,
                 0,
                 b"\x00\x83\x02",
@@ -453,7 +454,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 True,
-                b"\x00\x00\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02",
+                bytearray(b"\x00\x00\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02"),
                 17,
                 0,
                 b"\x11\x03\x00\x7c\x00\x02",
@@ -461,7 +462,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x00\x00\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e",
+                bytearray(b"\x00\x00\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e"),
                 17,
                 0,
                 b"\x11\x03\x04\x00\x8d\x00\x8e",
@@ -469,7 +470,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x00\x00\x00\x00\x00\x03\x11\x83\x02",
+                bytearray(b"\x00\x00\x00\x00\x00\x03\x11\x83\x02"),
                 17,
                 0,
                 b"\x11\x83\x02",
@@ -477,7 +478,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 True,
-                b"\x00\x00\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02",
+                bytearray(b"\x00\x00\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02"),
                 255,
                 0,
                 b"\xff\x03\x00\x7c\x00\x02",
@@ -485,7 +486,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x00\x00\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e",
+                bytearray(b"\x00\x00\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e"),
                 255,
                 0,
                 b"\xff\x03\x04\x00\x8d\x00\x8e",
@@ -493,7 +494,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x00\x00\x00\x00\x00\x03\xff\x83\x02",
+                bytearray(b"\x00\x00\x00\x00\x00\x03\xff\x83\x02"),
                 255,
                 0,
                 b"\xff\x83\x02",
@@ -501,7 +502,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 True,
-                b"\x0c\x05\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
+                bytearray(b"\x0c\x05\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02"),
                 0,
                 3077,
                 b"\x00\x03\x00\x7c\x00\x02",
@@ -509,7 +510,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x0c\x05\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e",
+                bytearray(b"\x0c\x05\x00\x00\x00\x07\x00\x03\x04\x00\x8d\x00\x8e"),
                 0,
                 3077,
                 b"\x00\x03\x04\x00\x8d\x00\x8e",
@@ -517,7 +518,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x0c\x05\x00\x00\x00\x03\x00\x83\x02",
+                bytearray(b"\x0c\x05\x00\x00\x00\x03\x00\x83\x02"),
                 0,
                 3077,
                 b"\x00\x83\x02",
@@ -525,7 +526,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 True,
-                b"\x0c\x05\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02",
+                bytearray(b"\x0c\x05\x00\x00\x00\x06\x11\x03\x00\x7c\x00\x02"),
                 17,
                 3077,
                 b"\x11\x03\x00\x7c\x00\x02",
@@ -533,7 +534,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x0c\x05\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e",
+                bytearray(b"\x0c\x05\x00\x00\x00\x07\x11\x03\x04\x00\x8d\x00\x8e"),
                 17,
                 3077,
                 b"\x11\x03\x04\x00\x8d\x00\x8e",
@@ -541,7 +542,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x0c\x05\x00\x00\x00\x03\x11\x83\x02",
+                bytearray(b"\x0c\x05\x00\x00\x00\x03\x11\x83\x02"),
                 17,
                 3077,
                 b"\x11\x83\x02",
@@ -549,7 +550,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 True,
-                b"\x0c\x05\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02",
+                bytearray(b"\x0c\x05\x00\x00\x00\x06\xff\x03\x00\x7c\x00\x02"),
                 255,
                 3077,
                 b"\xff\x03\x00\x7c\x00\x02",
@@ -557,7 +558,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x0c\x05\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e",
+                bytearray(b"\x0c\x05\x00\x00\x00\x07\xff\x03\x04\x00\x8d\x00\x8e"),
                 255,
                 3077,
                 b"\xff\x03\x04\x00\x8d\x00\x8e",
@@ -565,7 +566,7 @@ class TestFramerType:
             (
                 FramerType.SOCKET,
                 False,
-                b"\x0c\x05\x00\x00\x00\x03\xff\x83\x02",
+                bytearray(b"\x0c\x05\x00\x00\x00\x03\xff\x83\x02"),
                 255,
                 3077,
                 b"\xff\x83\x02",
@@ -586,30 +587,36 @@ class TestFramerType:
         """Test encode method."""
         if entry == FramerType.RTU:
             return
+        data_len = len(data)
         if split == "no":
-            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
-        elif split == "half":
-            split_len = int(len(data) / 2)
             used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
-                data[0:split_len]
+                data.copy()
+            )
+        elif split == "half":
+            split_len = int(data_len / 2)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
+                data[:split_len]
             )
             assert not used_len
             assert not res_data
             assert not res_dev_id
             assert not res_tid
-            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
+                data.copy()
+            )
         else:
-            last = len(data)
-            for i in range(0, last - 1):
+            for i in range(data_len - 1):
                 used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
-                    data[0 : i + 1]
+                    data[: i + 1]
                 )
                 assert not used_len
                 assert not res_data
                 assert not res_dev_id
                 assert not res_tid
-            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(data)
-        assert used_len == len(data)
+            used_len, res_dev_id, res_tid, res_data = test_framer.intern_decode(
+                data.copy()
+            )
+        assert used_len == data_len
         assert res_data == expected
         assert dev_id == res_dev_id
         assert tr_id == res_tid
@@ -619,14 +626,14 @@ class TestFramerType:
         [
             (
                 FramerType.ASCII,
-                b":0003007C00017F\r\n",
+                bytearray(b":0003007C00017F\r\n"),
                 [  # bad crc
                     (17, b""),
                 ],
             ),
             (
                 FramerType.ASCII,
-                b":0003007C00027F\r\n:0003007C00027F\r\n",
+                bytearray(b":0003007C00027F\r\n:0003007C00027F\r\n"),
                 [  # double good crc
                     (17, b"\x00\x03\x00\x7c\x00\x02"),
                     (17, b"\x00\x03\x00\x7c\x00\x02"),
@@ -634,63 +641,66 @@ class TestFramerType:
             ),
             (
                 FramerType.ASCII,
-                b":0003007C00017F\r\n:0003007C00027F\r\n",
+                bytearray(b":0003007C00017F\r\n:0003007C00027F\r\n"),
                 [  # bad crc + good CRC
                     (34, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.ASCII,
-                b"abc:0003007C00027F\r\n",
+                bytearray(b"abc:0003007C00027F\r\n"),
                 [  # garble in front
                     (20, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.ASCII,
-                b":0003007C00017F\r\nabc",
+                bytearray(b":0003007C00017F\r\nabc"),
                 [  # bad crc, garble after
                     (17, b""),
                 ],
             ),
             (
                 FramerType.ASCII,
-                b":0003007C00017F\r\nabcdefghijkl",
+                bytearray(b":0003007C00017F\r\nabcdefghijkl"),
                 [  # bad crc, garble after
                     (29, b""),
                 ],
             ),
             (
                 FramerType.ASCII,
-                b":0003007C00027F\r\nabc",
+                bytearray(b":0003007C00027F\r\nabc"),
                 [  # good crc, garble after
                     (17, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.ASCII,
-                b":0003007C00017F\r\n:0003",
+                bytearray(b":0003007C00017F\r\n:0003"),
                 [  # bad crc, part second framer
                     (17, b""),
                 ],
             ),
             (
                 FramerType.ASCII,
-                b":0003G07C00027F\r\n:0003007C00027F\r\n",
+                bytearray(b":0003G07C00027F\r\n:0003007C00027F\r\n"),
                 [  # non hex frame + good frame
                     (34, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.ASCII,
-                b":0003007C:0003007C00027F\r\n",
+                bytearray(b":0003007C:0003007C00027F\r\n"),
                 [  # truncated frame restarted by a new start + good frame
                     (26, b"\x00\x03\x00\x7c\x00\x02"),
                 ],
             ),
             (
                 FramerType.SOCKET,
-                b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02",
+                bytearray(
+                    b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02"
+                    b"\x00\x00\x00\x00\x00\x06\x00\x03\x00\x7c\x00\x02"
+                ),
                 [  # double good crc
                     (12, b"\x00\x03\x00\x7c\x00\x02"),
                     (12, b"\x00\x03\x00\x7c\x00\x02"),
@@ -698,66 +708,68 @@ class TestFramerType:
             ),
             (
                 FramerType.SOCKET,
-                b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02",
+                bytearray(b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02"),
                 [  # Exception
                     (9, b"\xff\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00\x83\x02\x91\x21",
+                bytearray(b"\x00\x83\x02\x91\x21"),
                 [  # bad crc
                     (5, b""),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00\x83\x02\xf0\x91\x31",
+                bytearray(b"\x00\x83\x02\xf0\x91\x31"),
                 [  # dummy char in stream, bad crc
                     (6, b""),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00\x83\x02\x91\x21\x00\x83\x02\x91\x31",
+                bytearray(b"\x00\x83\x02\x91\x21\x00\x83\x02\x91\x31"),
                 [  # bad crc + good CRC
                     (10, b"\x00\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00\x83\x02\xf0\x91\x31\x00\x83\x02\x91\x31",
+                bytearray(b"\x00\x83\x02\xf0\x91\x31\x00\x83\x02\x91\x31"),
                 [  # dummy char in stream, bad crc  + good CRC
                     (11, b"\x00\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00\x83\x91\x31\x00\x83\x02\x91\x31",
+                bytearray(b"\x00\x83\x91\x31\x00\x83\x02\x91\x31"),
                 [  # missing char in stream + good CRC
                     (9, b"\x00\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00\x83\x02\x91\x21\x00\x00\x00",
+                bytearray(b"\x00\x83\x02\x91\x21\x00\x00\x00"),
                 [  # bad crc + unknown function codes
                     (8, b""),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00" * 10
-                + b"\x01\x03\xfa"
-                + b"\x00\x11" * 125
-                + b"\x00\x00\x00\x83\x02\x91\x31",
+                bytearray(
+                    b"\x00" * 10
+                    + b"\x01\x03\xfa"
+                    + b"\x00\x11" * 125
+                    + b"\x00\x00\x00\x83\x02\x91\x31"
+                ),
                 [  # dummy chars, long frame bad crc + good CRC
                     (270, b"\x00\x83\x02"),
                 ],
             ),
             (
                 FramerType.RTU,
-                b"\x00\x83\x02\x91\x31\x00\x83\x02\x91\x31",
+                bytearray(b"\x00\x83\x02\x91\x31\x00\x83\x02\x91\x31"),
                 [  # double good crc
                     (5, b"\x00\x83\x02"),
                     (5, b"\x00\x83\x02"),
@@ -769,7 +781,6 @@ class TestFramerType:
         """Test encode method."""
         for ent in exp:
             used_len, _, _, res_data = test_framer.intern_decode(data)
-            data = data[used_len:]
             assert used_len == ent[0]
             assert res_data == ent[1]
 
@@ -821,7 +832,7 @@ class TestFramerType:
     )
     def test_roundtrip(self, test_framer, data, dev_id, res_msg):
         """Test encode."""
-        msg = test_framer.intern_encode(data, 0)
+        msg = bytearray(test_framer.intern_encode(data, 0))
         res_len, res_dev_id, _, res_data = test_framer.intern_decode(msg)
         assert data == res_data
         assert dev_id == res_dev_id
@@ -830,8 +841,7 @@ class TestFramerType:
     @pytest.mark.parametrize(("entry"), [FramerType.RTU])
     def test_framer_decode(self, test_framer):
         """Test dummy decode."""
-        msg = b""
-        res_len, _, _, res_data = test_framer.intern_decode(msg)
+        res_len, _, _, res_data = test_framer.intern_decode(bytearray())
         assert not res_len
         assert not res_data
 
@@ -959,6 +969,42 @@ class TestFramerType:
         assert used_len == len(other)
         assert not pdu
 
+    @pytest.mark.parametrize("entry", list(FramerType))
+    def test_handle_frame_decodes_in_place(self, entry):
+        """Test handleFrame keeps decoding from one shrinking bytearray."""
+        framer = FRAMER_NAME_TO_CLASS[entry](False, None)
+        other = framer.intern_encode(b"\x02\x03\x02\x00\x0a", 1)
+        ours = framer.intern_encode(b"\x01\x03\x02\x00\x0a", 1)
+        data = other * 3 + ours
+        previous: bytearray | None = None
+        calls = 0
+        intern_decode = framer.intern_decode
+
+        def spy(buffer):
+            nonlocal previous, calls
+            assert isinstance(buffer, bytearray)
+            assert previous is None or buffer is previous
+            assert len(buffer) == len(data) - calls * len(other)
+            previous = buffer
+            calls += 1
+            return intern_decode(buffer)
+
+        with mock.patch.object(framer, "intern_decode", side_effect=spy):
+            used_len, pdu = framer.handleFrame(data, 1, 0)
+        assert used_len == len(data)
+        assert pdu
+        assert pdu.dev_id == 1
+        assert calls == 4
+
+    def test_rtu_pdu_without_fixed_length(self):
+        """Test a PDU which uses all data, can be longer than a normal frame."""
+        framer = FramerRTU(True, None)
+        frame = framer.buildFrame(PDUreturnQueryData(True, 1, message=b"x" * 300))
+        used_len, pdu = framer.handleFrame(frame, 0, 0)
+        assert used_len == len(frame)
+        assert isinstance(pdu, PDUreturnQueryData)
+        assert pdu.message == b"x" * 300
+
     def test_rtu_frame_after_stray_byte(self):
         """Test a stray byte before a frame does not hide the frame."""
         framer = FramerRTU(True, None)
@@ -1038,9 +1084,24 @@ class TestFramerType:
     @pytest.mark.parametrize(
         ("is_request", "frame", "exp_len", "exp_data"),
         [
-            (True, b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02", 8, b"\xff\x83"),
-            (False, b"\x00\x01\x00\x00\x00\x02\x01\x07\x00", 8, b"\x01\x07"),
-            (False, b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02", 9, b"\xff\x83\x02"),
+            (
+                True,
+                bytearray(b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02"),
+                8,
+                b"\xff\x83",
+            ),
+            (
+                False,
+                bytearray(b"\x00\x01\x00\x00\x00\x02\x01\x07\x00"),
+                8,
+                b"\x01\x07",
+            ),
+            (
+                False,
+                bytearray(b"\x0c\x05\x00\x00\x00\x02\xff\x83\x02"),
+                9,
+                b"\xff\x83\x02",
+            ),
         ],
     )
     def test_socket_nine_byte_leniency_only_for_exception_response(
@@ -1086,7 +1147,7 @@ class TestFramerType:
     def test_invalid_protocol_id_for_framer_socket(self):
         """Test that ModbusSocketFramer rejects an invalid Protocol ID."""
         framer = FramerSocket(False, None)
-        data = b"\x00\x01\x00\x01\x00\x03\x01\x03\x00"
+        data = bytearray(b"\x00\x01\x00\x01\x00\x03\x01\x03\x00")
         msg_len, dev_id, tid, pdu = framer.intern_decode(data)
         assert msg_len == 9
         assert dev_id == 0
@@ -1100,8 +1161,15 @@ class TestFramerType:
     def test_invalid_length_for_framer_socket(self, length, used_len):
         """Test that ModbusSocketFramer rejects a length that does not fit a frame."""
         framer = FramerSocket(False, None)
-        data = b"\x00\x01\x00\x00" + length.to_bytes(2, "big") + b"\x01\x03\x00"
-        assert framer.intern_decode(data) == (used_len, 0, 0, framer.EMPTY)
+        data = bytearray(
+            b"\x00\x01\x00\x00" + length.to_bytes(2, "big") + b"\x01\x03\x00"
+        )
+        assert framer.intern_decode(data) == (
+            used_len,
+            0,
+            0,
+            framer.EMPTY,
+        )
 
     @pytest.mark.parametrize(("entry"), [FramerType.ASCII])
     @pytest.mark.parametrize(("is_server"), [False, True])

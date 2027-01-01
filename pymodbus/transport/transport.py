@@ -508,10 +508,10 @@ class ModbusProtocol(asyncio.BaseProtocol):
                     2 * self.reconnect_delay_current,
                     self.comm_params.reconnect_delay_max,
                 )
-            self.reconnect_task = None
         except asyncio.CancelledError:
-            # The canceller owns reconnect_task, it may already hold a new task.
             pass
+        if self.reconnect_task is asyncio.current_task():
+            self.reconnect_task = None
 
     # ----------------- #
     # The magic methods #

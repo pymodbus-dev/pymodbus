@@ -510,7 +510,8 @@ class ModbusProtocol(asyncio.BaseProtocol):
                 )
         except asyncio.CancelledError:
             pass
-        self.reconnect_task = None
+        if self.reconnect_task is asyncio.current_task():
+            self.reconnect_task = None
 
     # ----------------- #
     # The magic methods #

@@ -19,7 +19,7 @@ with contextlib.suppress(ImportError):
 from ...datastore import ModbusServerContext, ModbusSimulatorContext
 from ...datastore.simulator import CellType, Label
 from ...logging import Log
-from ...pdu import DefinePDU
+from ...pdu import DefinePDU, ModbusPdu, PDUexception
 from ..server import (
     ModbusSerialServer,
     ModbusTcpServer,
@@ -169,7 +169,13 @@ class ModbusSimulatorServer:
 
         comm = comm_class[server.pop("comm")]
         framer = server.pop("framer")
-        self.modbus_server = comm(framer=framer, context=datastore, **server)
+        self.modbus_server = comm(
+            framer=framer,
+            context=datastore,
+            trace_packet=self._trace_packet,
+            trace_pdu=self._trace_pdu,
+            **server,
+        )
         self.serving: asyncio.Future[bool] = asyncio.Future()
         self.log_file = log_file
         self.site: web.TCPSite | None = None
@@ -382,7 +388,8 @@ class ModbusSimulatorServer:
             (4, "DEVICE_FAILURE"),
             (5, "ACKNOWLEDGE"),
             (6, "DEVICE_BUSY"),
-            (7, "MEMORY_PARITY_ERROR"),
+            (7, "NEGATIVE_ACKNOWLEDGE"),
+            (8, "MEMORY_PARITY_ERROR"),
             (10, "GATEWAY_PATH_UNAVIABLE"),
             (11, "GATEWAY_NO_RESPONSE"),
         ):
@@ -550,7 +557,8 @@ class ModbusSimulatorServer:
             (4, "DEVICE_FAILURE"),
             (5, "ACKNOWLEDGE"),
             (6, "DEVICE_BUSY"),
-            (7, "MEMORY_PARITY_ERROR"),
+            (7, "NEGATIVE_ACKNOWLEDGE"),
+            (8, "MEMORY_PARITY_ERROR"),
             (10, "GATEWAY_PATH_UNAVIABLE"),
             (11, "GATEWAY_NO_RESPONSE"),
         ):
@@ -780,3 +788,62 @@ class ModbusSimulatorServer:
         else:
             self.call_response.clear_after = 1
         return None, None
+
+    def _monitor_call(self, is_request: bool, pdu: ModbusPdu) -> None:
+        """Add request/response to the call list."""
+        self.call_list.append(
+            CallTracer(
+                call=is_request,
+                fc=pdu.function_code,
+                address=getattr(pdu, "address", -1),
+                count=getattr(pdu, "count", -1),
+                data=b"-",
+            )
+        )
+        del self.call_list[:-MAX_FILTER]
+
+    def _is_monitored(self, request: ModbusPdu) -> bool:
+        """Check if the request matches the monitor filter."""
+        monitor = self.call_monitor
+        if not monitor.active or monitor.function not in (-1, request.function_code):
+            return False
+        address: int = getattr(request, "address", -1)
+        if -1 in (monitor.range_start, address):
+            return True
+        return monitor.range_start <= address <= monitor.range_stop
+
+    def _trace_pdu(self, sending: bool, pdu: ModbusPdu) -> ModbusPdu:
+        """Monitor calls and simulate error responses."""
+        if not sending:
+            self.call_monitor.trace_response = self._is_monitored(pdu)
+            if self.call_monitor.trace_response:
+                self._monitor_call(True, pdu)
+            return pdu
+        if self.call_response.active == RESPONSE_ERROR:
+            Log.warning("Simulator, sending error response")
+            pdu = PDUexception(
+                pdu.dev_id,
+                pdu.function_code,
+                self.call_response.error_response,
+                transaction_id=pdu.transaction_id,
+            )
+        if self.call_monitor.trace_response:
+            self._monitor_call(False, pdu)
+            self.call_monitor.trace_response = False
+        return pdu
+
+    def _trace_packet(self, sending: bool, data: bytes) -> bytes:
+        """Simulate empty and junk responses, and count the simulated responses."""
+        if not sending or self.call_response.active == RESPONSE_INACTIVE:
+            return data
+        if self.call_response.active == RESPONSE_EMPTY:
+            Log.warning("Simulator, sending empty response")
+            data = b""
+        elif self.call_response.active == RESPONSE_JUNK:
+            Log.warning("Simulator, sending junk response")
+            data = os.urandom(self.call_response.junk_len)
+        self.call_response.clear_after -= 1
+        if self.call_response.clear_after <= 0:
+            Log.info("Simulator, response simulation ended due to clear_after")
+            self.call_response.active = RESPONSE_INACTIVE
+        return data

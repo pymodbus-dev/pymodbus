@@ -885,9 +885,7 @@ class TestClientBase:
         )
         if use_source_addr:
             client = lib_client.ModbusTlsClient(
-                "127.0.0.1",
-                sslctx=sslctx,
-                source_address=("127.0.0.1", 0)
+                "127.0.0.1", sslctx=sslctx, source_address=("127.0.0.1", 0)
             )
         else:
             client = lib_client.ModbusTlsClient(
@@ -896,8 +894,11 @@ class TestClientBase:
             )
         client._run_async = use_async
         if use_async:
-            with mock.patch('pymodbus.transport.transport.ModbusProtocol.connect', new_callable=mock.AsyncMock) as mock_connect:
-                mock_connect.return_value=True
+            with mock.patch(
+                "pymodbus.transport.transport.ModbusProtocol.connect",
+                new_callable=mock.AsyncMock,
+            ) as mock_connect:
+                mock_connect.return_value = True
                 assert client.connect()
         else:
             with mock.patch.object(ssl.SSLSocket, "connect") as mock_method:
@@ -905,7 +906,7 @@ class TestClientBase:
             assert isinstance(client.socket, ssl.SSLSocket)
             assert client.socket.server_hostname == "127.0.0.1"
             assert client.connected
-            client.connect() 
+            client.connect()
             client.close()
             with mock.patch.object(socket, "create_connection") as mock_method:
                 mock_method.side_effect = OSError()

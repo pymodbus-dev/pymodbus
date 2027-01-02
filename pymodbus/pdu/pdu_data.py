@@ -38,12 +38,6 @@ class PDUreadCoils(ModbusPdu):
         self.bits = copy(bits) or []
         super().__init__(*args, **kwargs)
 
-    def is_response_to(self, request: ModbusPdu) -> bool:
-        """Check the address (write) or the number of bits (read)."""
-        if self.address != -1:
-            return self.address == request.address
-        return self.count == (request.count + 7) // 8 * 8
-
     def verify(self) -> str | None:
         """Verify params."""
         if not 1 <= self.count <= self.MAX_COUNT:
@@ -257,12 +251,6 @@ class PDUreadHoldingRegisters(ModbusPdu):
         self.count: int = count if count is not None else -1
         self.registers = copy(registers) or []
         super().__init__(*args, **kwargs)
-
-    def is_response_to(self, request: ModbusPdu) -> bool:
-        """Check the address (write) or the number of registers (read)."""
-        if self.address != -1:
-            return self.address == request.address
-        return self.count == request.count
 
     def verify(self) -> str | None:
         """Verify params."""

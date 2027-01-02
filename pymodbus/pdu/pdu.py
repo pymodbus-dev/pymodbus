@@ -116,11 +116,6 @@ class ModbusPdu:  # pylint: disable=too-many-instance-attributes
         """Check if the error is a success or failure."""
         return False
 
-    def is_response_to(self, request: ModbusPdu) -> bool:
-        """Check if the content of the response fits the request."""
-        _ = request
-        return True
-
     def __str__(self) -> str:
         """Build representation of pdu."""
         x_type = "request" if self.is_request else "response"

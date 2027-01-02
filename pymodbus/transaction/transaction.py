@@ -10,7 +10,13 @@ from typing import Any
 
 from ..constants import ExcCodes, ModbusException, ModbusIOException
 from ..logging import Log
-from ..pdu import FramerBase, ModbusPdu, PDUexception
+from ..pdu import (
+    FramerBase,
+    ModbusPdu,
+    PDUexception,
+    PDUreadCoils,
+    PDUreadHoldingRegisters,
+)
 from ..transport.transport import CommParams, CommType, ModbusProtocol
 
 
@@ -67,6 +73,20 @@ class TransactionManager(ModbusProtocol):
             self.low_level_send = self.send
             self.response_future: asyncio.Future[ModbusPdu] = asyncio.Future()
 
+    @staticmethod
+    def _fits_request(response: ModbusPdu, request: ModbusPdu) -> bool:
+        """Check that a response contains the address (write) or count (read) of the request."""
+        # Base classes of the PDUs that read / write bits and registers.
+        for base in (PDUreadCoils, PDUreadHoldingRegisters):
+            if isinstance(response, base) and isinstance(request, base):
+                if response.address != -1:
+                    return response.address == request.address
+                if base is PDUreadCoils:
+                    # bits are sent in whole bytes
+                    return response.count == (request.count + 7) // 8 * 8
+                return response.count == request.count
+        return True
+
     def next_pdu(
         self, data: bytes, dev_id: int, tid: int
     ) -> tuple[int, ModbusPdu | None]:
@@ -101,7 +121,11 @@ class TransactionManager(ModbusProtocol):
                 )
                 continue
             # Without a transaction id, this can be the late response to an earlier request.
-            if request and not pdu.transaction_id and not pdu.is_response_to(request):
+            if (
+                request
+                and not pdu.transaction_id
+                and not self._fits_request(pdu, request)
+            ):
                 Log.error(
                     f"ERROR: response {pdu} does not fit request {request}, Skipping."
                 )

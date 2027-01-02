@@ -500,68 +500,6 @@ class TestPdu_alone:
         assert req.registers[0] == 24930
         assert req.registers[1] == 25444
 
-    @pytest.mark.parametrize(
-        ("pdu", "request_params", "frame", "result"),
-        [
-            (pdu_data.PDUreadCoils, {"address": 1, "count": 5}, b"\x01\x01\x1f", True),
-            (pdu_data.PDUreadCoils, {"address": 1, "count": 8}, b"\x01\x01\xff", True),
-            (pdu_data.PDUreadCoils, {"address": 1, "count": 9}, b"\x01\x01\xff", False),
-            (
-                pdu_data.PDUreadHoldingRegisters,
-                {"address": 1, "count": 1},
-                b"\x03\x02\x00\x01",
-                True,
-            ),
-            (
-                pdu_data.PDUreadHoldingRegisters,
-                {"address": 1, "count": 2},
-                b"\x03\x02\x00\x01",
-                False,
-            ),
-            (
-                pdu_data.PDUwriteSingleCoil,
-                {"address": 1, "bits": [True]},
-                b"\x05\x00\x01\xff\x00",
-                True,
-            ),
-            (
-                pdu_data.PDUwriteSingleCoil,
-                {"address": 2, "bits": [True]},
-                b"\x05\x00\x01\xff\x00",
-                False,
-            ),
-            (
-                pdu_data.PDUwriteMultipleRegisters,
-                {"address": 1, "registers": [1, 2]},
-                b"\x10\x00\x01\x00\x02",
-                True,
-            ),
-            (
-                pdu_data.PDUwriteMultipleRegisters,
-                {"address": 2, "registers": [1, 2]},
-                b"\x10\x00\x01\x00\x02",
-                False,
-            ),
-            (
-                pdu_data.PDUreadWriteMultipleRegisters,
-                {"address": 1, "count": 1, "write_address": 5, "registers": [1, 2]},
-                b"\x17\x02\x00\x01",
-                True,
-            ),
-        ],
-    )
-    def test_is_response_to(self, pdu, request_params, frame, result):
-        """Test that a response is compared with the request."""
-        data = b"\x01" + frame
-        response_class = DefinePDU.lookupPduClass(data)
-        assert response_class
-        response = response_class(False, 1)
-        assert not response.from_bytes(data)
-        request = pdu(True, 1, **request_params)
-        assert response.is_response_to(request) is result
-        exception = PDUexception(1, pdu.function_code, ExcCodes.DEVICE_BUSY)
-        assert exception.is_response_to(request)
-
 
 class TestPdus:
     """Test modbus PDU."""

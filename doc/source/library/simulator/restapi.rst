@@ -76,6 +76,11 @@ The calls endpoint is used to handle ModBus response manipulation.
 
     The following must be present if `submit` is `Simulate`:
 
+    - `response_type` (integer, required):
+        The response to simulate, 0 = normal, 1 = error, 2 = empty (nothing is sent),
+        3 = junk (random bytes).
+    - `response_junk_datalen` (integer, required):
+        The number of bytes to send as junk response.
     - `response_clear_after` (integer, required):
         The number of packet to clear simulation after.
     - `response_cr` (string, required):
@@ -88,7 +93,7 @@ The calls endpoint is used to handle ModBus response manipulation.
     - `split_delay` (integer, required):
         The delay in seconds to wait before sending the second part of the split response.
     - `response_delay` (integer, required):
-        The delay in seconds to wait before sending the response.
+        The delay in seconds to wait before sending the response (WIP).
     - `response_error` (integer, required):
         The error code to send in the response. The valid values can be one from
         the response `function_error` list.

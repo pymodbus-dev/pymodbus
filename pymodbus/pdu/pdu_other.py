@@ -436,6 +436,12 @@ class PDUreadFifoQueue(ModbusPdu):
         self.values: list[int] = values or []
         self.address: int = address or 0
 
+    def verify(self) -> str | None:
+        """Verify params."""
+        if self.is_request and not 0 <= self.address <= 65535:
+            return f"Invalid address({self.address})"
+        return None
+
     def __str__(self) -> str:
         """Build representation of pdu."""
         return super().__str__() + f", address={self.address}, values={self.values}"
@@ -455,6 +461,8 @@ class PDUreadFifoQueue(ModbusPdu):
 
     def to_bytes(self) -> bytes:
         """Encode the message."""
+        if text := self.verify():
+            self.raiseExp(text)
         if self.is_request:
             return self.preamble() + struct.pack(">H", self.address)
         length = len(self.values)
@@ -467,7 +475,7 @@ class PDUreadFifoQueue(ModbusPdu):
         """Decode payload."""
         if self.is_request:
             self.address = struct.unpack(">H", data[2:])[0]
-            return None
+            return self.verify()
         self.values = []
         byte_count, count = struct.unpack(">HH", data[2:6])
         if byte_count + 4 != len(data):
@@ -477,7 +485,7 @@ class PDUreadFifoQueue(ModbusPdu):
         for index in range(0, count):
             idx = 6 + index * 2
             self.values.append(struct.unpack(">H", data[idx : idx + 2])[0])
-        return None
+        return self.verify()
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Get bits from datastore."""

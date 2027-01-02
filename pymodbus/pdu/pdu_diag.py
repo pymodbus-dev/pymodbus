@@ -376,6 +376,15 @@ class PDUreadDeviceInformation(ModbusPdu):
         self.next_object_id = 0x00
         self.more_follows = MoreData.NOTHING
 
+    def verify(self) -> str | None:
+        """Verify params."""
+        if self.is_request:
+            if not 0 <= self.read_code <= 255:
+                return f"Invalid read_code({self.read_code})"
+            if not 0 <= self.object_id <= 255:
+                return f"Invalid object_id({self.object_id})"
+        return None
+
     def __str__(self) -> str:
         """Build representation of pdu."""
         return super().__str__() + (
@@ -430,6 +439,8 @@ class PDUreadDeviceInformation(ModbusPdu):
 
     def to_bytes(self) -> bytes:
         """Encode the message."""
+        if text := self.verify():
+            self.raiseExp(text)
         if self.is_request:
             packet = self.preamble() + struct.pack(
                 ">BBB", self.sub_function_code, self.read_code, self.object_id
@@ -440,7 +451,8 @@ class PDUreadDeviceInformation(ModbusPdu):
         )
         objects = b""
         number_of_objects = 0
-        space_left = 253 - 6
+        # a PDU is max 253 bytes, 7 are used by the function code and the header
+        space_left = 253 - 7
         more_follows = MoreData.NOTHING
         next_object_id = 0x00
         try:
@@ -472,7 +484,7 @@ class PDUreadDeviceInformation(ModbusPdu):
         """Decode payload."""
         if self.is_request:
             self.read_code, self.object_id = struct.unpack(">BB", data[3:5])
-            return
+            return self.verify()
         (
             self.read_code,
             self.conformity,
@@ -493,6 +505,7 @@ class PDUreadDeviceInformation(ModbusPdu):
                     self.information[object_id],
                     data[count - object_length : count],
                 ]
+        return self.verify()
 
     async def build_response(self, v_get: StoreGet, v_set: StoreSet) -> ModbusPdu:
         """Update diagnostic request on the given device."""

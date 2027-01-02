@@ -874,60 +874,43 @@ class TestClientBase:
             assert client.connect()
         client.close()
 
+    @pytest.mark.parametrize("use_source_addr", [True, False])
     @pytest.mark.parametrize("use_async", [True, False])
-    def test_client_tls_connect(self, use_async):
-        """Test the tls client connection method."""
-        if use_async:
-            sslctx = generate_ssl(
-                False,
-                certfile=get_certificate("crt"),
-                keyfile=get_certificate("key"),
-            )
-        else:
-            sslctx = generate_ssl(
-                False,
-                certfile=get_certificate("crt"),
-                keyfile=get_certificate("key"),
-            )
-        with mock.patch.object(ssl.SSLSocket, "connect") as mock_method:
-            client = lib_client.ModbusTlsClient(
-                "127.0.0.1",
-                sslctx=sslctx,
-            )
-            assert client.connect()
-
-        with mock.patch.object(socket, "create_connection") as mock_method:
-            mock_method.side_effect = OSError()
-            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
-            assert not client.connect()
-
-    def test_client_tls_connect2(self):
+    def test_client_tls_connect(self, use_async, use_source_addr):
         """Test the tls client connection method."""
         sslctx = generate_ssl(
             False,
             certfile=get_certificate("crt"),
             keyfile=get_certificate("key"),
         )
-        with mock.patch.object(ssl.SSLSocket, "connect") as mock_method:
+        if use_source_addr:
             client = lib_client.ModbusTlsClient(
-                "127.0.0.1", sslctx=sslctx, source_address=("0.0.0.0", 0)
+                "127.0.0.1", sslctx=sslctx, source_address=("127.0.0.1", 0)
             )
-            assert client.connect()
-
-        with mock.patch.object(socket, "create_connection") as mock_method:
-            mock_method.side_effect = OSError()
-            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
-            assert not client.connect()
-
-    def test_client_tls_connect_check_hostname(self):
-        """Test the tls client gives the host to a sslctx that checks the hostname."""
-        sslctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        assert sslctx.check_hostname
-        with mock.patch.object(ssl.SSLSocket, "connect"):
-            client = lib_client.ModbusTlsClient("127.0.0.1", sslctx=sslctx)
-            assert client.connect()
-        assert isinstance(client.socket, ssl.SSLSocket)
-        assert client.socket.server_hostname == "127.0.0.1"
+        else:
+            client = lib_client.ModbusTlsClient(
+                "127.0.0.1",
+                sslctx=sslctx,
+            )
+        client._run_async = use_async
+        if use_async:
+            with mock.patch(
+                "pymodbus.transport.transport.ModbusProtocol.connect",
+                new_callable=mock.AsyncMock,
+            ) as mock_connect:
+                mock_connect.return_value = True
+                assert client.connect()
+        else:
+            with mock.patch.object(ssl.SSLSocket, "connect") as mock_method:
+                assert client.connect()
+            assert isinstance(client.socket, ssl.SSLSocket)
+            assert client.socket.server_hostname == "127.0.0.1"
+            assert client.connected
+            client.connect()
+            client.close()
+            with mock.patch.object(socket, "create_connection") as mock_method:
+                mock_method.side_effect = OSError()
+                assert not client.connect()
         client.close()
 
     def test_sync_block(self):

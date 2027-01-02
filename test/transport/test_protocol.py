@@ -212,6 +212,15 @@ class TestTransportProtocol1:
         assert client.recv_buffer == b"response"
         assert not client.sent_buffer
 
+    async def test_handle_local_echo_connection_lost(self, client):
+        """Test that a missing echo is not expected on the next connection."""
+        client.comm_params.handle_local_echo = True
+        client.comm_params.reconnect_delay = 0
+        client.transport = mock.Mock()
+        client.send(b"no echo")
+        client.connection_lost(None)
+        assert not client.sent_buffer
+
     async def test_handle_no_transport(self, client):
         """Test send()."""
         client.transport = None

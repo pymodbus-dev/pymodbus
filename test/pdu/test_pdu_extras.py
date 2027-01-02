@@ -406,13 +406,14 @@ class TestPDUExtras:
             False,
             1,
             read_code=DeviceInformation.BASIC,
-            information={0x00: b"A" * 245, 0x01: "Product"},
+            information={0x00: b"A" * 244, 0x01: "Product"},
         )
         result = handle.to_bytes()
+        assert len(result) == 1 + 253  # device id + max PDU size
         assert result[5] == 0xFF  # more follows
         assert result[6] == 0x01  # next object id
         assert result[7] == 1  # number of objects
-        assert result[8:] == b"\x00\xf5" + b"A" * 245
+        assert result[8:] == b"\x00\xf4" + b"A" * 244
         assert handle.more_follows == 0xFF
         assert handle.next_object_id == 0x01
         assert not hasattr(handle, "space_left")
@@ -421,7 +422,7 @@ class TestPDUExtras:
             False,
             1,
             read_code=DeviceInformation.BASIC,
-            information={0x00: b"A" * 245},
+            information={0x00: b"A" * 244},
         )
         result = handle.to_bytes()
         assert result[5] == 0x00  # nothing more follows
@@ -429,6 +430,20 @@ class TestPDUExtras:
         assert handle.more_follows == 0x00
         assert handle.next_object_id == 0x00
         assert handle.to_bytes() == result
+
+    def test_diag_device_information_max_pdu(self):
+        """Test objects are split before the PDU exceeds 253 bytes."""
+        handle = pdu_diag.PDUreadDeviceInformation(
+            False,
+            1,
+            read_code=DeviceInformation.BASIC,
+            information={0x00: b"A" * 200, 0x01: b"B" * 43},
+        )
+        result = handle.to_bytes()
+        assert len(result) == 1 + 7 + 202
+        assert result[5] == 0xFF  # more follows
+        assert result[6] == 0x01  # next object id
+        assert result[7] == 1  # number of objects
 
     async def test_diag_5(self):
         """Test basic bit message encoding/decoding."""
@@ -601,6 +616,21 @@ class TestPDUExtras:
         """Test byte count pointing outside the received data raises."""
         response = pdu_other.PDUreadFifoQueue(False, 0)
         assert response.calculatePduSize(False, b"\x01\x18\x00") == 0
+
+    @pytest.mark.parametrize("value", [-1, 65536])
+    def test_fifo_invalid_address(self, value):
+        """Test that a request with an invalid address raises ModbusException."""
+        request = pdu_other.PDUreadFifoQueue(True, 1, address=value)
+        with pytest.raises(ModbusException, match="Invalid address"):
+            request.to_bytes()
+
+    @pytest.mark.parametrize("name", ["read_code", "object_id"])
+    @pytest.mark.parametrize("value", [-1, 256])
+    def test_device_information_invalid_request(self, name, value):
+        """Test that a request with an invalid value raises ModbusException."""
+        request = pdu_diag.PDUreadDeviceInformation(True, 1, **{name: value})
+        with pytest.raises(ModbusException, match=f"Invalid {name}"):
+            request.to_bytes()
 
     def test_file_1(self):
         """Test file record length generation."""

@@ -267,6 +267,7 @@ class TransactionManager(ModbusProtocol):
                     return response
                 except asyncio.exceptions.TimeoutError:
                     count_retries += 1
+                    self.sent_buffer = b""
                 except asyncio.exceptions.CancelledError:
                     self.close()
                     raise

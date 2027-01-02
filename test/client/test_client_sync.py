@@ -254,6 +254,7 @@ class TestSyncClientTls:
         # receive/send
         mock_select.select.return_value = [True]
         client = ModbusTlsClient("localhost")
+        client._run_async = False
         client.socket = mockSocket()  # type: ignore[assignment]
         assert not client.send(b"")
         assert client.send(b"\x45") == 1
@@ -309,7 +310,7 @@ class TestSyncClientTls:
         client = ModbusTlsClient("127.0.0.1")
         rep = (
             f"<{client.__class__.__name__} at {hex(id(client))} socket={client.socket}, "
-            f"ipaddr={client.comm_params.host}, port={client.comm_params.port}, sslctx={client.comm_params.sslctx}, "
+            f"ipaddr={client.comm_params.host}, port={client.comm_params.port}, "
             f"timeout={client.comm_params.timeout_connect}>"
         )
         assert repr(client) == rep

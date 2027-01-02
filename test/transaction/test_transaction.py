@@ -583,6 +583,57 @@ class TestTransaction:
             transport.close.assert_called_once()
         assert transport.write.call_count == 1
 
+    def local_echo_manager(self, params, retries, replies):
+        """Prepare a client, where each write receives the next reply."""
+        params.handle_local_echo = True
+        params.timeout_connect = 0.1
+        transact = TransactionManager(
+            params, FramerRTU(False, None), retries, False, None, None, None
+        )
+
+        def write(_data):
+            """Simulate the serial line."""
+            if reply := replies.pop(0):
+                transact.loop.call_soon(transact.data_received, reply)
+
+        transact.transport = mock.Mock()
+        transact.transport.write.side_effect = write  # type: ignore[attr-defined]
+        return transact
+
+    async def test_transaction_local_echo_lost(self, use_clc):
+        """Test that an echo is not used as response, after an echo was lost.
+
+        Only the response to a write is identical to the echo of the request.
+        """
+        first = PDUwriteSingleRegister(True, 1, address=1, registers=[1])
+        second = PDUwriteSingleRegister(True, 1, address=1, registers=[2])
+        echo = FramerRTU(False, None).buildFrame(second)
+        transact = self.local_echo_manager(use_clc, 0, [b"", echo])
+        for request in (first, second):
+            with pytest.raises(ModbusIOException):
+                await transact.execute(False, request)
+
+    async def test_transaction_local_echo_lost_retry(self, use_clc):
+        """Test that a response is not skipped as echo, after an echo was lost."""
+        request = PDUwriteSingleRegister(True, 1, address=1, registers=[1])
+        echo = FramerRTU(False, None).buildFrame(request)
+        transact = self.local_echo_manager(use_clc, 1, [b"", echo + echo])
+        response = await transact.execute(False, request)
+        assert response.registers == [1]
+
+    async def test_transaction_local_echo_late(self, use_clc):
+        """Test that a late echo of a request without response is skipped."""
+        first = PDUwriteSingleRegister(True, 1, address=1, registers=[1])
+        second = PDUwriteSingleRegister(True, 1, address=1, registers=[2])
+        framer = FramerRTU(False, None)
+        echo = framer.buildFrame(second)
+        transact = self.local_echo_manager(
+            use_clc, 0, [b"", framer.buildFrame(first) + echo + echo]
+        )
+        await transact.execute(True, first)
+        response = await transact.execute(False, second)
+        assert response.registers == [2]
+
     async def test_transaction_receiver(self, use_clc):
         """Test tracers in disconnect."""
         transact = TransactionManager(

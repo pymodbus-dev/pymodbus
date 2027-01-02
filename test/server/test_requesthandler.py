@@ -9,16 +9,18 @@ from pymodbus import (
     DataType,
     ExcCodes,
     FramerType,
+    ModbusException,
     SimData,
     SimDevice,
 )
+from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.pdu import (
     PDUexception,
     PDUreadHoldingRegisters,
     PDUreadWriteMultipleRegisters,
     PDUwriteSingleRegister,
 )
-from pymodbus.server import ModbusBaseServer
+from pymodbus.server import ModbusBaseServer, ModbusTcpServer
 from pymodbus.simulator.simcore import SimCore
 from pymodbus.transport.transport import CommParams, CommType
 
@@ -402,3 +404,46 @@ class TestRequesthandler:
                 assert (response.dev_id, response.transaction_id) == (1, tid)
         assert calls == 1
         log_error.assert_called_once()
+
+    @pytest.mark.parametrize("ignore", [False, True])
+    @pytest.mark.parametrize("framer", list(FramerType))
+    @pytest.mark.parametrize(
+        ("device", "dev_id"),
+        [
+            (1, 2),  # another device on the same line
+            (0, 5),  # answered by device 0
+        ],
+    )
+    async def test_rh_server_dev_id(self, device, dev_id, framer, ignore):
+        """A request for any device id is handled and the connection survives."""
+        server = ModbusTcpServer(
+            SimDevice(device, SimData(0, values=7, datatype=DataType.REGISTERS)),
+            framer=framer,
+            address=("127.0.0.1", 0),
+            ignore_missing_devices=ignore,
+        )
+        await server.serve_forever(background=True)
+        client = AsyncModbusTcpClient(
+            "127.0.0.1",
+            port=server.transport.sockets[0].getsockname()[1],  # type: ignore[attr-defined]
+            framer=framer,
+            retries=0,
+            timeout=0.5,
+        )
+        await client.connect()
+        try:
+            if device and ignore:
+                with pytest.raises(ModbusException, match="No response"):
+                    await client.read_holding_registers(0, device_id=dev_id)
+            else:
+                response = await client.read_holding_registers(0, device_id=dev_id)
+                if device:
+                    assert response.exception_code == ExcCodes.GATEWAY_NO_RESPONSE
+                else:
+                    assert response.registers == [7]
+            assert client.connected
+            response = await client.read_holding_registers(0, device_id=device)
+            assert response.registers == [7]
+        finally:
+            client.close()
+            await server.shutdown()

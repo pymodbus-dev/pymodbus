@@ -451,7 +451,8 @@ class PDUreadDeviceInformation(ModbusPdu):
         )
         objects = b""
         number_of_objects = 0
-        space_left = 253 - 6
+        # a PDU is max 253 bytes, 7 are used by the function code and the header
+        space_left = 253 - 7
         more_follows = MoreData.NOTHING
         next_object_id = 0x00
         try:

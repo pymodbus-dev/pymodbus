@@ -256,6 +256,44 @@ class TestTransaction:
         assert not transact.recv_buffer
         transport.write.assert_called_once()
 
+    @pytest.mark.parametrize("framer", [FramerRTU, FramerAscii])
+    @pytest.mark.parametrize("late", [True, False])
+    async def test_transaction_late_response(self, use_clc, framer, late):
+        """A late response does not shift the responses of the next requests."""
+        transact = TransactionManager(
+            use_clc,
+            framer(False, None),
+            1,
+            False,
+            None,
+            None,
+            None,
+        )
+        transact.comm_params.timeout_connect = 0.1
+        requests = []
+
+        def device(packet):
+            """Answer each request, the first one after the client sent it again."""
+            _, pdu = framer(True, None).handleFrame(packet, 0, 0)
+            pdu.is_request = False
+            assert isinstance(pdu, PDUreadHoldingRegisters)
+            pdu.registers = list(range(pdu.address, pdu.address + pdu.count))
+            requests.append(pdu)
+            delay = 0.12 if late and len(requests) == 1 else 0.03
+            asyncio.get_running_loop().call_later(
+                delay, transact.data_received, transact.framer.buildFrame(pdu)
+            )
+
+        transport = mock.Mock()
+        transport.write.side_effect = device
+        transact.connection_made(transport)
+        for address, count in ((100, 2), (200, 3), (300, 4)):
+            resp = await transact.execute(
+                False, PDUreadHoldingRegisters(True, 1, address=address, count=count)
+            )
+            assert resp.registers == list(range(address, address + count))
+        assert len(requests) == (4 if late else 3)
+
     @pytest.mark.parametrize("joined", [False, True])
     async def test_transaction_skips_invalid_response(self, use_clc, joined):
         """An invalid response is skipped, the next one is used."""
@@ -902,6 +940,40 @@ class TestSyncTransaction:
         resp = transact.sync_execute(False, request)
         assert isinstance(resp, PDUreadCoils)
         assert response.bits == resp.bits
+
+    @pytest.mark.parametrize("joined", [False, True])
+    def test_sync_execute_skips_other_write(self, use_clc, joined):
+        """The late response to another write is skipped."""
+        client = self.dummy_client(use_clc)
+        transact = TransactionManager(
+            use_clc,
+            FramerRTU(False, None),
+            0,
+            False,
+            None,
+            None,
+            None,
+            sync_client=client,
+        )
+        transact.sync_client.connect = mock.Mock(return_value=True)
+        transact.sync_client.send = mock.Mock()
+        transact.comm_params.timeout_connect = 0.2
+        data = [
+            transact.framer.buildFrame(
+                PDUwriteSingleRegister(False, 1, address=address, registers=[5])
+            )
+            for address in (7, 8)
+        ]
+        if joined:
+            data = [b"".join(data)]
+        transact.sync_client.recv = mock.Mock(side_effect=[*data, b""])
+        request = PDUwriteSingleRegister(True, 1, address=8, registers=[5])
+        assert transact.sync_execute(False, request).address == 8
+
+        # only the response to another write, the request is not confirmed.
+        transact.sync_client.recv = mock.Mock(side_effect=[data[0][:8], b""])
+        with pytest.raises(ModbusIOException):
+            transact.sync_execute(False, request)
 
     @pytest.mark.parametrize("joined", [False, True])
     def test_sync_execute_skips_invalid_response(self, use_clc, joined):

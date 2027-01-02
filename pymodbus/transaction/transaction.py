@@ -10,7 +10,13 @@ from typing import Any
 
 from ..constants import ExcCodes, ModbusException, ModbusIOException
 from ..logging import Log
-from ..pdu import FramerBase, ModbusPdu, PDUexception
+from ..pdu import (
+    FramerBase,
+    ModbusPdu,
+    PDUexception,
+    PDUreadCoils,
+    PDUreadHoldingRegisters,
+)
 from ..transport.transport import CommParams, CommType, ModbusProtocol
 
 
@@ -53,7 +59,7 @@ class TransactionManager(ModbusProtocol):
         self.next_tid: int = 0
         self.request_dev_id: int = 0
         self.request_transaction_id: int = 0
-        self.request_function_code: int = 0
+        self.request_pdu: ModbusPdu | None = None
         self.trace_packet = trace_packet or (lambda s, d: d)
         self.trace_pdu = trace_pdu or (lambda s, d: d)
         self.trace_connect = trace_connect or (lambda s: None)
@@ -66,6 +72,20 @@ class TransactionManager(ModbusProtocol):
             self._lock = asyncio.Lock()
             self.low_level_send = self.send
             self.response_future: asyncio.Future[ModbusPdu] = asyncio.Future()
+
+    @staticmethod
+    def _fits_request(response: ModbusPdu, request: ModbusPdu) -> bool:
+        """Check that a response contains the address (write) or count (read) of the request."""
+        # Base classes of the PDUs that read / write bits and registers.
+        for base in (PDUreadCoils, PDUreadHoldingRegisters):
+            if isinstance(response, base) and isinstance(request, base):
+                if response.address != -1:
+                    return response.address == request.address
+                if base is PDUreadCoils:
+                    # bits are sent in whole bytes
+                    return response.count == (request.count + 7) // 8 * 8
+                return response.count == request.count
+        return True
 
     def next_pdu(
         self, data: bytes, dev_id: int, tid: int
@@ -94,14 +114,23 @@ class TransactionManager(ModbusProtocol):
             if not pdu:
                 break
             response = self.trace_pdu(False, pdu)
+            request = self.request_pdu
+            if request and (pdu.function_code & 0x7F) != request.function_code:
+                Log.error(
+                    f"ERROR: request ask for fc={request.function_code} but got fc={pdu.function_code}, Skipping."
+                )
+                continue
+            # Without a transaction id, this can be the late response to an earlier request.
             if (
-                not self.request_function_code
-                or (pdu.function_code & 0x7F) == self.request_function_code
+                request
+                and not pdu.transaction_id
+                and not self._fits_request(pdu, request)
             ):
-                return used_len, response
-            Log.error(
-                f"ERROR: request ask for fc={self.request_function_code} but got fc={pdu.function_code}, Skipping."
-            )
+                Log.error(
+                    f"ERROR: response {pdu} does not fit request {request}, Skipping."
+                )
+                continue
+            return used_len, response
         return used_len, None
 
     def sync_get_response(self, dev_id: int, tid: int) -> ModbusPdu:
@@ -273,8 +302,10 @@ class TransactionManager(ModbusProtocol):
         if not self.is_server:
             self.request_dev_id = pdu.dev_id
             self.request_transaction_id = pdu.transaction_id
-            self.request_function_code = pdu.function_code
-        packet = self.framer.buildFrame(self.trace_pdu(True, pdu))
+        pdu = self.trace_pdu(True, pdu)
+        if not self.is_server:
+            self.request_pdu = pdu
+        packet = self.framer.buildFrame(pdu)
         if self.is_sync and self.comm_params.handle_local_echo:
             self.sent_buffer = packet
         self.low_level_send(self.trace_packet(True, packet), addr=addr)

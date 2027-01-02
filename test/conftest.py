@@ -48,6 +48,7 @@ BASE_PORTS = {
     "TestSyncClientLoop": 8700,
     "TestSyncClientLoopUdp": 8750,
     "TestAsyncClientClose": 8800,
+    "TestLateResponse": 8900,
 }
 
 

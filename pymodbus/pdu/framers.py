@@ -15,6 +15,7 @@ from ..constants import ExcCodes, ModbusIOException
 from ..logging import Log
 from .device import ModbusControlBlock
 from .pdu import DefinePDU, ModbusPdu, PDUexception
+from .pdu_diag import PDUchangeAsciiInputDelimiter
 
 
 class FramerType(str, Enum):
@@ -406,6 +407,15 @@ class FramerAscii(FramerBase):
                 continue
             del data[:used_len]
             return used_len, dev_id, 0, msg
+
+    def buildFrame(self, pdu: ModbusPdu) -> bytes:
+        """Create a ready to send modbus packet."""
+        frame = super().buildFrame(pdu)
+        if not self.is_request and isinstance(pdu, PDUchangeAsciiInputDelimiter):
+            # Client: the device ends its messages with the new character
+            # from now on, including the response to this request.
+            pdu.sub_build_response(self.get_mcb(pdu.dev_id))
+        return frame
 
     def intern_encode(self, payload: bytes, _tid: int) -> bytes:
         """Encode ADU."""

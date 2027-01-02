@@ -11,7 +11,13 @@ from typing import Any, Self, TypeVar
 
 from ..constants import ModbusException
 from ..logging import Log
-from ..pdu import FRAMER_NAME_TO_CLASS, FramerBase, FramerType, ModbusPdu
+from ..pdu import (
+    FRAMER_NAME_TO_CLASS,
+    FramerBase,
+    FramerType,
+    ModbusControlBlock,
+    ModbusPdu,
+)
 from ..transaction.transaction import TransactionManager
 from ..transport.transport import CommParams
 from .mixin import ModbusClientMixin
@@ -73,9 +79,11 @@ class ModbusBaseClient(ModbusClientMixin[Awaitable[ModbusPdu]]):
             xframer = FRAMER_NAME_TO_CLASS[framer]
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
+        # Line settings (e.g. ASCII delimiter), shared by all devices on the line.
+        self.mcb = ModbusControlBlock()
         self.ctx = TransactionManager(
             comm_params,
-            xframer(False, None),
+            xframer(False, lambda _dev_id: self.mcb),
             retries,
             False,
             trace_packet,
@@ -178,8 +186,12 @@ class ModbusBaseSyncClient(ModbusClientMixin[ModbusPdu]):
         self.retries = retries
 
         # Common variables.
+        # Line settings (e.g. ASCII delimiter), shared by all devices on the line.
+        self.mcb = ModbusControlBlock()
         try:
-            self.framer: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(False, None)
+            self.framer: FramerBase = (FRAMER_NAME_TO_CLASS[framer])(
+                False, lambda _dev_id: self.mcb
+            )
         except KeyError as exc:
             raise TypeError("Unknown framer") from exc
         self.transaction = TransactionManager(
